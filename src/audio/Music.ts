@@ -25,35 +25,52 @@ interface Track {
   pad: number;
   bassType: OscillatorType;
   bassCut: number;
+  /** Arp voice: octave above A2, waveform, low-pass and level. */
+  arpOctave: number;
+  arpType: OscillatorType;
+  arpCut: number;
+  arpGain: number;
+  /** Low sustained drone under each bar (0 = none). */
+  drone: number;
+  /** Pad brightness. */
+  padCut: number;
 }
 
 const MIN = [0, 3, 7];
 const MAJ = [0, 4, 7];
 
+// Battle tracks are deliberately dark: low minor ostinatos, filtered saw pulses,
+// a sub drone and heavy drums. Only the menu theme keeps a lighter arpeggio.
 const TRACKS: Record<TrackId, Track> = {
   menu: {
     bpm: 76, roots: [0, -4, 3, -2], chords: [MIN, MAJ, MAJ, MAJ],
     bass: [0, null, null, null, null, null, null, null, 7, null, null, null, null, null, null, null],
     arp: [0, null, 1, null, 2, null, 3, null, 2, null, 1, null, 0, null, 1, null],
     kick: [], snare: [], hat: [], pad: 0.05, bassType: 'triangle', bassCut: 500,
+    arpOctave: 24, arpType: 'triangle', arpCut: 6000, arpGain: 0.05, drone: 0, padCut: 1400,
   },
   battle: {
-    bpm: 124, roots: [5, 5, 1, 3], chords: [MIN, MIN, MAJ, MAJ],
-    bass: [0, null, 0, 12, 0, null, 0, 10, 0, null, 0, 12, 0, 7, 10, 12],
-    arp: [0, 1, 2, 1, 3, 2, 1, 2, 0, 1, 2, 1, 3, 2, 4, 2],
-    kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14], pad: 0.025, bassType: 'sawtooth', bassCut: 700,
+    // D minor, i - VI - VII - i, a relentless low eighth-note pulse.
+    bpm: 112, roots: [5, 1, 3, 5], chords: [MIN, MAJ, MAJ, MIN],
+    bass: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5],
+    arp: [0, null, null, 2, null, null, 1, null, 0, null, null, 2, null, null, 1, null],
+    kick: [0, 6, 8, 14], snare: [4, 12], hat: [2, 6, 10, 14], pad: 0.03, bassType: 'sawtooth', bassCut: 380,
+    arpOctave: 12, arpType: 'sawtooth', arpCut: 900, arpGain: 0.035, drone: 0.06, padCut: 700,
   },
   endless: {
-    bpm: 136, roots: [7, 7, 3, 5], chords: [MIN, MIN, MAJ, MIN],
-    bass: [0, 0, 12, 0, 0, 12, 0, 10, 0, 0, 12, 0, 7, 0, 10, 12],
-    arp: [0, 2, 1, 3, 0, 2, 1, 3, 0, 2, 1, 3, 2, 4, 3, 2],
-    kick: [0, 4, 8, 10, 12], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], pad: 0.02, bassType: 'sawtooth', bassCut: 900,
+    bpm: 120, roots: [7, 3, 5, 2], chords: [MIN, MAJ, MAJ, MIN],
+    bass: [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 10, 7, 3],
+    arp: [0, null, 2, null, 1, null, 2, null, 0, null, 2, null, 1, null, 3, null],
+    kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14], pad: 0.03, bassType: 'sawtooth', bassCut: 450,
+    arpOctave: 12, arpType: 'sawtooth', arpCut: 1100, arpGain: 0.03, drone: 0.05, padCut: 800,
   },
   boss: {
-    bpm: 140, roots: [4, 5, 4, 2], chords: [MIN, MAJ, MIN, MAJ],
-    bass: [0, 0, null, 0, 1, null, 0, 0, null, 0, 1, null, 0, 13, 12, 1],
-    arp: [3, null, 2, null, 1, null, 2, null, 3, null, 4, null, 3, null, 2, null],
-    kick: [0, 3, 6, 8, 11, 14], snare: [4, 12], hat: [2, 6, 10, 14], pad: 0.03, bassType: 'square', bassCut: 600,
+    // C# phrygian: the flat second makes it menacing.
+    bpm: 96, roots: [4, 5, 4, 2], chords: [MIN, MAJ, MIN, MAJ],
+    bass: [0, null, 0, 0, 1, null, 0, null, 0, null, 0, 0, 1, null, 13, 12],
+    arp: [3, null, null, null, 2, null, null, null, 1, null, null, null, 2, null, null, null],
+    kick: [0, 3, 8, 10], snare: [4, 12], hat: [6, 14], pad: 0.035, bassType: 'sawtooth', bassCut: 320,
+    arpOctave: 12, arpType: 'sawtooth', arpCut: 700, arpGain: 0.04, drone: 0.08, padCut: 600,
   },
 };
 
@@ -128,11 +145,16 @@ export class Music {
     const root = tr.roots[bar]!;
     const chord = tr.chords[bar]!;
 
+    if (s === 0 && tr.drone > 0) {
+      // Sub drone: the bar's root two octaves down, slow swell.
+      audio.tone(t, { type: 'sine', freq: freqOf(root - 24), dur: len * 16, gain: tr.drone, attack: len * 6 }, bus);
+      audio.tone(t, { type: 'sawtooth', freq: freqOf(root - 12), dur: len * 16, gain: tr.drone * 0.3, attack: len * 6, lowpass: 200 }, bus);
+    }
     if (s === 0) {
       // Pad: the bar's chord, two detuned saws per note, slow attack.
       for (const iv of chord) {
         for (const det of [-7, 7]) {
-          audio.tone(t, { type: 'sawtooth', freq: freqOf(root + iv + 12), dur: len * 16, gain: tr.pad, attack: len * 4, detune: det, lowpass: 1400 }, bus);
+          audio.tone(t, { type: 'sawtooth', freq: freqOf(root + iv + 12), dur: len * 16, gain: tr.pad, attack: len * 4, detune: det, lowpass: tr.padCut }, bus);
         }
       }
     }
@@ -143,11 +165,15 @@ export class Music {
     const a = tr.arp[s];
     if (a !== null && a !== undefined) {
       const iv = chord[a % chord.length]! + 12 * Math.floor(a / chord.length);
-      audio.tone(t, { type: 'triangle', freq: freqOf(root + iv + 24), dur: len * 0.8, gain: 0.05 }, bus);
+      audio.tone(t, { type: tr.arpType, freq: freqOf(root + iv + tr.arpOctave), dur: len * 1.6, gain: tr.arpGain, lowpass: tr.arpCut }, bus);
     }
-    if (tr.kick.includes(s)) audio.tone(t, { type: 'sine', freq: 140, to: 40, dur: 0.18, gain: 0.45 }, bus);
-    if (tr.snare.includes(s)) audio.noise(t, { filter: 'bandpass', freq: 1800, q: 0.8, dur: 0.14, gain: 0.16 }, bus);
-    if (tr.hat.includes(s)) audio.noise(t, { filter: 'highpass', freq: 7000, dur: 0.04, gain: 0.06 }, bus);
+    if (tr.kick.includes(s)) audio.tone(t, { type: 'sine', freq: 110, to: 32, dur: 0.32, gain: 0.55 }, bus);
+    // Snare: a low, gated noise hit with a body tone, more war drum than pop.
+    if (tr.snare.includes(s)) {
+      audio.noise(t, { filter: 'bandpass', freq: 900, q: 0.7, dur: 0.22, gain: 0.18 }, bus);
+      audio.tone(t, { type: 'triangle', freq: 180, to: 120, dur: 0.12, gain: 0.12 }, bus);
+    }
+    if (tr.hat.includes(s)) audio.noise(t, { filter: 'highpass', freq: 8000, dur: 0.03, gain: tr === TRACKS.menu ? 0.06 : 0.025 }, bus);
   }
 }
 

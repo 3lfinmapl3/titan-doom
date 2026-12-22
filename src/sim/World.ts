@@ -11,7 +11,7 @@
 import { ALIENS, type AlienDef } from '../config/aliens';
 import { SERPENT_SEGMENTS, SERPENT_SPACING } from '../config/bosses';
 import type { DifficultyMode } from '../config/difficulty';
-import { wavesInLevel } from '../config/levels';
+import { TRAINING_WAVES, wavesInLevel } from '../config/levels';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIPS, shipPower, type ShipDef, type ShipId } from '../config/ships';
 import { COMMAND_START, FREE_REVIVES, REVIVE_HULL, REVIVE_TECH_COST } from '../config/squad';
@@ -74,6 +74,8 @@ export interface WorldOptions {
   supply?: readonly PowerUpKind[];
   /** Endless mode: levels run back to back; the HUD skips the results between them. */
   endless?: boolean;
+  /** Tutorial training range (see config/levels.ts TRAINING_WAVES). */
+  training?: boolean;
 }
 
 const entry = (e: LineupEntry): { def: ShipDef; fleetUid: number | null } =>
@@ -104,6 +106,9 @@ export class World {
   readonly supply: PowerUpKind[];
   readonly berserk: boolean;
   readonly endless: boolean;
+  readonly training: boolean;
+  /** Training: the next wave waits while this is true (the Commander releases it). */
+  trainingHold = true;
   /** Player primary volleys fired (Berserk rounds use every 5th). */
   volleys = 0;
 
@@ -135,6 +140,7 @@ export class World {
     this.supply = [...(opts.supply ?? [])];
     this.berserk = opts.berserk ?? false;
     this.endless = opts.endless ?? false;
+    this.training = opts.training ?? false;
 
     const lead = entry(opts.leadShip);
     this.player = createShip(this.newId(), lead.def, 0, 0, 0, lead.fleetUid);
@@ -152,8 +158,12 @@ export class World {
     this.level = {
       number: opts.level, waves: wavesInLevel(opts.level), boss: null, phase: 'combat', timer: 0, breakReason: null,
     };
-    const boss = this.director.pickBoss(opts.level);
+    const boss = this.training ? null : this.director.pickBoss(opts.level);
     if (boss) this.level.boss = boss;
+    if (this.training) {
+      this.level.waves = TRAINING_WAVES.length;
+      this.revive.freeLeft = 99;
+    }
 
     // Order matters: squad orders -> intent -> AI -> weapons -> projectiles -> hits
     // -> status effects -> physics -> pickups -> pacing -> rules -> director -> cleanup.

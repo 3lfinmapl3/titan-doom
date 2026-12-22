@@ -136,6 +136,16 @@ function Convert-Backdrop([string]$name, [string]$outName) {
   $b.Dispose()
 }
 
+# A UI frame: wipe the corner watermark, crop to the art, keep its aspect.
+function Convert-Panel([string]$name, [string]$outName, [int]$width) {
+  $b = Open-Bitmap $name
+  [ArtOps]::Clear($b, [int]($b.Width * 0.85), [int]($b.Height * 0.8), $b.Width, $b.Height)
+  $r = [ArtOps]::Bounds($b, 12)
+  $h = [int]($r[3] * $width / $r[2])
+  Save-Resized $b (New-Object System.Drawing.Rectangle $r[0], $r[1], $r[2], $r[3]) $width $h (Join-Path $Dest $outName) 'png'
+  $b.Dispose()
+}
+
 function Convert-Plain([string]$name, [string]$outName, [int]$width, [string]$kind) {
   $b = Open-Bitmap $name
   $h = [int]($b.Height * $width / $b.Width)
@@ -155,7 +165,9 @@ Convert-Sprite 'boss_leviathan_body.png' 'boss_leviathan_body.png' 320 0.04 1 1
 Convert-Sprite 'boss_leviathan_tail.png' 'boss_leviathan_tail.png' 320 0.04 1 1
 
 Write-Host 'Backdrops'
-foreach ($i in 1..4) { Convert-Backdrop "bg_battle_${i}_wide.png" "bg_battle_$i.jpg" }
+# 3 and 4 were replaced (too busy behind the ships) by the two new paintings.
+foreach ($i in 1..2) { Convert-Backdrop "bg_battle_${i}_wide.png" "bg_battle_$i.jpg" }
+foreach ($i in 1..2) { Convert-Backdrop "new_background_$i.png" "bg_battle_$($i + 2).jpg" }
 
 Write-Host 'Menu, doors, logo'
 Convert-Plain 'menu_layer_1.png' 'menu_1.jpg' 1916 'jpg'
@@ -165,4 +177,8 @@ Convert-Plain 'menu_layer_4.png' 'menu_4.png' 1600 'png'
 Convert-Plain 'door_left.png' 'door_left.jpg' 1354 'jpg'
 Convert-Plain 'door_right.png' 'door_right.jpg' 1354 'jpg'
 Convert-Plain 'studio_logo.png' 'studio_logo.png' 1200 'png'
+
+Write-Host 'Comm panel, commander'
+Convert-Panel 'comm_panel.png' 'comm_panel.png' 1400
+Convert-Sprite 'tutorial_sprite.png' 'commander.png' 640 0.03 1 1
 Write-Host 'Done.'

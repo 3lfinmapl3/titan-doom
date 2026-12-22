@@ -1,6 +1,6 @@
 # Art requests for v1.0 (Gemini)
 
-**Status (v0.7):** all P1 and P2 art is in the game. `tools/process-art.ps1`
+**Status (v0.8):** all P1 and P2 art is in the game, plus new_background_1/2 (now backdrops 3 and 4), comm_panel and tutorial_sprite (Commander Vance). `tools/process-art.ps1`
 turns the files in `ClaudeAssets/art_v1/` into `public/assets/v1/`. The studio
 logo arrived as the ELFINMAPLE wordmark; ENTERTAINMENT is set in Audiowide
 under it. Still open: P3 dedicated Stinger Mothership / Mother Medic art and

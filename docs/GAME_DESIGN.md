@@ -210,3 +210,25 @@ up and down.
 - **Economy numbers** are in `config/economy.ts` (see docs/modules/FLEET.md).
 - **Endless:** levels back to back from level 1 with no results screen in
   between; the best run is shown on the main menu.
+
+## 15. v0.8 changes (after v0.7 feedback)
+
+- **Title card:** logo fades in on black with PRESENTS under it, holds, fades out.
+- **Menu flyers** start off-screen behind the hangar wall and grow as they approach.
+- **Difficulty:** levels are 7-11 waves (5+ minutes), wave budgets and the alive
+  cap are higher, aliens gain 5% hull and 3.5% damage per level, and the Threat
+  Director can push Adaptive up to +120% (Lieutenant +130%, Commander +160%)
+  and ramps twice as fast. A cruising pilot (no damage, steady kills) gets
+  pushed hard within a minute. EXP per kill lowered from 3 to 2 per threat point.
+- **Engine hum** is a low background rumble (about a tenth of v0.7) and goes
+  silent between levels.
+- **Pre-boss break:** FLEET opens the Fleet without ending the level (repair,
+  upgrade, add wingmen, pack power-ups); ADVANCE there returns to the boss.
+- **Bigger ship cards** in Fleet and Store; tapping a Fleet card cycles stats →
+  upgrades → close-up view. Store ship art opens the close-up too.
+- **Tutorial** with Commander Vance (see docs/modules/TUTORIAL.md) and a
+  rewritten How to Play.
+- **Audio:** battle, Endless and boss music are now dark minor ostinatos with a
+  sub drone and war drums; weapon, pickup and UI sounds lost their arcade chirp.
+- **Backdrops 3 and 4** replaced (the red and black-hole ones hid the ships).
+- **Comm panel** uses the painted console art.

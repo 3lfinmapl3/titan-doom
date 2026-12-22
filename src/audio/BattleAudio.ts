@@ -76,11 +76,20 @@ export class BattleAudio {
     if (!this.osc || this.engineShip !== p.def.id) this.startEngine();
     const spec = sfx.ENGINE[p.def.id];
     const speed = Math.min(1, Math.hypot(p.vx, p.vy) / p.def.speed);
-    const on = !paused && p.status === 'active' ? 1 : 0;
+    // Only while actually flying: silent when paused, between levels, behind the doors or away from battle.
+    const phase = this.world.level.phase;
+    const flying = !paused && p.status === 'active' && this.world.outcome === 'running' && (phase === 'combat' || phase === 'break');
+    const on = flying ? 1 : 0;
     const t = ctx.currentTime;
-    this.osc!.frequency.setTargetAtTime(spec.freq * (1 + speed * 0.45), t, 0.12);
-    this.filter!.frequency.setTargetAtTime(spec.cutoff * (1 + speed), t, 0.12);
-    this.gain!.gain.setTargetAtTime(on * (0.03 + speed * 0.05), t, 0.1);
+    this.osc!.frequency.setTargetAtTime(spec.freq * (1 + speed * 0.15), t, 0.2);
+    this.filter!.frequency.setTargetAtTime(spec.cutoff * (0.6 + speed * 0.3), t, 0.2);
+    // A low background rumble: about a tenth of the old level.
+    this.gain!.gain.setTargetAtTime(on * (0.004 + speed * 0.005), t, on ? 0.25 : 0.05);
+  }
+
+  /** Cuts the engine hum at once (scene asleep, doors closing). */
+  silence(): void {
+    if (this.gain && audio.ctx) this.gain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.03);
   }
 
   destroy(): void {

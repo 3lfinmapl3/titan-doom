@@ -80,20 +80,31 @@ export class HangarBackdrop {
     }
   }
 
-  /** A ship crosses the bay door, small and fast, as if passing the station. */
+  /**
+   * A ship flies past outside the bay door. It starts off-screen (hidden
+   * behind the hangar wall), comes in from far away (small, growing as it
+   * closes in) and leaves off the other side, so ships never pop into view.
+   */
   private launchFlyer(width: number, height: number): void {
     const img = this.flyers.find((f) => !f.visible);
     if (!img) return;
     const id = SHIP_ORDER[Math.floor(Math.random() * SHIP_ORDER.length)]!;
     const leftToRight = Math.random() < 0.5;
-    const y = height * (0.3 + Math.random() * 0.25);
-    const size = 40 + Math.random() * 50;
-    img.setTexture(TEX.ship(id, Math.floor(Math.random() * 4))).setDisplaySize(size, size).setVisible(true)
-      .setPosition(leftToRight ? width * 0.15 : width * 0.85, y)
-      .setRotation(leftToRight ? Math.PI / 2 : -Math.PI / 2).setAlpha(this.calm ? 0.5 : 0.9);
+    const fromX = leftToRight ? -width * 0.12 : width * 1.12;
+    const toX = leftToRight ? width * 1.12 : -width * 0.12;
+    const fromY = height * (0.22 + Math.random() * 0.2);
+    const toY = fromY + height * (0.05 + Math.random() * 0.15);
+    const size = 50 + Math.random() * 40;
+    const heading = Math.atan2(toY - fromY, toX - fromX) + Math.PI / 2;
+    img.setTexture(TEX.ship(id, Math.floor(Math.random() * 4))).setDisplaySize(size * 0.45, size * 0.45).setVisible(true)
+      .setPosition(fromX, fromY).setRotation(heading).setAlpha(this.calm ? 0.55 : 0.95);
+    const grow = { k: 0.45 };
     this.scene.tweens.add({
-      targets: img, x: leftToRight ? width * 0.85 : width * 0.15, y: y - 40 + Math.random() * 80,
-      duration: 1800 + Math.random() * 1400, ease: 'Sine.easeIn',
+      targets: img, x: toX, y: toY, duration: 3600 + Math.random() * 2200, ease: 'Linear',
+      onUpdate: (tw) => {
+        grow.k = 0.45 + 0.9 * tw.progress;
+        img.setDisplaySize(size * grow.k, size * grow.k);
+      },
       onComplete: () => img.setVisible(false),
     });
   }

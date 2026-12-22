@@ -1,14 +1,22 @@
 /**
  * Radio comm panel: messages type out letter by letter like a ship's comms
- * display. Slides out of view after IDLE_HIDE seconds with nothing new.
+ * display, framed by the painted comms console. Slides out of view after
+ * IDLE_HIDE seconds with nothing new.
  */
 import Phaser from 'phaser';
 import { COLORS, FONT } from '../config/display';
+import { TEX } from '../render/textures';
 
 const CHARS_PER_SECOND = 38;
 const IDLE_HIDE = 5;
-const WIDTH = 980;
-const HEIGHT = 84;
+/** Console art size on screen, and its screen window (fractions of the art, from comm_panel.png). */
+const WIDTH = 780;
+const HEIGHT = Math.round((WIDTH * 432) / 1400);
+const WIN = { x0: 0.07, x1: 0.815, y0: 0.37, y1: 0.81 };
+const WIN_W = (WIN.x1 - WIN.x0) * WIDTH;
+const WIN_H = (WIN.y1 - WIN.y0) * HEIGHT;
+const WIN_CX = ((WIN.x0 + WIN.x1) / 2 - 0.5) * WIDTH;
+const WIN_CY = ((WIN.y0 + WIN.y1) / 2 - 0.5) * HEIGHT;
 
 export class CommPanel {
   private readonly root: Phaser.GameObjects.Container;
@@ -24,17 +32,18 @@ export class CommPanel {
 
   constructor(private readonly scene: Phaser.Scene, depth: number) {
     this.frame = scene.add.graphics();
-    this.label = scene.add.text(-WIDTH / 2 + 64, 0, '', {
-      fontFamily: FONT, fontSize: '22px', color: COLORS.comm, wordWrap: { width: WIDTH - 100 }, lineSpacing: 4,
+    const art = scene.add.image(0, 0, TEX.commPanel).setDisplaySize(WIDTH, HEIGHT);
+    this.label = scene.add.text(WIN_CX - WIN_W / 2 + 46, WIN_CY, '', {
+      fontFamily: FONT, fontSize: '21px', color: COLORS.comm, wordWrap: { width: WIN_W - 64 }, lineSpacing: 4,
     }).setOrigin(0, 0.5);
-    const tag = scene.add.text(-WIDTH / 2 + 18, 0, '◉', { fontFamily: FONT, fontSize: '24px', color: COLORS.comm }).setOrigin(0, 0.5);
-    this.root = scene.add.container(0, -HEIGHT, [this.frame, tag, this.label]).setDepth(depth);
+    const tag = scene.add.text(WIN_CX - WIN_W / 2 + 16, WIN_CY, '◉', { fontFamily: FONT, fontSize: '22px', color: COLORS.comm }).setOrigin(0, 0.5);
+    this.root = scene.add.container(0, -HEIGHT, [this.frame, art, tag, this.label]).setDepth(depth);
     this.drawFrame(false);
   }
 
   layout(width: number): void {
     this.x = width / 2;
-    this.y = 74;
+    this.y = HEIGHT / 2 - 18;
     this.root.setPosition(this.x, this.visible ? this.y : -HEIGHT);
   }
 
@@ -78,14 +87,13 @@ export class CommPanel {
     this.scene.tweens.add({ targets: this.root, y: -HEIGHT, duration: 320, ease: 'Cubic.easeIn' });
   }
 
+  /** Dark glass behind the console's screen, tinted amber for alerts. */
   private drawFrame(alert: boolean): void {
     const c = alert ? 0xffcf3c : 0x7dffb0;
     const g = this.frame;
     g.clear();
-    g.fillStyle(0x020a08, 0.78).fillRoundedRect(-WIDTH / 2, -HEIGHT / 2, WIDTH, HEIGHT, 10);
-    g.lineStyle(3, c, 0.9).strokeRoundedRect(-WIDTH / 2, -HEIGHT / 2, WIDTH, HEIGHT, 10);
-    // Scanlines.
+    g.fillStyle(0x020a08, 0.92).fillRect(WIN_CX - WIN_W / 2, WIN_CY - WIN_H / 2, WIN_W, WIN_H);
     g.lineStyle(1, c, 0.08);
-    for (let y = -HEIGHT / 2 + 4; y < HEIGHT / 2; y += 4) g.lineBetween(-WIDTH / 2 + 4, y, WIDTH / 2 - 4, y);
+    for (let y = WIN_CY - WIN_H / 2 + 3; y < WIN_CY + WIN_H / 2; y += 4) g.lineBetween(WIN_CX - WIN_W / 2, y, WIN_CX + WIN_W / 2, y);
   }
 }

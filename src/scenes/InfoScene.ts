@@ -6,6 +6,7 @@ import { COLORS } from '../config/display';
 import { music } from '../audio/Music';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
+import { MenuTutor } from '../tutorial/MenuTutor';
 import { goTo, openDoors, panel, restartOnResize, text, title, type MenuData } from '../ui/screen';
 
 export interface InfoData extends MenuData {
@@ -13,29 +14,30 @@ export interface InfoData extends MenuData {
 }
 
 const HOW_TO: [string, string][] = [
-  ['FLY AND FIGHT', [
-    'Left thumb: the joystick flies your ship. Guns aim themselves at the nearest threat.',
-    'Right thumb: hold FIRE to shoot. Keep holding until the ring fills, then let go for your heavy shot.',
-    'Every ship has its own heavy shot and signature: burn, EMP, shield breaking and more.',
-    'Stay inside comms range. Leave it for 10 seconds and the ship is lost for good.',
+  ['THE FIGHT', [
+    'You fly one ship; the stick under your left thumb moves it. Ships carry momentum, so a hard turn at speed drifts before it bites. Use that drift to slide out of a charge.',
+    'Your guns aim themselves at the nearest threat. Hold FIRE and they keep shooting; what decides a fight is where you place the ship, not where you point it.',
+    'Keep holding FIRE and a ring fills around the button. Release on a full ring for your heavy shot: each ship has its own, and each has a cooldown.',
   ].join('\n\n')],
-  ['YOUR SQUAD', [
-    'Kills fill the Command meter around the CMD button. A call costs 30.',
-    'Tap CMD and pick a ship to call it in. SEND BACK returns all companions; they burn away at full thrust.',
-    'At 15% hull one companion answers a mayday on its own; at 5% everyone does (depends on difficulty).',
-    'You get 3 free revives per level, then 1 Alien Tech each, or take over a companion.',
+  ['THE SQUAD', [
+    'The ships in your lineup wait on deck. Kills charge the Command meter around CMD; once it passes the marker, open CMD and call a wingman in. Each call drains the meter.',
+    'Wingmen fight on their own and pull fire off you. SEND BACK returns every wingman; they burn for home at full thrust and repair while docked.',
+    'Fall low on hull and your squad may answer a mayday unasked. While they hold the line, Send back stays locked until you recover.',
   ].join('\n\n')],
-  ['FLEET AND STORE', [
-    'Buy ships in the Store with EXP. Your first Falcon is free.',
-    'In Fleet pick a lead ship and up to 4 wingmen, upgrade ships (EXP + Alien Tech), repair wrecks and rename them.',
-    'Pack up to 3 power-ups per level and fire them from the buttons above FIRE.',
-    'Berserk Rounds (Specials) can turn an alien against its own kind.',
+  ['STAYING ALIVE', [
+    'Each level grants three free revives. After that a revive costs one Alien Tech, or you can take over a wingman already in the field.',
+    'The arena ends at comms range, a faint ring out in the dark. Cross it and you have ten seconds to return before the signal, and the ship, are lost for good.',
+    'Before a boss there is a pause. Refit in FLEET (repairs, upgrades, power-ups) or ADVANCE when you are ready. The swarm will wait; it will not get easier.',
   ].join('\n\n')],
-  ['ALIENS AND BOSSES', [
-    'Juggernauts carry a frontal shield that cracks as they take damage. Near death they arm: keep your distance.',
-    'Medics heal everything near them. Burn them (Viper) or EMP them (Tempest).',
-    'Bosses: Stinger Mothership, Mother Medic, Hive Queen, Juggernaut Alpha, Leviathan and the TITAN.',
-    'The Leviathan\'s head is armoured until you cut its body down.',
+  ['FLEET AND ECONOMY', [
+    'EXP comes from every kill and every cleared level. It buys ships, repairs, fleet slots and power-up packs in the Store.',
+    'Alien Tech is rare: bosses and big kills drop it. Upgrades need both, and Specials need Tech alone.',
+    'A destroyed wingman is wrecked until repaired. Pack up to three power-ups before a level and trigger them from the buttons above FIRE. The Threat Director adjusts the swarm to how well you fly: the better you are, the harder it pushes.',
+  ].join('\n\n')],
+  ['KNOW YOUR ENEMY', [
+    'Stingers wind up, then dash through you. Lancer Drones paint a red line before they fire. Splitters burst into Spawnlings. Cloakers are invisible until close.',
+    'Juggernauts carry a frontal shield that cracks as they bleed; flank them. Near death they arm, and anything that drifts too close goes with them.',
+    'Medic Carriers heal everything nearby. Burning aliens cannot be healed, and an EMP shuts the beams off. Bosses (Mothership, Mother Medic, Hive Queen, Juggernaut Alpha, Leviathan, TITAN) each break a different rule. Learn which.',
   ].join('\n\n')],
 ];
 
@@ -80,6 +82,7 @@ export class InfoScene extends Phaser.Scene {
       new MetalButton(this, width / 2 + 200, height - 90, 'NEXT >', () => this.show(this.page + 1), { width: 300, height: 70, fontSize: 24 });
       this.show(0);
     }
+    MenuTutor.attach(this, 'info', data);
     openDoors(this);
     restartOnResize(this, data);
   }
@@ -104,7 +107,7 @@ export class InfoScene extends Phaser.Scene {
     const [head, body] = HOW_TO[this.page]!;
     this.body = this.add.container(0, 0, [
       text(this, width / 2, 220, `${head}   ${this.page + 1}/${HOW_TO.length}`, 36, COLORS.comm).setOrigin(0.5),
-      text(this, width / 2 - 640, 300, body, 28).setWordWrapWidth(1280).setLineSpacing(8),
+      text(this, width / 2 - 640, 290, body, 25).setWordWrapWidth(1280).setLineSpacing(8),
     ]);
   }
 }

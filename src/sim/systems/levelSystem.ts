@@ -11,15 +11,28 @@
  *   results (phase 'complete'). ADVANCE starts the next level.
  * - The Threat Director judges each wave segment when the next one starts.
  */
-import { ALIENS } from '../../config/aliens';
+import { ALIENS, type AlienDef } from '../../config/aliens';
 import { NEXT_WAVE_AT_KILLED, WAVE_GAP_SECONDS } from '../../config/arena';
 import { BOSSES, type BossId } from '../../config/bosses';
-import { EXP_LEVEL_CLEAR, TECH_LEVEL_CLEAR, VICTORY_SLOWMO, waveBudget } from '../../config/levels';
+import { alienDamageScale, alienHullScale, TRAINING_WAVES, EXP_LEVEL_CLEAR, TECH_LEVEL_CLEAR, VICTORY_SLOWMO, waveBudget } from '../../config/levels';
 import { rankInfo } from '../director/ThreatDirector';
 import { forgeBoss } from '../factory';
 import { buildWave } from '../waves';
 import type { StepContext, System, World } from '../World';
 import { PortalSpawner } from './spawnDirector';
+
+const scaled = new Map<string, AlienDef>();
+/** An alien's stats at a level (tougher every level). Cached per type, level and boss tier. */
+function scaledDef(def: AlienDef, level: number): AlienDef {
+  const key = `${def.id}:${def.boss?.id ?? ''}:${def.boss?.tier ?? 0}:${level}`;
+  let out = scaled.get(key);
+  if (!out) {
+    out = { ...def, hull: Math.round(def.hull * alienHullScale(level)), damage: def.damage * alienDamageScale(level) };
+    if (scaled.size > 500) scaled.clear();
+    scaled.set(key, out);
+  }
+  return out;
+}
 
 export class LevelSystem implements System {
   private readonly portals = new PortalSpawner();
@@ -57,6 +70,7 @@ export class LevelSystem implements System {
 
     // Countdown to the next wave.
     if (wave.gapTimer >= 0) {
+      if (world.training && world.trainingHold) return;
       wave.gapTimer -= dt;
       if (wave.gapTimer < 0) this.startWave(world);
       return;
@@ -107,11 +121,14 @@ export class LevelSystem implements System {
     let defs;
     if (isBossWave && level.boss) {
       const b = BOSSES[level.boss.id as BossId];
-      defs = [forgeBoss(b.id, level.boss.tier), ...b.escorts.map((id) => ALIENS[id])];
+      defs = [forgeBoss(b.id, level.boss.tier), ...b.escorts.map((id) => ALIENS[id])].map((d) => scaledDef(d, level.number));
       world.bus.emit('bossArrived', { name: b.name, intro: b.intro });
       world.bus.emit('comm', { text: b.intro, priority: 'alert' });
+    } else if (world.training) {
+      defs = (TRAINING_WAVES[wave.number - 1] ?? []).map((id) => ALIENS[id]);
+      world.trainingHold = true;
     } else {
-      defs = buildWave(level.number, budget, world.rng).map((id) => ALIENS[id]);
+      defs = buildWave(level.number, budget, world.rng).map((id) => scaledDef(ALIENS[id], level.number));
       defs.sort((a, b) => a.id.localeCompare(b.id));
       world.bus.emit('comm', { text: `INCOMING: ${defs.length} HOSTILES. WAVE ${wave.number} OF ${this.totalWaves(world)}`, priority: 'alert' });
     }

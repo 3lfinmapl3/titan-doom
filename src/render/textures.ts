@@ -23,6 +23,8 @@ export const TEX = {
   doorLeft: 'door-left',
   doorRight: 'door-right',
   studioLogo: 'studio-logo',
+  commPanel: 'comm-panel',
+  commander: 'commander',
   juggernautCracked: 'alien-juggernaut-cracked',
   juggernautBare: 'alien-juggernaut-bare',
   hiveQueen: 'boss-hive-queen',
@@ -65,6 +67,8 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   scene.load.image(TEX.menu(1), 'assets/v1/menu_1.jpg');
   for (const layer of [2, 3, 4]) scene.load.image(TEX.menu(layer), `assets/v1/menu_${layer}.png`);
   scene.load.image(TEX.studioLogo, 'assets/v1/studio_logo.png');
+  scene.load.image(TEX.commPanel, 'assets/v1/comm_panel.png');
+  scene.load.image(TEX.commander, 'assets/v1/commander.png');
   scene.load.image(TEX.doorLeft, 'assets/v1/door_left.jpg');
   scene.load.image(TEX.doorRight, 'assets/v1/door_right.jpg');
   scene.load.image(TEX.juggernautCracked, 'assets/v1/alien_juggernaut_cracked.png');

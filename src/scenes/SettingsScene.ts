@@ -10,6 +10,8 @@ import { music } from '../audio/Music';
 import { uiConfirm } from '../audio/sounds';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
+import { MenuTutor } from '../tutorial/MenuTutor';
+import { FIRST_STEP } from '../tutorial/steps';
 import { goTo, openDoors, panel, restartOnResize, text, title, type MenuData } from '../ui/screen';
 
 export class SettingsScene extends Phaser.Scene {
@@ -29,6 +31,7 @@ export class SettingsScene extends Phaser.Scene {
     title(this, 'SETTINGS');
     new MetalButton(this, 150, 60, 'BACK', () => this.back(), { width: 220, height: 64, fontSize: 24, accent: 0x44556a });
     this.build();
+    MenuTutor.attach(this, 'settings', data);
     openDoors(this);
     restartOnResize(this, data);
   }
@@ -90,6 +93,12 @@ export class SettingsScene extends Phaser.Scene {
     };
     volume(340, 'EFFECTS', () => s.sfxVolume, (v) => (s.sfxVolume = v));
     volume(500, 'MUSIC', () => s.musicVolume, (v) => (s.musicVolume = v));
+    items.push(new MetalButton(this, right, 760, 'REPLAY TUTORIAL', () => {
+      const p = this.data_.profile;
+      p.tutorial = { step: FIRST_STEP, squadLesson: false };
+      this.data_.store.save(p);
+      goTo(this, 'menu', this.data_);
+    }, { width: 520, height: 76, fontSize: 22, accent: 0xd63a3a }));
     items.push(text(this, right, 600, 'Every sound and track is synthesised live by the game.', 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
     this.ui = this.add.container(0, 0, items);
   }

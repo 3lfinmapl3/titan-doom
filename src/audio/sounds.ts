@@ -18,8 +18,13 @@ function play(name: string, gap: number, dur: number, recipe: Recipe, k = 1): vo
 // ---------------------------------------------------------------- hero weapons
 
 const WEAPON: Record<WeaponKind, { gap: number; dur: number; r: Recipe }> = {
-  // Falcon: crisp twin-cannon blips.
-  pulse: { gap: 0.05, dur: 0.08, r: (t, k) => audio.tone(t, { type: 'square', freq: 1250, to: 520, dur: 0.07, gain: 0.07 * k, lowpass: 3800 }) },
+  // Falcon: punchy autocannon: a dull crack over a low thump.
+  pulse: {
+    gap: 0.06, dur: 0.1, r: (t, k) => {
+      audio.noise(t, { filter: 'bandpass', freq: 1400, to: 500, q: 1.2, dur: 0.06, gain: 0.12 * k });
+      audio.tone(t, { type: 'sawtooth', freq: 190, to: 70, dur: 0.08, gain: 0.07 * k, lowpass: 900 });
+    },
+  },
   // Hammer: flak blast with a chest thump.
   shotgun: {
     gap: 0.12, dur: 0.25, r: (t, k) => {
@@ -41,8 +46,8 @@ const WEAPON: Record<WeaponKind, { gap: number; dur: number; r: Recipe }> = {
   // Tempest: electric crackle.
   arc: {
     gap: 0.12, dur: 0.2, r: (t, k) => {
-      for (let i = 0; i < 4; i++) audio.tone(t, { type: 'square', freq: 900 + Math.random() * 1800, dur: 0.035, gain: 0.06 * k, at: i * 0.035 });
-      audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.14, gain: 0.08 * k });
+      audio.tone(t, { type: 'sawtooth', freq: 520 + Math.random() * 120, to: 140, dur: 0.16, gain: 0.07 * k, lowpass: 2200 });
+      audio.noise(t, { filter: 'bandpass', freq: 2600, q: 2, dur: 0.14, gain: 0.1 * k });
     },
   },
 };
@@ -70,7 +75,7 @@ const HEAVY: Record<HeavyKind, Recipe> = {
   carpet: (t) => { for (let i = 0; i < 5; i++) audio.tone(t, { type: 'sine', freq: 110, to: 35, dur: 0.3, gain: 0.3, at: i * 0.09 }); },
   stormOrb: (t) => {
     audio.tone(t, { type: 'sine', freq: 180, to: 900, dur: 0.5, gain: 0.2 });
-    for (let i = 0; i < 6; i++) audio.tone(t, { type: 'square', freq: 600 + Math.random() * 2400, dur: 0.04, gain: 0.07, at: 0.1 + i * 0.06 });
+    for (let i = 0; i < 4; i++) audio.noise(t, { filter: 'bandpass', freq: 1800 + i * 300, q: 3, dur: 0.08, gain: 0.12, at: 0.1 + i * 0.08 });
   },
 };
 
@@ -78,8 +83,8 @@ export const heavyShot = (kind: HeavyKind): void => play(`h-${kind}`, 0.2, 0.9, 
 
 export const chargeReady = (): void =>
   play('charge', 0.4, 0.2, (t) => {
-    audio.tone(t, { type: 'triangle', freq: 880, dur: 0.08, gain: 0.12 });
-    audio.tone(t, { type: 'triangle', freq: 1320, dur: 0.12, gain: 0.12, at: 0.07 });
+    audio.tone(t, { type: 'sine', freq: 220, dur: 0.18, gain: 0.14 });
+    audio.noise(t, { filter: 'bandpass', freq: 3000, q: 5, dur: 0.04, gain: 0.08 });
   });
 
 // ---------------------------------------------------------------- engines
@@ -98,22 +103,28 @@ export const ENGINE: Record<ShipId, { freq: number; type: OscillatorType; cutoff
 
 const DEATH: Record<AlienId, Recipe> = {
   stinger: (t, k) => {
-    audio.tone(t, { type: 'sine', freq: 900, to: 160, dur: 0.16, gain: 0.18 * k });
+    audio.tone(t, { type: 'sine', freq: 520, to: 90, dur: 0.18, gain: 0.18 * k });
     audio.noise(t, { filter: 'bandpass', freq: 1800, dur: 0.1, gain: 0.12 * k });
   },
-  drone: (t, k) => audio.tone(t, { type: 'square', freq: 1400, to: 90, dur: 0.25, gain: 0.1 * k, lowpass: 3000 }),
+  drone: (t, k) => {
+    audio.tone(t, { type: 'sawtooth', freq: 640, to: 60, dur: 0.3, gain: 0.1 * k, lowpass: 1600 });
+    audio.noise(t, { filter: 'lowpass', freq: 1200, to: 200, dur: 0.25, gain: 0.15 * k });
+  },
   splitter: (t, k) => {
     audio.noise(t, { filter: 'bandpass', freq: 500, to: 150, q: 3, dur: 0.3, gain: 0.3 * k });
     audio.tone(t, { type: 'sine', freq: 300, to: 80, dur: 0.2, gain: 0.2 * k });
   },
-  spawn: (t, k) => audio.tone(t, { type: 'sine', freq: 1300, to: 500, dur: 0.06, gain: 0.08 * k }),
+  spawn: (t, k) => audio.noise(t, { filter: 'bandpass', freq: 700, to: 250, q: 3, dur: 0.08, gain: 0.12 * k }),
   juggernaut: (t, k) => {
     audio.tone(t, { type: 'sine', freq: 70, to: 25, dur: 0.9, gain: 0.55 * k });
     audio.noise(t, { filter: 'lowpass', freq: 1200, to: 100, dur: 0.9, gain: 0.5 * k });
   },
-  cloaker: (t, k) => { for (let i = 0; i < 3; i++) audio.tone(t, { type: 'triangle', freq: 1800 - i * 450, dur: 0.12, gain: 0.08 * k, at: i * 0.05 }); },
+  cloaker: (t, k) => {
+    audio.tone(t, { type: 'sawtooth', freq: 900, to: 120, dur: 0.35, gain: 0.08 * k, lowpass: 2000 });
+    audio.noise(t, { filter: 'highpass', freq: 2500, to: 600, dur: 0.3, gain: 0.08 * k });
+  },
   medic: (t, k) => {
-    audio.tone(t, { type: 'triangle', freq: 1046, to: 523, dur: 0.4, gain: 0.12 * k });
+    audio.tone(t, { type: 'sawtooth', freq: 420, to: 140, dur: 0.45, gain: 0.08 * k, lowpass: 1200 });
     audio.noise(t, { filter: 'lowpass', freq: 900, to: 150, dur: 0.4, gain: 0.25 * k });
   },
   titan: bossDeath,
@@ -138,12 +149,12 @@ export function alienDeath(type: AlienId, boss: boolean, k: number): void {
 
 export const alienShot = (kind: 'spore' | 'laser'): void =>
   kind === 'laser'
-    ? play('a-laser', 0.12, 0.2, (t) => audio.tone(t, { type: 'sawtooth', freq: 1900, to: 700, dur: 0.16, gain: 0.06, lowpass: 4000 }))
-    : play('a-spore', 0.08, 0.12, (t) => audio.tone(t, { type: 'sine', freq: 320, to: 180, dur: 0.1, gain: 0.07 }));
+    ? play('a-laser', 0.12, 0.25, (t) => audio.tone(t, { type: 'sawtooth', freq: 1100, to: 300, dur: 0.2, gain: 0.06, lowpass: 2500 }))
+    : play('a-spore', 0.08, 0.14, (t) => audio.noise(t, { filter: 'bandpass', freq: 500, to: 250, q: 4, dur: 0.12, gain: 0.1 }));
 
 export const alienHit = (shielded: boolean): void =>
   shielded
-    ? play('hit-shield', 0.06, 0.1, (t) => audio.tone(t, { type: 'triangle', freq: 2400, to: 1800, dur: 0.06, gain: 0.06 }))
+    ? play('hit-shield', 0.06, 0.12, (t) => audio.tone(t, { type: 'sawtooth', freq: 900, to: 700, dur: 0.08, gain: 0.05, lowpass: 2500 }))
     : play('hit', 0.04, 0.06, (t) => audio.noise(t, { filter: 'bandpass', freq: 2500, q: 2, dur: 0.04, gain: 0.07 }));
 
 export const explosion = (radius: number): void =>
@@ -191,12 +202,14 @@ export const departing = (): void =>
 
 export const pickup = (tech: boolean): void =>
   play('pickup', 0.06, 0.35, (t) => {
-    const notes = tech ? [784, 1175, 1568] : [523, 659, 784, 1046];
-    notes.forEach((f, i) => audio.tone(t, { type: 'triangle', freq: f, dur: 0.1, gain: 0.1, at: i * 0.05 }));
+    // A short, low confirmation (tech gets a faint shimmer on top).
+    audio.tone(t, { type: 'sine', freq: 294, dur: 0.16, gain: 0.12 });
+    audio.tone(t, { type: 'sine', freq: 440, dur: 0.2, gain: 0.1, at: 0.07 });
+    if (tech) audio.noise(t, { filter: 'highpass', freq: 5000, dur: 0.25, gain: 0.04, at: 0.05 });
   });
 
 export const powerDown = (): void =>
-  play('powerdown', 0.2, 0.3, (t) => [880, 660, 440].forEach((f, i) => audio.tone(t, { type: 'triangle', freq: f, dur: 0.1, gain: 0.07, at: i * 0.07 })));
+  play('powerdown', 0.2, 0.35, (t) => audio.tone(t, { type: 'sawtooth', freq: 330, to: 110, dur: 0.3, gain: 0.06, lowpass: 900 }));
 
 export const alarm = (): void =>
   play('alarm', 1.2, 1.1, (t) => {
@@ -246,8 +259,10 @@ export const doorOpen = (): void =>
 
 export const victorySting = (): void =>
   play('victory', 2, 2, (t) => {
-    [523, 659, 784, 1046].forEach((f, i) => audio.tone(t, { type: 'sawtooth', freq: f, dur: 0.5 + (i === 3 ? 0.8 : 0), gain: 0.08, at: i * 0.14, lowpass: 3000 }));
-    audio.tone(t, { type: 'triangle', freq: 261, dur: 1.5, gain: 0.1, at: 0.42 });
+    // Solemn brass swell: D minor resolving to F major.
+    [147, 175, 220].forEach((f) => audio.tone(t, { type: 'sawtooth', freq: f, dur: 1, gain: 0.06, attack: 0.3, lowpass: 1200 }));
+    [175, 220, 262, 349].forEach((f) => audio.tone(t, { type: 'sawtooth', freq: f, dur: 1.6, gain: 0.06, attack: 0.25, at: 0.8, lowpass: 1500 }));
+    audio.tone(t, { type: 'sine', freq: 87, dur: 2.2, gain: 0.25, attack: 0.3 });
   });
 
 export const defeatSting = (): void =>

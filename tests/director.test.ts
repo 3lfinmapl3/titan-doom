@@ -98,3 +98,13 @@ describe('threat director', () => {
     expect(new ThreatDirector(fresh, 'adaptive', 1).pickBoss(6)).not.toBeNull();
   });
 });
+
+describe('pressure range', () => {
+  it('a strong pilot gets far more than base difficulty in Adaptive', () => {
+    const skill = newSkillRecord();
+    skill.rating = 1500;
+    const d = new ThreatDirector(skill, 'adaptive', 0);
+    expect(d.budgetMultiplier).toBeGreaterThan(1.6);
+    expect(d.budgetMultiplier).toBeLessThanOrEqual(1 + MODES.adaptive.ceiling);
+  });
+});

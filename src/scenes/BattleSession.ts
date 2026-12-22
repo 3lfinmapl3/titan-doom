@@ -22,6 +22,8 @@ export interface BattleSession {
   restart(): void;
   /** Leave the battle for another screen ('menu' or 'fleet'). */
   leave(to: 'menu' | 'fleet'): void;
+  /** Pre-boss break: open the Fleet without ending the level. */
+  openFleet(): void;
   /** Save battle results into the profile now. */
   commit(): void;
 }

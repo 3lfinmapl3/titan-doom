@@ -5,7 +5,7 @@
 import { ALIENS, type AlienId } from '../config/aliens';
 import type { Rng } from '../core/rng';
 
-const MAX_ALIENS_PER_WAVE = 28;
+const MAX_ALIENS_PER_WAVE = 40;
 
 export function buildWave(level: number, budget: number, rng: Rng): AlienId[] {
   const roster: AlienId[] = [];

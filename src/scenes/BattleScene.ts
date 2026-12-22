@@ -22,7 +22,10 @@ import { CameraDirector } from '../render/CameraDirector';
 import { EffectsRenderer } from '../render/EffectsRenderer';
 import { BATTLE_BACKGROUNDS } from '../render/textures';
 import { WorldRenderer } from '../render/WorldRenderer';
+import { createShip } from '../sim/factory';
+import { TRAINING_STEP } from '../tutorial/steps';
 import { World } from '../sim/World';
+import { music } from '../audio/Music';
 import { goTo } from '../ui/screen';
 import type { BattleSession } from './BattleSession';
 import type { RunMode } from './FleetScene';
@@ -64,12 +67,14 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     const endless = data.mode === 'endless';
+    // The recruit's first launch is the training range.
+    const training = !endless && p.tutorial.step === TRAINING_STEP;
     const entry = (s: typeof lineup.lead) => ({ def: shipDefFor(s), fleetUid: s.uid });
 
     this.world = new World({
       leadShip: entry(lineup.lead),
       squad: lineup.squad.map(entry),
-      level: endless ? 1 : p.level,
+      level: endless || training ? 1 : p.level,
       mode: p.settings.mode,
       emergencyCalls: p.settings.emergencyCalls,
       skill: p.skill,
@@ -78,6 +83,7 @@ export class BattleScene extends Phaser.Scene {
       supply: p.supply,
       berserk: p.berserkOwned && p.berserkOn,
       endless,
+      training,
     });
     // Packed power-ups now belong to this battle; whatever is left goes back on save.
     p.supply = [];
@@ -104,6 +110,7 @@ export class BattleScene extends Phaser.Scene {
       setPaused: (paused) => this.setPaused(paused),
       restart: () => this.restartBattle(),
       leave: (to) => this.leave(to),
+      openFleet: () => this.openFleet(),
       commit: () => this.commitProgress(),
     };
 
@@ -115,6 +122,17 @@ export class BattleScene extends Phaser.Scene {
       const ship = this.world.ships.find((s) => s.id === e.id);
       if (ship?.fleetUid != null) removeShip(p, ship.fleetUid);
       data.store.save(p);
+    });
+
+    // Back from a mid-level Fleet visit: pick up repairs, upgrades and new wingmen.
+    this.events.on('wake', () => {
+      this.refreshFromProfile();
+      music.play(this.world.endless ? 'endless' : 'battle');
+    });
+    this.events.on('fleetDone', (advance: boolean) => {
+      this.scene.wake();
+      this.scene.wake('hud');
+      if (advance) this.world.advance();
     });
 
     this.scale.on('resize', this.onResize, this);
@@ -165,7 +183,7 @@ export class BattleScene extends Phaser.Scene {
     const cleared = w.level.phase === 'complete';
     if (w.endless) {
       p.endlessBest = Math.max(p.endlessBest, cleared ? w.level.number : w.level.number - 1);
-    } else if (cleared) {
+    } else if (cleared && !w.training) {
       p.level = w.level.number + 1;
       p.bestLevel = Math.max(p.bestLevel, p.level);
     }
@@ -198,6 +216,52 @@ export class BattleScene extends Phaser.Scene {
     this.data_.store.save(this.data_.profile);
     this.scene.stop('hud');
     this.scene.restart(this.data_);
+  }
+
+/** Pre-boss break: the battle sleeps while the Fleet is open on top. */
+  private openFleet(): void {
+    const p = this.data_.profile;
+    this.syncFleet();
+    this.data_.store.save(p);
+    this.sound_.silence();
+    this.scene.sleep('hud');
+    this.scene.launch('fleet', { store: this.data_.store, profile: p, mode: this.data_.mode, resume: true });
+    this.scene.sleep();
+  }
+
+  /** Applies Fleet changes made mid-level to the ships in this battle. */
+  private refreshFromProfile(): void {
+    const p = this.data_.profile;
+    const w = this.world;
+    for (const s of w.ships) {
+      if (s.fleetUid === null) continue;
+      const owned = p.fleet.find((f) => f.uid === s.fleetUid);
+      if (!owned) {
+        if (s !== w.player) {
+          s.status = 'scrapped';
+          s.alive = false;
+        }
+        continue;
+      }
+      const frac = s.hull / s.maxHull;
+      s.def = shipDefFor(owned);
+      s.maxHull = s.def.hull;
+      if (s.status === 'wrecked' && !owned.wrecked) {
+        s.status = 'docked';
+        s.hull = s.maxHull;
+      } else {
+        s.hull = s.maxHull * frac;
+      }
+    }
+    // Wingmen added to the squad join the hangar.
+    for (const uid of p.lineup.squad) {
+      const owned = p.fleet.find((f) => f.uid === uid);
+      if (!owned || owned.wrecked || w.ships.some((s) => s.fleetUid === uid)) continue;
+      w.ships.push(createShip(w.newId(), shipDefFor(owned), 0, 0, w.ships.length - 1, uid));
+    }
+    // Packed power-ups may have changed too.
+    w.supply.splice(0, w.supply.length, ...p.supply);
+    p.supply = [];
   }
 
   /** Back to the menu or the Fleet. Unfinished levels give no rewards. */

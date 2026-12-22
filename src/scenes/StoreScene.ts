@@ -11,8 +11,10 @@ import { music } from '../audio/Music';
 import { purchase } from '../audio/sounds';
 import { buyPowerUp, buyShip, buySpecial, canBuyShip, type Result } from '../meta/fleet';
 import { TEX } from '../render/textures';
+import { showShipViewer } from '../ui/ShipViewer';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
+import { MenuTutor } from '../tutorial/MenuTutor';
 import { CurrencyBadge, goTo, openDoors, panel, restartOnResize, text, title, Toast, type MenuData } from '../ui/screen';
 
 type Tab = 'ships' | 'powerups' | 'specials';
@@ -21,6 +23,8 @@ export interface StoreData extends MenuData {
   /** Where Back goes (the Fleet when opened from there). */
   returnTo?: 'menu' | 'fleet';
   mode?: 'campaign' | 'endless';
+  /** Passed through from a mid-level Fleet visit. */
+  resume?: boolean;
 }
 
 const POWERUP_INFO: Record<PowerUpKind, string> = {
@@ -55,6 +59,7 @@ export class StoreScene extends Phaser.Scene {
     this.toast = new Toast(this, 165);
     new MetalButton(this, 150, 60, 'BACK', () => this.back(), { width: 220, height: 64, fontSize: 24, accent: 0x44556a });
     this.build();
+    MenuTutor.attach(this, 'store', data);
     openDoors(this);
     restartOnResize(this, data);
   }
@@ -70,7 +75,7 @@ export class StoreScene extends Phaser.Scene {
 
   private back(): void {
     const { store, profile } = this.data_;
-    if (this.data_.returnTo === 'fleet') goTo(this, 'fleet', { store, profile, mode: this.data_.mode ?? 'campaign' });
+    if (this.data_.returnTo === 'fleet') goTo(this, 'fleet', { store, profile, mode: this.data_.mode ?? 'campaign', resume: this.data_.resume });
     else goTo(this, 'menu', { store, profile });
   }
 
@@ -110,20 +115,22 @@ export class StoreScene extends Phaser.Scene {
     const p = this.data_.profile;
     const { width } = this.scale;
     const cw = 520;
-    const ch = 330;
+    const ch = 360;
     SHIP_ORDER.forEach((id, i) => {
       const def = SHIPS[id];
       const x = width / 2 + ((i % 3) - 1) * (cw + 30) - cw / 2;
-      const y = 290 + Math.floor(i / 3) * (ch + 24);
+      const y = 285 + Math.floor(i / 3) * (ch + 18);
       add(panel(this, x, y, cw, ch, def.color));
-      add(this.add.image(x + 110, y + 130, TEX.glow).setTint(def.color).setAlpha(0.3).setDisplaySize(220, 220));
-      add(this.add.image(x + 110, y + 130, TEX.ship(id, 0)).setDisplaySize(170, 170));
+      add(this.add.image(x + 115, y + 140, TEX.glow).setTint(def.color).setAlpha(0.3).setDisplaySize(270, 270));
+      const art = add(this.add.image(x + 115, y + 140, TEX.ship(id, 0)).setDisplaySize(235, 235).setInteractive({ useHandCursor: true }));
+      art.on('pointerup', () => showShipViewer(this, id, 0, def.name.toUpperCase()));
+      add(text(this, x + 115, y + 262, 'TAP TO VIEW', 13, COLORS.uiDim).setOrigin(0.5));
       const hex = `#${def.color.toString(16).padStart(6, '0')}`;
-      add(text(this, x + 220, y + 24, def.name.toUpperCase(), 32, hex));
-      add(text(this, x + 220, y + 66, def.role.toUpperCase(), 18, COLORS.uiDim));
-      add(text(this, x + 220, y + 100, `HULL ${def.hull}  ·  SPEED ${def.speed}`, 16));
-      add(text(this, x + 220, y + 128, def.heavy.name.toUpperCase(), 16, COLORS.warn));
-      add(text(this, x + 220, y + 156, def.signature, 14, COLORS.uiDim).setWordWrapWidth(cw - 240));
+      add(text(this, x + 235, y + 24, def.name.toUpperCase(), 32, hex));
+      add(text(this, x + 235, y + 66, def.role.toUpperCase(), 18, COLORS.uiDim));
+      add(text(this, x + 235, y + 100, `HULL ${def.hull}  ·  SPEED ${def.speed}`, 16));
+      add(text(this, x + 235, y + 128, def.heavy.name.toUpperCase(), 16, COLORS.warn));
+      add(text(this, x + 235, y + 156, def.signature, 14, COLORS.uiDim).setWordWrapWidth(cw - 255));
       const owned = p.fleet.filter((s) => s.type === id).length;
       if (owned > 0) add(text(this, x + 24, y + 22, `OWNED ×${owned}`, 16, COLORS.comm));
       const can = canBuyShip(p, id);

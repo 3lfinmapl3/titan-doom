@@ -42,6 +42,15 @@ export class CommsRangeSystem implements System {
 
     if (sig.secondsLeft <= 0) {
       sig.secondsLeft = null;
+      // The training range never costs the recruit their only ship: tow it back instead.
+      if (world.training) {
+        s.x = 0;
+        s.y = 0;
+        s.vx = 0;
+        s.vy = 0;
+        world.bus.emit('comm', { text: 'TOWED BACK TO THE RANGE. OUT THERE, THAT SHIP WOULD BE GONE.', priority: 'alert' });
+        return;
+      }
       this.loseShip(world);
     }
   }

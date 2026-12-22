@@ -42,6 +42,19 @@ export class MetalButton extends Phaser.GameObjects.Container {
     scene.add.existing(this);
   }
 
+  /** The button text (the tutorial finds buttons by it). */
+  get caption(): string {
+    return this.label.text;
+  }
+
+  /** The plate's rectangle on screen (works inside containers). */
+  screenRect(): Phaser.Geom.Rectangle {
+    const m = this.getWorldTransformMatrix();
+    const sx = Math.hypot(m.a, m.b);
+    const sy = Math.hypot(m.c, m.d);
+    return new Phaser.Geom.Rectangle(m.tx - (this.bw * sx) / 2, m.ty - (this.bh * sy) / 2, this.bw * sx, this.bh * sy);
+  }
+
   setLabel(text: string): this {
     this.label.setText(text);
     return this;

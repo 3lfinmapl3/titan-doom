@@ -8,12 +8,14 @@
  *   ship was free to fly (sandbox).
  * - v3 (Milestone 3): owned fleet with names and tiers, lineup, slots,
  *   power-up stock and supply pack, specials, audio volumes, Endless best.
+ * - v4 (v0.8): recruit tutorial progress.
  */
 import { MODE_ORDER, type DifficultyMode } from '../config/difficulty';
 import { MAX_SLOTS, MAX_STOCK, MAX_TIER, NAME_PATTERN, START_SLOTS, SUPPLY_SLOTS } from '../config/economy';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIP_ORDER, SHIPS, type ShipId } from '../config/ships';
 import { isSkillRecord, newSkillRecord, type SkillRecord } from '../sim/director/SkillRecord';
+import { FIRST_STEP, STEP_IDS } from '../tutorial/steps';
 import { SaveStore, type KeyValueStorage } from './SaveStore';
 
 export interface Settings {
@@ -67,9 +69,11 @@ export interface Profile {
   berserkOwned: boolean;
   berserkOn: boolean;
   skill: SkillRecord;
+  /** Recruit tutorial: current step id (see tutorial/steps.ts), and whether the squad lesson is done. */
+  tutorial: { step: string; squadLesson: boolean };
 }
 
-export const PROFILE_VERSION = 3;
+export const PROFILE_VERSION = 4;
 export const MAX_SQUAD = 4;
 
 const POWERUP_KINDS = Object.keys(POWERUPS) as PowerUpKind[];
@@ -97,6 +101,7 @@ export const defaultProfile = (): Profile => ({
   berserkOwned: false,
   berserkOn: false,
   skill: newSkillRecord(),
+  tutorial: { step: FIRST_STEP, squadLesson: false },
 });
 
 // ---------------------------------------------------------------- validation
@@ -140,7 +145,9 @@ export function isProfile(data: unknown): data is Profile {
     isInt(data.slots, START_SLOTS, MAX_SLOTS) && data.fleet.length <= data.slots &&
     Array.isArray(data.supply) && data.supply.length <= SUPPLY_SLOTS && data.supply.every(isPowerUp) &&
     typeof data.berserkOwned === 'boolean' && typeof data.berserkOn === 'boolean' &&
-    isSkillRecord(data.skill)
+    isSkillRecord(data.skill) &&
+    isObject(data.tutorial) && typeof data.tutorial.step === 'string' && STEP_IDS.includes(data.tutorial.step) &&
+    typeof data.tutorial.squadLesson === 'boolean'
   );
 }
 
@@ -152,6 +159,8 @@ export function isProfile(data: unknown): data is Profile {
  */
 export function migrate(from: number, data: unknown): unknown {
   if (!isObject(data)) return null;
+  // v3 -> v4: everyone goes through the new recruit tutorial once.
+  if (from === 3) return { ...data, tutorial: { step: FIRST_STEP, squadLesson: false } };
   const p = defaultProfile();
   const oldSettings = isObject(data.settings) ? data.settings : {};
   if (typeof oldSettings.screenShake === 'boolean') p.settings.screenShake = oldSettings.screenShake;

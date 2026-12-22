@@ -19,13 +19,13 @@ export interface ModeDef {
 }
 
 export const MODES: Readonly<Record<DifficultyMode, ModeDef>> = {
-  learner: { name: 'Learner', floor: -0.6, ceiling: 0.1, emergency: 'always', emergencyToggle: false,
+  learner: { name: 'Learner', floor: -0.6, ceiling: 0.3, emergency: 'always', emergencyToggle: false,
     blurb: 'Gentler waves; your squad always answers a mayday.' },
-  adaptive: { name: 'Adaptive', floor: -0.3, ceiling: 0.3, emergency: 'director', emergencyToggle: true,
+  adaptive: { name: 'Adaptive', floor: -0.3, ceiling: 1.2, emergency: 'director', emergencyToggle: true,
     blurb: 'The Threat Director tunes every wave to how you play.' },
-  lieutenant: { name: 'Lieutenant', floor: -0.1, ceiling: 0.3, emergency: 'oncePerLevel', emergencyToggle: true,
+  lieutenant: { name: 'Lieutenant', floor: 0, ceiling: 1.3, emergency: 'oncePerLevel', emergencyToggle: true,
     blurb: 'Tougher floor; one emergency call per level.' },
-  commander: { name: 'Commander', floor: 0, ceiling: 0.4, emergency: 'never', emergencyToggle: false,
+  commander: { name: 'Commander', floor: 0.25, ceiling: 1.6, emergency: 'never', emergencyToggle: false,
     blurb: 'Never eases off. No emergency calls. For veterans.' },
 };
 
@@ -35,7 +35,7 @@ export const DIRECTOR = {
   /** Pressure loop period, seconds. */
   tick: 10,
   /** Max pressure change per tick. */
-  maxStep: 0.03,
+  maxStep: 0.06,
   /** Rating model (Elo/Glicko-style). */
   startRating: 1000,
   startUncertainty: 350,
@@ -43,7 +43,7 @@ export const DIRECTOR = {
   /** Uncertainty regained per day away (never rating). */
   uncertaintyPerDay: 25,
   /** Pressure per 1000 rating points above the start rating. */
-  pressurePerRating: 0.35,
+  pressurePerRating: 1.3,
   /** Breaks this long (days) get a rust grace. */
   rustDays: 3,
   rustWaves: 2,

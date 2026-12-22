@@ -214,3 +214,13 @@ once-per-level emergency call.
 - All weights, caps and thresholds live in `src/config/threatDirector.ts`.
 - A debug overlay (dev builds only) shows rating, uncertainty, pressure and the
   last 10 ticks.
+
+
+## v0.8 retune
+Playtesting showed v0.7 was far too easy for a capable pilot: pressure topped
+out at +30%. Now `pressurePerRating` is 1.3 (was 0.35), `maxStep` is 0.06 per
+10 s (was 0.03), the short-term push for a cruising pilot reaches +30%, and
+the mode ceilings are Learner +30%, Adaptive +120%, Lieutenant +130% and
+Commander +160% (floor +25%). Pressure also shortens alien attack cooldowns
+(down to 45%). Alien hull and damage scale by level on top of this
+(`alienHullScale`, `alienDamageScale` in config/levels.ts).

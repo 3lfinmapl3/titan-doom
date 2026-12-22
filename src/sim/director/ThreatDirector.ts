@@ -127,7 +127,7 @@ export class ThreatDirector {
 
   /** Multiplier on alien attack cooldowns (lower = more aggressive). */
   get cooldownMultiplier(): number {
-    return clamp(1 - this.pressure * 0.5, 0.6, 1.5);
+    return clamp(1 - this.pressure * 0.4, 0.45, 1.5);
   }
 
   /** Whether an emergency auto-call is allowed under the director policy (Adaptive mode). */
@@ -252,7 +252,10 @@ export class ThreatDirector {
       this.shortTerm = Math.max(-0.12, this.shortTerm - 0.05);
       this.mercyRequested = true;
     } else if (s.damageTaken === 0 && s.kills >= 3) {
-      this.shortTerm = Math.min(0.08, this.shortTerm + 0.02);
+      // Cruising: lean on the player until they feel it.
+      this.shortTerm = Math.min(0.3, this.shortTerm + 0.06);
+    } else if (s.hullFraction > 0.7 && s.kills >= 3) {
+      this.shortTerm = Math.min(0.2, this.shortTerm + 0.03);
     } else {
       this.shortTerm *= 0.7;
     }

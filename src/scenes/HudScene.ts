@@ -29,6 +29,8 @@ import { EdgePointers } from '../ui/EdgePointers';
 import { MetalButton } from '../ui/MetalButton';
 import { openDoors } from '../ui/screen';
 import type { World } from '../sim/World';
+import { BattleTutor } from '../tutorial/BattleTutor';
+import { DONE, nextStep, TRAINING_STEP } from '../tutorial/steps';
 import type { BattleSession } from './BattleSession';
 
 type OverlayKind = 'pause' | 'decision' | 'results' | 'failed';
@@ -48,11 +50,13 @@ export class HudScene extends Phaser.Scene {
   private signalText!: Phaser.GameObjects.Text;
   private pauseBtn!: Phaser.GameObjects.Text;
   private advanceBtn: MetalButton | null = null;
+  private fleetBtn: MetalButton | null = null;
   private overlay: Phaser.GameObjects.Container | null = null;
   private overlayKind: OverlayKind | null = null;
   private doors: Doors | null = null;
   private failLatch = 0;
   private supplyButtons: MetalButton[] = [];
+  private tutor: BattleTutor | null = null;
   private supplyShown = -1;
 
   constructor() {
@@ -64,6 +68,7 @@ export class HudScene extends Phaser.Scene {
     this.overlay = null;
     this.overlayKind = null;
     this.advanceBtn = null;
+    this.fleetBtn = null;
     this.doors = null;
     this.failLatch = 0;
     this.supplyButtons = [];
@@ -105,6 +110,23 @@ export class HudScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout();
     openDoors(this);
+    this.startTutor();
+  }
+
+  /** The Commander: training range on the recruit's first launch, the squad lesson once they have a wingman. */
+  private startTutor(): void {
+    const { world, profile, store } = this.session;
+    this.tutor = null;
+    const t = profile.tutorial;
+    if (world.training) {
+      this.tutor = new BattleTutor(this, world, 'training', () => undefined);
+    } else if (t.step === DONE && !t.squadLesson && world.ships.length > 1) {
+      this.tutor = new BattleTutor(this, world, 'squad', () => {
+        t.squadLesson = true;
+        store.save(profile);
+      });
+    }
+    this.events.once('shutdown', () => this.tutor?.destroy());
   }
 
   /** Called by the platform layer when the app is backgrounded. */
@@ -127,6 +149,7 @@ export class HudScene extends Phaser.Scene {
     const { width, height } = this.scale;
 
     this.comm.update(dt);
+    if (!this.session.paused && !this.overlay) this.tutor?.update(dt);
     this.fire.update(t);
     this.command.update(t);
     this.pointers.draw(world, camera.worldView, width, height);
@@ -158,7 +181,8 @@ export class HudScene extends Phaser.Scene {
     this.levelLabel.setPosition(width - 120, 26);
     this.pauseBtn.setPosition(width - 60, 52);
     this.signalText.setPosition(width / 2, height * 0.38);
-    this.advanceBtn?.setPosition(width / 2, height - 120);
+    this.advanceBtn?.setPosition(width / 2 + 210, height - 120);
+    this.fleetBtn?.setPosition(width / 2 - 210, height - 120);
     this.supplyShown = -1;
     this.overlay?.setPosition(width / 2, height / 2);
   }
@@ -213,12 +237,17 @@ export class HudScene extends Phaser.Scene {
   private toggleAdvance(show: boolean): void {
     if (show && !this.advanceBtn) {
       const { width, height } = this.scale;
-      this.advanceBtn = new MetalButton(this, width / 2, height - 120, 'ADVANCE', () => this.session.world.advance(), { accent: 0xffc21a, width: 380 });
+      this.advanceBtn = new MetalButton(this, width / 2 + 210, height - 120, 'ADVANCE', () => this.session.world.advance(), { accent: 0xffc21a, width: 380 });
       this.advanceBtn.setDepth(HUD_DEPTH.controls + 1);
-      this.tweens.add({ targets: this.advanceBtn, scale: { from: 0.9, to: 1.05 }, yoyo: true, repeat: -1, duration: 700 });
+      this.tweens.add({ targets: this.advanceBtn, scale: { from: 0.94, to: 1.04 }, yoyo: true, repeat: -1, duration: 700 });
+      this.fleetBtn = new MetalButton(this, width / 2 - 210, height - 120, 'FLEET', () => this.session.openFleet(), { accent: 0x38e8ff, width: 380 });
+      this.fleetBtn.setDepth(HUD_DEPTH.controls + 1);
+      this.comm.say('BOSS AHEAD. REFIT IN FLEET OR ADVANCE WHEN READY.', true);
     } else if (!show && this.advanceBtn) {
       this.advanceBtn.destroy();
       this.advanceBtn = null;
+      this.fleetBtn?.destroy();
+      this.fleetBtn = null;
     }
   }
 
@@ -369,6 +398,10 @@ export class HudScene extends Phaser.Scene {
 
   private showResults(): void {
     if (this.overlay) this.hideOverlay();
+    if (this.session.world.training) {
+      this.showTrainingDone();
+      return;
+    }
     music.play(null);
     sfx.victorySting();
     this.closeWithDoors(() => {
@@ -398,6 +431,27 @@ export class HudScene extends Phaser.Scene {
           this.showResultsPanelOnly();
         }, { width: 300, fontSize: 20, accent: 0x3dffc5 }),
         new MetalButton(this, 480, 290, 'ADVANCE', () => this.advanceFromResults(), { width: 300, accent: 0xffc21a }),
+      ];
+      this.showOverlay('results', items, false);
+    });
+  }
+
+  /** End of the training range: straight back to the Fleet with the Commander's debrief. */
+  private showTrainingDone(): void {
+    music.play(null);
+    sfx.victorySting();
+    this.tutor?.destroy();
+    this.tutor = null;
+    this.closeWithDoors(() => {
+      const { profile, store } = this.session;
+      const items: Phaser.GameObjects.GameObject[] = [
+        this.add.text(0, -300, 'TRAINING COMPLETE', { fontFamily: FONT, fontSize: '64px', color: '#7dffb0' }).setOrigin(0.5),
+        this.add.text(0, -190, this.statLines(), { fontFamily: FONT, fontSize: '26px', color: COLORS.uiText, align: 'center', lineSpacing: 8 }).setOrigin(0.5, 0),
+        new MetalButton(this, 0, 290, 'CONTINUE', () => {
+          profile.tutorial.step = nextStep(TRAINING_STEP);
+          store.save(profile);
+          this.session.leave('fleet');
+        }, { width: 400, accent: 0xffc21a }),
       ];
       this.showOverlay('results', items, false);
     });

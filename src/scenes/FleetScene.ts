@@ -15,7 +15,7 @@ import { MAX_SLOTS, MAX_TIER, repairCost, slotCost, SUPPLY_SLOTS, TIER_NAMES, up
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIPS } from '../config/ships';
 import { music } from '../audio/Music';
-import { purchase } from '../audio/sounds';
+import { doorSlam, purchase } from '../audio/sounds';
 import {
   advise, buySlot, canLaunch, canUpgrade, findShip, packSupply, rename, repair, sell, sellValue, setLead, shipDefFor,
   toggleSquad, unpackSupply, upgrade, type Result,
@@ -24,16 +24,23 @@ import { MAX_SQUAD, type FleetShip } from '../platform/profile';
 import { TEX } from '../render/textures';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
+import { Doors } from '../ui/Doors';
 import { RenameOverlay } from '../ui/RenameOverlay';
+import { showShipViewer } from '../ui/ShipViewer';
+import { MenuTutor } from '../tutorial/MenuTutor';
 import { CurrencyBadge, goTo, openDoors, panel, restartOnResize, text, title, Toast, type MenuData } from '../ui/screen';
 
 export type RunMode = 'campaign' | 'endless';
 export interface FleetData extends MenuData {
   mode: RunMode;
+  /** Opened during a pre-boss break: ADVANCE returns to the same level. */
+  resume?: boolean;
 }
 
 const CARD_W = 500;
 const CARD_H = 600;
+/** The selected card is drawn larger than its neighbours. */
+const CARD_SCALE = 1.18;
 
 export class FleetScene extends Phaser.Scene {
   private data_!: FleetData;
@@ -59,7 +66,8 @@ export class FleetScene extends Phaser.Scene {
     this.backdrop = new HangarBackdrop(this, true);
     music.play('menu');
     title(this, 'FLEET');
-    text(this, this.scale.width / 2, 120, data.mode === 'campaign' ? `CAMPAIGN · LEVEL ${p.level}` : 'ENDLESS RUN', 24, COLORS.uiDim).setOrigin(0.5);
+    const sub = data.resume ? 'MID-LEVEL REFIT · BOSS AHEAD' : data.mode === 'campaign' ? `CAMPAIGN · LEVEL ${p.level}` : 'ENDLESS RUN';
+    text(this, this.scale.width / 2, 120, sub, 24, data.resume ? COLORS.warn : COLORS.uiDim).setOrigin(0.5);
     this.badge = new CurrencyBadge(this, p);
     this.toast = new Toast(this, 165);
     new MetalButton(this, 150, 60, 'BACK', () => this.back(), { width: 220, height: 64, fontSize: 24, accent: 0x44556a });
@@ -72,6 +80,7 @@ export class FleetScene extends Phaser.Scene {
       this.dragX = null;
     });
     this.build();
+    if (!data.resume) MenuTutor.attach(this, 'fleet', data);
     openDoors(this);
     restartOnResize(this, data);
   }
@@ -86,7 +95,19 @@ export class FleetScene extends Phaser.Scene {
   }
 
   private back(): void {
-    goTo(this, 'menu', { store: this.data_.store, profile: this.data_.profile });
+    if (this.data_.resume) this.resumeBattle(false);
+    else goTo(this, 'menu', { store: this.data_.store, profile: this.data_.profile });
+  }
+
+  /** Mid-level visit: close the doors and hand control back to the sleeping battle. */
+  private resumeBattle(advance: boolean): void {
+    this.data_.store.save(this.profile);
+    this.input.enabled = false;
+    new Doors(this, 1000).close(360, () => {
+      doorSlam();
+      this.scene.stop();
+      this.scene.get('battle').events.emit('fleetDone', advance);
+    });
   }
 
   private get profile() {
@@ -139,13 +160,13 @@ export class FleetScene extends Phaser.Scene {
       return;
     }
 
-    this.buildCarousel(add, width / 2, 520);
-    this.buildActions(add, width / 2, 925);
+    this.buildCarousel(add, width / 2, 525);
+    this.buildActions(add, width / 2, 960);
     this.buildLineup(add, 40, 200);
     this.buildSupply(add, width - 440, 200);
 
     const launch = canLaunch(p);
-    add(new MetalButton(this, width - 250, height - 70, 'LAUNCH', () => this.launch(), {
+    add(new MetalButton(this, width - 250, height - 70, this.data_.resume ? 'ADVANCE' : 'LAUNCH', () => this.launch(), {
       width: 400, height: 90, fontSize: 38, accent: launch.ok ? 0xffc21a : 0x44556a,
     }));
     add(new MetalButton(this, 250, height - 70, 'STORE', () => goTo(this, 'store', { ...this.data_, returnTo: 'fleet' }), {
@@ -161,28 +182,36 @@ export class FleetScene extends Phaser.Scene {
       for (const dir of n > 2 ? [-1, 1] : [1]) {
         const s = fleet[(this.index + dir + n) % n]!;
         const card = add(this.card(s, false));
-        card.setPosition(cx + dir * 390, cy + 20).setScale(0.62).setAlpha(0.45);
+        card.setPosition(cx + dir * 430, cy + 20).setScale(0.62).setAlpha(0.45);
         card.setInteractive(new Phaser.Geom.Rectangle(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H), Phaser.Geom.Rectangle.Contains);
         card.on('pointerup', () => this.turn(dir));
       }
-      add(new MetalButton(this, cx - 330, cy, '<', () => this.turn(-1), { width: 80, height: 110, fontSize: 44 }));
-      add(new MetalButton(this, cx + 330, cy, '>', () => this.turn(1), { width: 80, height: 110, fontSize: 44 }));
+      const ax = (CARD_W * CARD_SCALE) / 2 + 55;
+      add(new MetalButton(this, cx - ax, cy, '<', () => this.turn(-1), { width: 80, height: 110, fontSize: 44 }));
+      add(new MetalButton(this, cx + ax, cy, '>', () => this.turn(1), { width: 80, height: 110, fontSize: 44 }));
     }
     const sel = this.selected!;
     const card = add(this.card(sel, this.flipped));
-    card.setPosition(cx, cy);
+    card.setPosition(cx, cy).setScale(CARD_SCALE);
     card.setInteractive(new Phaser.Geom.Rectangle(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H), Phaser.Geom.Rectangle.Contains);
     card.on('pointerup', (ptr: Phaser.Input.Pointer) => {
       if (Math.abs(ptr.x - ptr.downX) > 30) return; // that was a swipe
+      // Tap cycle: stats -> upgrades -> close-up view -> stats.
+      if (this.flipped) {
+        this.flipped = false;
+        this.build();
+        showShipViewer(this, sel.type, sel.tier, sel.name);
+        return;
+      }
       this.tweens.add({
         targets: card, scaleX: 0, duration: 120, ease: 'Sine.easeIn',
         onComplete: () => {
-          this.flipped = !this.flipped;
+          this.flipped = true;
           this.build();
         },
       });
     });
-    add(text(this, cx, cy + CARD_H / 2 + 22, `${this.index + 1} / ${n}   ·   TAP CARD TO ${this.flipped ? 'SEE STATS' : 'UPGRADE'}`, 18, COLORS.uiDim).setOrigin(0.5));
+    add(text(this, cx, cy + (CARD_H * CARD_SCALE) / 2 + 18, `${this.index + 1} / ${n}   ·   TAP CARD FOR ${this.flipped ? 'A CLOSE-UP VIEW' : 'UPGRADES'}`, 18, COLORS.uiDim).setOrigin(0.5));
   }
 
   /** A ship card: stats on the front, upgrade path on the back. */
@@ -211,7 +240,7 @@ export class FleetScene extends Phaser.Scene {
 
     if (!back) {
       const glow = this.add.image(0, -100, TEX.glow).setTint(base.color).setAlpha(0.35).setDisplaySize(330, 330);
-      const img = this.add.image(0, -100, TEX.ship(s.type, s.tier)).setDisplaySize(220, 220);
+      const img = this.add.image(0, -100, TEX.ship(s.type, s.tier)).setDisplaySize(250, 250);
       if (s.wrecked) img.setTint(0x664444);
       parts.push(glow, img);
       t(0, 22, `${TIER_NAMES[s.tier]}  ${'★'.repeat(s.tier + 1)}${'☆'.repeat(MAX_TIER - s.tier)}`, 24, COLORS.warn).setOrigin(0.5);
@@ -335,6 +364,10 @@ export class FleetScene extends Phaser.Scene {
   }
 
   private launch(): void {
+    if (this.data_.resume) {
+      this.resumeBattle(true);
+      return;
+    }
     const r = canLaunch(this.profile);
     if (!r.ok) {
       this.toast.show(r.reason, false);
