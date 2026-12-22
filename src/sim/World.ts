@@ -109,6 +109,8 @@ export class World {
   readonly training: boolean;
   /** Training: the next wave waits while this is true (the Commander releases it). */
   trainingHold = true;
+  /** Training: the Commander is guiding (false once the player skips the tutorial). */
+  tutorGuided = true;
   /** Player primary volleys fired (Berserk rounds use every 5th). */
   volleys = 0;
 

@@ -86,6 +86,8 @@ export class BattleTutor {
     private readonly world: World,
     kind: 'training' | 'squad',
     private readonly onFinish: () => void,
+    /** Player turned the tutorial off. */
+    private readonly onSkip: () => void,
   ) {
     this.lessons = kind === 'training' ? TRAINING : SQUAD;
     this.lastX = world.player.x;
@@ -110,6 +112,15 @@ export class BattleTutor {
     if (lesson && lesson.done(this.world, this.track)) this.next();
   }
 
+  private skip(): void {
+    this.finished = true;
+    this.world.tutorGuided = false;
+    this.world.trainingHold = false;
+    this.panel?.destroy();
+    this.panel = null;
+    this.onSkip();
+  }
+
   destroy(): void {
     this.offs.forEach((off) => off());
     this.panel?.destroy();
@@ -132,7 +143,7 @@ export class BattleTutor {
       // Upper left, under the hull readout: clear of the ship (screen centre), the comms console and the controls.
       const w = Math.min(1000, width * 0.45);
       this.panel = new CommanderPanel(this.scene, lesson.text, {
-        x: 40 + w / 2, y: height * 0.33, width: w, portrait: 200, depth: 45,
+        x: 40 + w / 2, y: height * 0.33, width: w, portrait: 200, depth: 45, onSkip: () => this.skip(),
       });
     } else {
       this.panel.say(lesson.text);

@@ -21,9 +21,6 @@ export class MenuTutor {
   private target: MetalButton | null = null;
 
   private constructor(private readonly scene: Phaser.Scene, private readonly key: TutorScene, private readonly data: MenuData) {
-    scene.input.on('gameobjectup', (_p: Phaser.Input.Pointer, obj: Phaser.GameObjects.GameObject) => {
-      if (this.target && obj === this.target) this.advance();
-    });
     scene.events.once('shutdown', () => this.clear());
   }
 
@@ -32,6 +29,8 @@ export class MenuTutor {
     const t = data.profile.tutorial.step;
     if (t === DONE || stepById(t)?.scene !== key) return;
     const tutor = new MenuTutor(scene, key, data);
+    // Listen for the target right away, in case it's pressed before the Commander appears.
+    tutor.arm();
     // Let the blast doors open first.
     scene.time.delayedCall(750, () => tutor.show());
   }
@@ -40,12 +39,25 @@ export class MenuTutor {
     return stepById(this.data.profile.tutorial.step);
   }
 
+  /** Finds this step's button and advances the tutorial when it is pressed. */
+  private arm(): MetalButton | null {
+    if (this.target) return this.target;
+    const step = this.step;
+    const target = step?.target && step.scene === this.key ? this.findButton(step.target) : null;
+    if (target) {
+      this.target = target;
+      target.once(MetalButton.PRESSED, () => this.advance());
+    }
+    return target;
+  }
+
   private show(): void {
     this.clear();
+    if (this.data.profile.tutorial.step === DONE) return;
     const step = this.step;
     if (!step || step.scene !== this.key) return;
     const { width, height } = this.scene.scale;
-    const target = step.target ? this.findButton(step.target) : null;
+    const target = this.arm();
     const text = step.target && !target && step.fallback ? step.fallback : step.text;
     const needsNext = !target;
 
@@ -58,7 +70,6 @@ export class MenuTutor {
       ring.lineStyle(5, 0xffc21a, 1).strokeRoundedRect(hole.x, hole.y, hole.width, hole.height, 12);
       this.scene.tweens.add({ targets: ring, alpha: { from: 1, to: 0.35 }, duration: 600, yoyo: true, repeat: -1 });
       this.blockers.push(ring);
-      this.target = target;
     }
 
     // Commander sits away from the target.
@@ -67,7 +78,18 @@ export class MenuTutor {
     this.panel = new CommanderPanel(this.scene, text, {
       x: width / 2, y: low ? height - 175 : 235, width: pw, portrait: 340, depth: DEPTH + 2,
       onNext: needsNext ? () => this.advance() : undefined,
+      onSkip: () => this.skip(),
     });
+  }
+
+  /** Turns the whole tutorial off (it can be replayed from Settings). */
+  private skip(): void {
+    const p = this.data.profile;
+    p.tutorial = { step: DONE, squadLesson: true };
+    this.data.store.save(p);
+    this.target?.off(MetalButton.PRESSED);
+    this.target = null;
+    this.clear();
   }
 
   private advance(): void {
@@ -78,7 +100,10 @@ export class MenuTutor {
     this.clear();
     // Same screen? Show the next line once any rebuild from the button press has happened.
     this.scene.time.delayedCall(60, () => {
-      if (this.scene.scene.isActive() && this.step?.scene === this.key) this.show();
+      if (this.scene.scene.isActive() && this.step?.scene === this.key) {
+        this.arm();
+        this.show();
+      }
     });
   }
 

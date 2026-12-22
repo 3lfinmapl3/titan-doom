@@ -118,13 +118,17 @@ export class HudScene extends Phaser.Scene {
     const { world, profile, store } = this.session;
     this.tutor = null;
     const t = profile.tutorial;
+    const skipAll = () => {
+      profile.tutorial = { step: DONE, squadLesson: true };
+      store.save(profile);
+    };
     if (world.training) {
-      this.tutor = new BattleTutor(this, world, 'training', () => undefined);
+      this.tutor = new BattleTutor(this, world, 'training', () => undefined, skipAll);
     } else if (t.step === DONE && !t.squadLesson && world.ships.length > 1) {
       this.tutor = new BattleTutor(this, world, 'squad', () => {
         t.squadLesson = true;
         store.save(profile);
-      });
+      }, skipAll);
     }
     this.events.once('shutdown', () => this.tutor?.destroy());
   }
@@ -448,7 +452,7 @@ export class HudScene extends Phaser.Scene {
         this.add.text(0, -300, 'TRAINING COMPLETE', { fontFamily: FONT, fontSize: '64px', color: '#7dffb0' }).setOrigin(0.5),
         this.add.text(0, -190, this.statLines(), { fontFamily: FONT, fontSize: '26px', color: COLORS.uiText, align: 'center', lineSpacing: 8 }).setOrigin(0.5, 0),
         new MetalButton(this, 0, 290, 'CONTINUE', () => {
-          profile.tutorial.step = nextStep(TRAINING_STEP);
+          if (profile.tutorial.step === TRAINING_STEP) profile.tutorial.step = nextStep(TRAINING_STEP);
           store.save(profile);
           this.session.leave('fleet');
         }, { width: 400, accent: 0xffc21a }),

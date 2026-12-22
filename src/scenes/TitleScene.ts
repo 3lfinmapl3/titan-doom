@@ -1,46 +1,74 @@
 /**
- * Studio title card: on plain black, the Elfinmaple logo slowly fades in with
- * PRESENTS beneath it, holds, fades out, and the main menu opens.
- * A tap skips ahead.
+ * Studio title card and asset loading. On plain black, the Elfinmaple logo
+ * fades in with PRESENTS beneath it and a thin loading bar under that, while
+ * the rest of the game's art loads. Once loading is done and the logo has had
+ * its moment, everything fades out and the main menu opens. A tap skips the
+ * wait (but never the loading).
  */
 import Phaser from 'phaser';
+import { ALIENS, type AlienId } from '../config/aliens';
 import { FONT } from '../config/display';
-import { audio } from '../audio/AudioEngine';
+import { SHIP_ORDER } from '../config/ships';
 import { studioChime } from '../audio/sounds';
-import { TEX } from '../render/textures';
+import { generateTextures, preloadAssets, TEX } from '../render/textures';
 import type { MenuData } from '../ui/screen';
 
 const FADE_IN = 1800;
+/** The logo stays at least this long after fading in. */
 const HOLD = 2600;
 const FADE_OUT = 1100;
+const BAR_W = 520;
 
 export class TitleScene extends Phaser.Scene {
-  private done = false;
+  private loaded = false;
+  private held = false;
+  private leaving = false;
 
   constructor() {
     super('title');
   }
 
   create(data: MenuData): void {
-    this.done = false;
+    this.loaded = false;
+    this.held = false;
+    this.leaving = false;
     const { width, height } = this.scale;
+    const cx = width / 2;
     this.cameras.main.setBackgroundColor('#000000');
-    const logo = this.add.image(width / 2, height / 2 - 50, TEX.studioLogo).setAlpha(0).setScale(0.95);
-    const presents = this.add.text(width / 2, height / 2 + 140, 'P R E S E N T S', {
+    const logo = this.add.image(cx, height / 2 - 70, TEX.studioLogo).setAlpha(0).setScale(0.95);
+    const presents = this.add.text(cx, height / 2 + 120, 'P R E S E N T S', {
       fontFamily: FONT, fontSize: '30px', color: '#c9d3de',
     }).setOrigin(0.5).setAlpha(0);
+    const barY = height / 2 + 190;
+    const track = this.add.rectangle(cx, barY, BAR_W, 4, 0x2a2f38).setAlpha(0);
+    const bar = this.add.rectangle(cx - BAR_W / 2, barY, 1, 4, 0xd63a3a).setOrigin(0, 0.5).setAlpha(0);
 
-    this.tweens.chain({
-      tweens: [
-        { targets: logo, alpha: 1, duration: FADE_IN, ease: 'Sine.easeInOut', onStart: () => studioChime() },
-        { targets: presents, alpha: 1, duration: 700, ease: 'Sine.easeOut', hold: HOLD },
-        { targets: [logo, presents], alpha: 0, duration: FADE_OUT, ease: 'Sine.easeInOut' },
-      ],
-      onComplete: () => this.next(data),
+    this.tweens.add({ targets: logo, alpha: 1, duration: FADE_IN, ease: 'Sine.easeInOut', onStart: () => studioChime() });
+    this.tweens.add({ targets: [presents, track, bar], alpha: 1, duration: 700, delay: FADE_IN * 0.6 });
+    this.time.delayedCall(FADE_IN + HOLD, () => {
+      this.held = true;
+      this.tryLeave(data, [logo, presents, track, bar]);
     });
+
+    // Load the game under the logo.
+    this.load.on('progress', (p: number) => bar.setSize(Math.max(1, BAR_W * p), 4));
+    this.load.once('complete', async () => {
+      generateTextures(this);
+      try {
+        await document.fonts.load(`32px "${FONT}"`);
+      } catch {
+        /* fall back to the default font */
+      }
+      this.loaded = true;
+      this.tweens.add({ targets: [track, bar], alpha: 0, duration: 400 });
+      this.tryLeave(data, [logo, presents, track, bar]);
+    });
+    preloadAssets(this, SHIP_ORDER, Object.keys(ALIENS) as AlienId[]);
+    this.load.start();
+
     this.input.on('pointerdown', () => {
-      audio.unlock();
-      this.next(data);
+      this.held = true;
+      this.tryLeave(data, [logo, presents, track, bar]);
     });
   }
 
@@ -48,9 +76,12 @@ export class TitleScene extends Phaser.Scene {
     return 'exit';
   }
 
-  private next(data: MenuData): void {
-    if (this.done) return;
-    this.done = true;
-    this.time.delayedCall(250, () => this.scene.start('menu', data));
+  private tryLeave(data: MenuData, items: Phaser.GameObjects.GameObject[]): void {
+    if (!this.loaded || !this.held || this.leaving) return;
+    this.leaving = true;
+    this.tweens.add({
+      targets: items, alpha: 0, duration: FADE_OUT, ease: 'Sine.easeInOut',
+      onComplete: () => this.scene.start('menu', data),
+    });
   }
 }

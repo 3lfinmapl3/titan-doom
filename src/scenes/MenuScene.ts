@@ -53,7 +53,7 @@ export class MenuScene extends Phaser.Scene {
     if (host()) item('EXIT', () => host()?.exit(), 0x44556a);
 
     if (p.endlessBest > 0) text(this, width - 40, height - 50, `ENDLESS BEST: ${p.endlessBest} LEVELS`, 22, COLORS.uiDim).setOrigin(1, 0.5);
-    text(this, 40, height - 50, 'v0.8  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
+    text(this, 40, height - 50, 'v0.8.1  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
 
     MenuTutor.attach(this, 'menu', data);
     openDoors(this);

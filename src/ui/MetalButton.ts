@@ -14,6 +14,9 @@ export interface MetalButtonOptions {
 }
 
 export class MetalButton extends Phaser.GameObjects.Container {
+  /** Event emitted on a real press, just before the click handler runs. */
+  static readonly PRESSED = 'pressed';
+
   private readonly plate: Phaser.GameObjects.Graphics;
   private readonly label: Phaser.GameObjects.Text;
   private readonly bw: number;
@@ -37,6 +40,8 @@ export class MetalButton extends Phaser.GameObjects.Container {
     this.on('pointerup', () => {
       this.draw(false);
       uiClick();
+      // Announced before the action runs, so listeners (the tutorial) hear it even if the action switches screens.
+      this.emit(MetalButton.PRESSED);
       onClick();
     });
     scene.add.existing(this);

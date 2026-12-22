@@ -66,7 +66,6 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   for (let i = 0; i < BATTLE_BACKGROUNDS; i++) scene.load.image(TEX.battleBg(i), `assets/v1/bg_battle_${i + 1}.jpg`);
   scene.load.image(TEX.menu(1), 'assets/v1/menu_1.jpg');
   for (const layer of [2, 3, 4]) scene.load.image(TEX.menu(layer), `assets/v1/menu_${layer}.png`);
-  scene.load.image(TEX.studioLogo, 'assets/v1/studio_logo.png');
   scene.load.image(TEX.commPanel, 'assets/v1/comm_panel.png');
   scene.load.image(TEX.commander, 'assets/v1/commander.png');
   scene.load.image(TEX.doorLeft, 'assets/v1/door_left.jpg');

@@ -126,7 +126,7 @@ export class LevelSystem implements System {
       world.bus.emit('comm', { text: b.intro, priority: 'alert' });
     } else if (world.training) {
       defs = (TRAINING_WAVES[wave.number - 1] ?? []).map((id) => ALIENS[id]);
-      world.trainingHold = true;
+      world.trainingHold = world.tutorGuided;
     } else {
       defs = buildWave(level.number, budget, world.rng).map((id) => scaledDef(ALIENS[id], level.number));
       defs.sort((a, b) => a.id.localeCompare(b.id));

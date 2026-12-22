@@ -1,7 +1,8 @@
 # Recruit tutorial (`src/tutorial`)
 
-Every new pilot (and every save from v0.7, once) goes through it. It can be
-replayed from Settings.
+Every new pilot (and every save from v0.7, once) goes through it. Every
+Commander message has SKIP TUTORIAL, which turns the whole thing off; it can
+be replayed from Settings.
 
 | File | Job |
 |---|---|
@@ -23,6 +24,14 @@ replayed from Settings.
 4. **Fleet debrief**, then the tutorial is done.
 5. **Squad lesson:** the first time the player flies a level with a wingman in
    the lineup: call it in with CMD, send it back, maydays and comms range.
+
+## How a step advances
+MetalButton emits `pressed` just before running its click handler. MenuTutor
+listens for that on the step's button from the moment the screen opens (even
+before the Commander appears), so a press always counts, even when the button
+switches screens. (v0.8 listened for the scene-wide release event instead,
+which never arrived on touch screens once the button disabled input, so the
+Settings step looped.)
 
 ## Saving
 `profile.tutorial = { step, squadLesson }` (save v4). Steps are validated

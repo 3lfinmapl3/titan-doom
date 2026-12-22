@@ -22,6 +22,8 @@ export interface CommanderOptions {
   depth: number;
   /** Show a NEXT button that calls this. */
   onNext?: () => void;
+  /** Show a SKIP TUTORIAL button that calls this. */
+  onSkip?: () => void;
 }
 
 export class CommanderPanel {
@@ -51,6 +53,12 @@ export class CommanderPanel {
         if (this.shown < this.full.length) this.shown = this.full.length; // first tap finishes the line
         else next();
       }, { width: 190, height: 58, fontSize: 22, accent: 0xffc21a }));
+    }
+    if (o.onSkip) {
+      const skip = o.onSkip;
+      parts.push(new MetalButton(scene, panelX + w / 2 - 130, -h / 2, 'SKIP TUTORIAL', () => skip(), {
+        width: 230, height: 44, fontSize: 16, accent: 0x44556a,
+      }));
     }
     this.root = scene.add.container(o.x, o.y, parts).setDepth(o.depth).setAlpha(0);
     scene.tweens.add({ targets: this.root, alpha: 1, duration: 250 });

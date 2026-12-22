@@ -6,9 +6,10 @@
    the whole screen; the 1920x1080 area is always visible and wider phones
    simply see more width. It then installs the lifecycle hooks (background
    pause, Android back button).
-3. **BootScene** loads ship/alien/v1 art, generates glow and star textures,
-   waits for the Audiowide font, loads the profile, sets audio volumes and
-   starts **TitleScene** (studio card).
+3. **BootScene** loads only the studio logo, reads the profile and audio
+   settings, and starts **TitleScene**, which shows the logo and PRESENTS and
+   loads all other art under them with a loading bar, then generates the glow
+   and star textures and waits for the Audiowide font.
 4. **TitleScene** → **MenuScene** (animated hangar). Every menu screen gets
    `{ store, profile }`; screens switch through `goTo()` in `ui/screen.ts`,
    which slams the blast doors; the new screen opens them.
