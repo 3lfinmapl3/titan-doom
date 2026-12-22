@@ -1,0 +1,30 @@
+# dependencies / build output
+node_modules/
+dist/
+coverage/
+.vite/
+
+# android / capacitor build output
+android/app/build/
+android/.gradle/
+legacy/android/build/
+*.apk
+*.aab
+*.idsig
+
+# signing material - never commit
+*.keystore
+*.jks
+keystore.properties
+
+# local env / editor
+.env
+.env.*
+!.env.example
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.claude/
+*.log
+Thumbs.db
+.DS_Store

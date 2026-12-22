@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>TITAN DOOM prototype</title>
+<link rel="icon" type="image/png" href="assets/icon_512.png">
+<link rel="apple-touch-icon" href="assets/icon_512.png">
+<meta name="claude:search" content="TITAN DOOM: a playable prototype of a portrait sci-fi squad shooter. Players fly a war-machine spaceship with up to four AI companion ships, hold a fire button to shoot, use shields and super powers, and fight alien lifeform ships across levels. A hangar lets players buy, upgrade, repair and sell ships with EXP and Alien Tech. Painted sprites of war-machine ships and organic aliens on nebula backgrounds; the app icon is a green Alien Tech crystal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#05070f;--ink:#e8f4ff;--acc:#38e8ff;--exp:#ffd23c;--at:#6dff5c;--bad:#ff4d6d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 0%,#1b1440 0%,#05070f 65%);color:var(--ink);font:16px/1.45 'Chakra Petch',system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 14px}
+h1{margin:0;font-size:18px}
+header span{font-size:13px;opacity:.7}
+#wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:0 4px 4px;min-height:0}
+#stage{position:relative}
+html.app header{display:none}
+html.app #wrap{padding:0}
+html.app body{background:#000}
+html.app canvas#game{border-radius:0;box-shadow:none}
+canvas#game{display:block;touch-action:none;border-radius:12px;background:#05060f;box-shadow:0 0 0 1px #2a2a5e,0 0 50px #5b2bff33;user-select:none;-webkit-user-select:none}
+#ov{position:absolute;inset:0;display:none;overflow:auto;border-radius:12px;background:#04050ce8;padding:18px 16px;-webkit-overflow-scrolling:touch}
+#ov.on{display:block}
+.box{max-width:400px;margin:0 auto;text-align:center}
+#ov h2{margin:4px 0 6px;font-size:34px;line-height:1.05;color:var(--acc)}
+#ov .crest{display:block;width:96px;height:96px;margin:0 auto 4px;filter:drop-shadow(0 0 14px #6dff5c88)}
+#ov h2.big{font-size:44px;letter-spacing:3px;text-align:center;color:#e8f4ff;text-shadow:0 0 18px #ff2a4a,0 2px 0 #7a0f22}
+#ov .sub.c{text-align:center}
+header .logo{width:28px;height:28px;vertical-align:middle;margin-right:8px}
+#ov h2.bad{color:var(--bad)}
+#ov h3{margin:14px 0 6px;font-size:16px}
+#ov p{margin:6px 0;font-size:15px}
+#ov .sub,#ov .note,#ov small{font-size:13px;opacity:.75}
+#ov small{display:block;margin-top:10px}
+#ov .msg{color:var(--at);font-weight:700}
+#ov ul{margin:10px 0;padding-left:18px;text-align:left;font-size:14px}
+#ov li{margin:5px 0}
+#ov button{font:700 16px 'Chakra Petch',sans-serif;border:0;border-radius:10px;cursor:pointer;color:#03121a;background:var(--acc);min-height:46px;padding:6px 12px}
+#ov .box>button{display:block;width:100%;margin:10px 0 0}
+#ov button.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px #38e8ff77}
+#ov button.danger{box-shadow:inset 0 0 0 2px #ff4d6d99;color:#ffb3c0}
+#ov button:disabled{opacity:.35;cursor:not-allowed}
+#ov button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.row{display:flex;gap:8px;margin-top:10px}.row>button{flex:1}
+.cur{display:flex;justify-content:center;gap:16px;margin:8px 0;font-weight:700}
+.exp{color:var(--exp)}.at{color:var(--at);display:inline-flex;align-items:center;gap:4px}
+svg.tech{width:16px;height:16px;vertical-align:-3px}
+.squad{font-size:14px}
+.stars{font-size:44px;letter-spacing:6px;color:var(--exp)}
+.lvls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.lvls .lv{display:flex;flex-direction:column;align-items:center;gap:2px;background:#101a3a;color:var(--ink);box-shadow:inset 0 0 0 1px #2b4f8f;padding:8px 4px}
+.lv b{font-size:22px}.lv .st{color:var(--exp);font-size:13px;letter-spacing:2px}.lv .tag{font-size:13px;font-weight:500;opacity:.75}
+.lv.lock{opacity:.35}
+.card{display:flex;gap:10px;text-align:left;margin:10px 0;padding:10px;border-radius:12px;background:#0b1228;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
+.card.unowned{background:#080c1a}
+.card canvas{width:72px;height:72px;flex:none}
+.card .info{flex:1}
+.card h3{margin:0;color:var(--c)}.card h3 small{color:var(--ink);opacity:.7;font-size:13px;font-weight:500}
+.card p{font-size:14px;margin:4px 0}
+.supl,.supd{font-size:13px!important;opacity:.8}
+.hull{height:8px;border-radius:4px;background:#ffffff1a;overflow:hidden;margin:6px 0 2px;flex:1}
+.hull span{display:block;height:100%}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0;font-size:13px}
+.acts>span:not(.pay){opacity:.85}
+.pay{display:inline-flex;gap:4px}
+#ov .pay button,#ov button.sm{min-height:36px;padding:4px 10px;font-size:14px}
+#ov .pay button.tb{background:#163a14;color:var(--at);box-shadow:inset 0 0 0 1px #6dff5c88;display:inline-flex;align-items:center;gap:3px}
+#ov .pay button:not(.tb){background:#3a2f08;color:var(--exp);box-shadow:inset 0 0 0 1px #ffd23c88}
+#ov button.sm{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px #ffffff44}
+#ov button.sm.on{box-shadow:inset 0 0 0 2px var(--c);color:var(--c)}
+.sups{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#ov .chip{min-height:34px;padding:4px 10px;font-size:13px;background:#14102a;color:var(--ink);box-shadow:inset 0 0 0 1px #ffffff33}
+#ov .chip.on{background:var(--c);color:#05070f}
+#ov .chip:disabled{opacity:.4}
+.srow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px;text-align:left}.srow b{width:110px}.srow .down{color:var(--bad)}
+#ov .tg{display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;margin:8px 0;background:#0b1228;color:var(--ink);box-shadow:inset 0 0 0 1px #2b4f8f;padding:10px 12px}
+.tg span{grid-column:1;font-size:13px;font-weight:500;opacity:.75}.tg i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;color:#5a6a8a}
+.tg.on i{color:var(--at)}
+.aliens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:left}
+.aliens span{display:grid;grid-template-columns:56px 1fr;column-gap:6px;font-size:13px;align-items:center;background:#0b1228;border-radius:10px;padding:4px}
+.aliens canvas{width:56px;height:56px;grid-row:1/3}.aliens b{font-size:14px}
+</style>
+</head>
+<body>
+<header><h1><img class="logo" src="assets/icon_512.png" alt="">TITAN DOOM</h1><span>Prototype v0.4</span></header>
+<div id="wrap"><div id="stage"><canvas id="game"></canvas><div id="ov"></div></div></div>
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>art test</title></head>
+<body style="margin:0;background:#060a16"><canvas id="c" width="900" height="640"></canvas>
+<script src="data.js"></script><script src="art.js"></script>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+function draw(){const t=performance.now()/1000;g.fillStyle='#060a16';g.fillRect(0,0,900,640);
+SHIP_ORDER.forEach((id,i)=>{for(let tier=0;tier<4;tier++)drawShip(g,id,tier,60+tier*80,50+i*70,-Math.PI/2,1.4,{t});});
+const al=['stinger','drone','splitter','spawn','juggernaut','cloaker','medic'];
+al.forEach((k,i)=>drawAlien(g,k,420+(i%3)*110,70+Math.floor(i/3)*110,Math.PI/2,ALIENS[k].r*1.4,t,{charge:k==='drone'?.6:0}));
+drawAlien(g,'titan',720,450,Math.PI/2,ALIENS.titan.r*1.4,t,{phase:3});
+drawTech(g,420,420,t,1.5);let x=470;for(const k in POWERUPS){drawPU(g,k,x,480,t);x+=36;}
+requestAnimationFrame(draw);}draw();
+</script></body></html>
