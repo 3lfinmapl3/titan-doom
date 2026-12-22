@@ -38,6 +38,8 @@ export interface SimEvents {
   dropSpawned: { id: EntityId; kind: DropKind; x: number; y: number };
   pickedUp: { kind: DropKind; x: number; y: number };
   powerUpEnded: { kind: PowerUpKind };
+  alienBerserk: { id: EntityId; x: number; y: number };
+  supplyUsed: { kind: PowerUpKind };
   /** Kill cam cue: the scene decides whether to play it (cooldown, settings). */
   killCam: { x: number; y: number; reason: KillCamReason };
   /** Tiny freeze for heavy impacts, in real milliseconds. */

@@ -1,9 +1,10 @@
 /**
  * Brushed-metal plate button with hazard-stripe end caps and a glowing edge.
- * Placeholder look until the themed button pack lands in Milestone 3.
+ * Plays a click on press. Drawn in code (scales cleanly to any size).
  */
 import Phaser from 'phaser';
 import { FONT } from '../config/display';
+import { uiClick } from '../audio/sounds';
 
 export interface MetalButtonOptions {
   width?: number;
@@ -35,6 +36,7 @@ export class MetalButton extends Phaser.GameObjects.Container {
     this.on('pointerout', () => this.draw(false));
     this.on('pointerup', () => {
       this.draw(false);
+      uiClick();
       onClick();
     });
     scene.add.existing(this);
@@ -52,8 +54,8 @@ export class MetalButton extends Phaser.GameObjects.Container {
     g.clear();
     g.fillStyle(pressed ? 0x2b3442 : 0x3c4656, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 8);
     g.fillStyle(0xffffff, 0.06).fillRect(-w / 2 + 6, -h / 2 + 6, w - 12, h * 0.35);
-    // Hazard stripes on both ends.
-    for (const side of [-1, 1]) {
+    // Hazard stripes on both ends (small buttons skip them to keep the label clear).
+    for (const side of w >= 160 ? [-1, 1] : []) {
       const x0 = side < 0 ? -w / 2 + 6 : w / 2 - 34;
       g.fillStyle(0x111111, 1).fillRect(x0, -h / 2 + 8, 28, h - 16);
       g.fillStyle(0xffc21a, 1);

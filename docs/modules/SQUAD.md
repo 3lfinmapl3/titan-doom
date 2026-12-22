@@ -10,7 +10,7 @@ ships are in flight and can't be touched.
 | Action | How | Rule |
 |---|---|---|
 | Call in | COMMAND → radial menu → tap a docked ship | Costs `COMMAND_CALL_COST` (30) of the 0–100 Command meter. Arrives in 2.5 s from the station side, then holds a formation slot. Max 4 companions out. |
-| Send back | SEND BACK button (all) or tap an active ship in the radial | Flies out over 2 s and docks. Docked ships repair 2% hull per second. |
+| Send back | SEND BACK button (all) or tap an active ship in the radial | Lights its afterburner, turns for home and accelerates to 1900 u/s (about 5× the fastest ship, so you can't follow it), and docks once it is off-screen (4 s safety cap). Docked ships repair 2% hull per second. |
 | Meter | — | Starts at 40; each kill adds the alien's threat cost × 4 (at least 2). |
 
 ## Emergency auto-call

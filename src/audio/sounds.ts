@@ -1,0 +1,263 @@
+/**
+ * Sound recipes. Each one is a few synth notes and noise bursts; see
+ * AudioEngine. Ships and aliens each get their own voice so the player can
+ * hear what's firing and what just died.
+ */
+import type { AlienId } from '../config/aliens';
+import type { HeavyKind, ShipId, WeaponKind } from '../config/ships';
+import { audio } from './AudioEngine';
+
+type Recipe = (t: number, k: number) => void;
+
+/** Plays `name` if the voice budget allows. `k` scales loudness (distance, size). */
+function play(name: string, gap: number, dur: number, recipe: Recipe, k = 1): void {
+  const t = audio.voice(name, gap, dur);
+  if (t !== null) recipe(t, k);
+}
+
+// ---------------------------------------------------------------- hero weapons
+
+const WEAPON: Record<WeaponKind, { gap: number; dur: number; r: Recipe }> = {
+  // Falcon: crisp twin-cannon blips.
+  pulse: { gap: 0.05, dur: 0.08, r: (t, k) => audio.tone(t, { type: 'square', freq: 1250, to: 520, dur: 0.07, gain: 0.07 * k, lowpass: 3800 }) },
+  // Hammer: flak blast with a chest thump.
+  shotgun: {
+    gap: 0.12, dur: 0.25, r: (t, k) => {
+      audio.noise(t, { filter: 'lowpass', freq: 2400, to: 300, dur: 0.22, gain: 0.35 * k });
+      audio.tone(t, { type: 'sine', freq: 140, to: 45, dur: 0.2, gain: 0.4 * k });
+    },
+  },
+  // Viper: roaring hiss.
+  flame: { gap: 0.09, dur: 0.16, r: (t, k) => audio.noise(t, { filter: 'bandpass', freq: 900, to: 500, q: 0.7, dur: 0.15, gain: 0.12 * k }) },
+  // Lancer: rail crack and falling whine.
+  rail: {
+    gap: 0.15, dur: 0.35, r: (t, k) => {
+      audio.tone(t, { type: 'sawtooth', freq: 3200, to: 180, dur: 0.32, gain: 0.12 * k, lowpass: 6000 });
+      audio.noise(t, { filter: 'highpass', freq: 4000, dur: 0.06, gain: 0.25 * k });
+    },
+  },
+  // Hornet: missile launch whoosh.
+  missile: { gap: 0.1, dur: 0.32, r: (t, k) => audio.noise(t, { filter: 'bandpass', freq: 350, to: 1800, q: 1.5, dur: 0.3, gain: 0.18 * k, attack: 0.03 }) },
+  // Tempest: electric crackle.
+  arc: {
+    gap: 0.12, dur: 0.2, r: (t, k) => {
+      for (let i = 0; i < 4; i++) audio.tone(t, { type: 'square', freq: 900 + Math.random() * 1800, dur: 0.035, gain: 0.06 * k, at: i * 0.035 });
+      audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.14, gain: 0.08 * k });
+    },
+  },
+};
+
+export function heroShot(kind: WeaponKind, isPlayer: boolean): void {
+  const w = WEAPON[kind];
+  play(`w-${kind}-${isPlayer ? 'p' : 'c'}`, w.gap, w.dur, w.r, isPlayer ? 1 : 0.45);
+}
+
+const HEAVY: Record<HeavyKind, Recipe> = {
+  hellfire: (t) => { for (let i = 0; i < 6; i++) audio.noise(t, { filter: 'bandpass', freq: 300, to: 2000, q: 2, dur: 0.25, gain: 0.16, at: i * 0.05 }); },
+  breaker: (t) => {
+    audio.tone(t, { type: 'sawtooth', freq: 90, to: 40, dur: 0.5, gain: 0.35, lowpass: 900 });
+    audio.noise(t, { filter: 'lowpass', freq: 1500, to: 200, dur: 0.45, gain: 0.45 });
+  },
+  napalm: (t) => {
+    audio.noise(t, { filter: 'bandpass', freq: 600, to: 200, q: 0.8, dur: 0.6, gain: 0.35 });
+    audio.tone(t, { type: 'sine', freq: 80, to: 40, dur: 0.5, gain: 0.35 });
+  },
+  solarLance: (t) => {
+    audio.tone(t, { type: 'sawtooth', freq: 220, to: 1800, dur: 0.15, gain: 0.15, lowpass: 5000 });
+    audio.tone(t, { type: 'sawtooth', freq: 440, to: 110, dur: 0.7, gain: 0.18, lowpass: 3000, at: 0.12 });
+    audio.noise(t, { filter: 'highpass', freq: 2500, dur: 0.6, gain: 0.12, at: 0.12 });
+  },
+  carpet: (t) => { for (let i = 0; i < 5; i++) audio.tone(t, { type: 'sine', freq: 110, to: 35, dur: 0.3, gain: 0.3, at: i * 0.09 }); },
+  stormOrb: (t) => {
+    audio.tone(t, { type: 'sine', freq: 180, to: 900, dur: 0.5, gain: 0.2 });
+    for (let i = 0; i < 6; i++) audio.tone(t, { type: 'square', freq: 600 + Math.random() * 2400, dur: 0.04, gain: 0.07, at: 0.1 + i * 0.06 });
+  },
+};
+
+export const heavyShot = (kind: HeavyKind): void => play(`h-${kind}`, 0.2, 0.9, HEAVY[kind]);
+
+export const chargeReady = (): void =>
+  play('charge', 0.4, 0.2, (t) => {
+    audio.tone(t, { type: 'triangle', freq: 880, dur: 0.08, gain: 0.12 });
+    audio.tone(t, { type: 'triangle', freq: 1320, dur: 0.12, gain: 0.12, at: 0.07 });
+  });
+
+// ---------------------------------------------------------------- engines
+
+/** Per-ship engine hum: base pitch and timbre. */
+export const ENGINE: Record<ShipId, { freq: number; type: OscillatorType; cutoff: number }> = {
+  falcon: { freq: 92, type: 'sawtooth', cutoff: 700 },
+  hammer: { freq: 52, type: 'sawtooth', cutoff: 420 },
+  viper: { freq: 78, type: 'square', cutoff: 520 },
+  lancer: { freq: 110, type: 'triangle', cutoff: 1200 },
+  hornet: { freq: 68, type: 'square', cutoff: 600 },
+  tempest: { freq: 84, type: 'sawtooth', cutoff: 900 },
+};
+
+// ---------------------------------------------------------------- aliens
+
+const DEATH: Record<AlienId, Recipe> = {
+  stinger: (t, k) => {
+    audio.tone(t, { type: 'sine', freq: 900, to: 160, dur: 0.16, gain: 0.18 * k });
+    audio.noise(t, { filter: 'bandpass', freq: 1800, dur: 0.1, gain: 0.12 * k });
+  },
+  drone: (t, k) => audio.tone(t, { type: 'square', freq: 1400, to: 90, dur: 0.25, gain: 0.1 * k, lowpass: 3000 }),
+  splitter: (t, k) => {
+    audio.noise(t, { filter: 'bandpass', freq: 500, to: 150, q: 3, dur: 0.3, gain: 0.3 * k });
+    audio.tone(t, { type: 'sine', freq: 300, to: 80, dur: 0.2, gain: 0.2 * k });
+  },
+  spawn: (t, k) => audio.tone(t, { type: 'sine', freq: 1300, to: 500, dur: 0.06, gain: 0.08 * k }),
+  juggernaut: (t, k) => {
+    audio.tone(t, { type: 'sine', freq: 70, to: 25, dur: 0.9, gain: 0.55 * k });
+    audio.noise(t, { filter: 'lowpass', freq: 1200, to: 100, dur: 0.9, gain: 0.5 * k });
+  },
+  cloaker: (t, k) => { for (let i = 0; i < 3; i++) audio.tone(t, { type: 'triangle', freq: 1800 - i * 450, dur: 0.12, gain: 0.08 * k, at: i * 0.05 }); },
+  medic: (t, k) => {
+    audio.tone(t, { type: 'triangle', freq: 1046, to: 523, dur: 0.4, gain: 0.12 * k });
+    audio.noise(t, { filter: 'lowpass', freq: 900, to: 150, dur: 0.4, gain: 0.25 * k });
+  },
+  titan: bossDeath,
+  leviathanHead: bossDeath,
+  leviathanBody: (t, k) => {
+    audio.noise(t, { filter: 'lowpass', freq: 900, to: 120, dur: 0.5, gain: 0.35 * k });
+    audio.tone(t, { type: 'sawtooth', freq: 120, to: 40, dur: 0.4, gain: 0.15 * k, lowpass: 500 });
+  },
+  leviathanTail: (t, k) => audio.noise(t, { filter: 'lowpass', freq: 1100, to: 150, dur: 0.5, gain: 0.35 * k }),
+};
+
+function bossDeath(t: number, k: number): void {
+  audio.tone(t, { type: 'sine', freq: 60, to: 20, dur: 2.2, gain: 0.7 * k });
+  audio.noise(t, { filter: 'lowpass', freq: 2500, to: 60, dur: 2.2, gain: 0.6 * k });
+  audio.tone(t, { type: 'sawtooth', freq: 220, to: 30, dur: 1.4, gain: 0.15 * k, lowpass: 800 });
+}
+
+export function alienDeath(type: AlienId, boss: boolean, k: number): void {
+  if (boss) play('boss-death', 1, 2.3, bossDeath, 1);
+  else play(`d-${type}`, type === 'spawn' ? 0.05 : 0.07, 0.9, DEATH[type], k);
+}
+
+export const alienShot = (kind: 'spore' | 'laser'): void =>
+  kind === 'laser'
+    ? play('a-laser', 0.12, 0.2, (t) => audio.tone(t, { type: 'sawtooth', freq: 1900, to: 700, dur: 0.16, gain: 0.06, lowpass: 4000 }))
+    : play('a-spore', 0.08, 0.12, (t) => audio.tone(t, { type: 'sine', freq: 320, to: 180, dur: 0.1, gain: 0.07 }));
+
+export const alienHit = (shielded: boolean): void =>
+  shielded
+    ? play('hit-shield', 0.06, 0.1, (t) => audio.tone(t, { type: 'triangle', freq: 2400, to: 1800, dur: 0.06, gain: 0.06 }))
+    : play('hit', 0.04, 0.06, (t) => audio.noise(t, { filter: 'bandpass', freq: 2500, q: 2, dur: 0.04, gain: 0.07 }));
+
+export const explosion = (radius: number): void =>
+  play(radius > 200 ? 'boom-big' : 'boom', 0.08, 0.7, (t) => {
+    const big = Math.min(1, radius / 300);
+    audio.noise(t, { filter: 'lowpass', freq: 1800, to: 120, dur: 0.35 + big * 0.4, gain: 0.25 + big * 0.25 });
+    audio.tone(t, { type: 'sine', freq: 110 - big * 40, to: 30, dur: 0.3 + big * 0.4, gain: 0.25 + big * 0.2 });
+  });
+
+export const berserk = (): void =>
+  play('berserk', 0.3, 0.5, (t) => {
+    audio.tone(t, { type: 'sawtooth', freq: 160, to: 90, dur: 0.4, gain: 0.18, lowpass: 1200 });
+    audio.tone(t, { type: 'square', freq: 240, to: 130, dur: 0.4, gain: 0.08, lowpass: 1500, detune: 20 });
+  });
+
+export const bossArrival = (): void =>
+  play('boss-horn', 2, 2.6, (t) => {
+    audio.tone(t, { type: 'sawtooth', freq: 55, to: 48, dur: 2.4, gain: 0.35, attack: 0.3, lowpass: 600 });
+    audio.tone(t, { type: 'sawtooth', freq: 82, to: 72, dur: 2.4, gain: 0.2, attack: 0.3, lowpass: 600, detune: 12 });
+    audio.noise(t, { filter: 'lowpass', freq: 200, dur: 2.4, gain: 0.3, attack: 0.5 });
+  });
+
+// ---------------------------------------------------------------- ships, squad, pickups
+
+export const shipHit = (isPlayer: boolean): void =>
+  play(isPlayer ? 'ship-hit-p' : 'ship-hit-c', 0.08, 0.2, (t, k) => {
+    audio.noise(t, { filter: 'lowpass', freq: 1400, to: 300, dur: 0.15, gain: 0.3 * k });
+    audio.tone(t, { type: 'square', freq: 160, to: 70, dur: 0.12, gain: 0.12 * k, lowpass: 900 });
+  }, isPlayer ? 1 : 0.5);
+
+export const shipDestroyed = (): void =>
+  play('ship-down', 0.5, 1.4, (t) => {
+    audio.noise(t, { filter: 'lowpass', freq: 3000, to: 80, dur: 1.3, gain: 0.55 });
+    audio.tone(t, { type: 'sawtooth', freq: 400, to: 40, dur: 1.1, gain: 0.2, lowpass: 1500 });
+  });
+
+export const inbound = (): void =>
+  play('inbound', 0.3, 0.9, (t) => audio.noise(t, { filter: 'bandpass', freq: 2500, to: 300, q: 1.2, dur: 0.8, gain: 0.22, attack: 0.25 }));
+
+export const departing = (): void =>
+  play('depart', 0.2, 1, (t) => {
+    audio.noise(t, { filter: 'bandpass', freq: 250, to: 3000, q: 1.2, dur: 0.9, gain: 0.25, attack: 0.05 });
+    audio.tone(t, { type: 'sawtooth', freq: 90, to: 260, dur: 0.8, gain: 0.08, lowpass: 900 });
+  });
+
+export const pickup = (tech: boolean): void =>
+  play('pickup', 0.06, 0.35, (t) => {
+    const notes = tech ? [784, 1175, 1568] : [523, 659, 784, 1046];
+    notes.forEach((f, i) => audio.tone(t, { type: 'triangle', freq: f, dur: 0.1, gain: 0.1, at: i * 0.05 }));
+  });
+
+export const powerDown = (): void =>
+  play('powerdown', 0.2, 0.3, (t) => [880, 660, 440].forEach((f, i) => audio.tone(t, { type: 'triangle', freq: f, dur: 0.1, gain: 0.07, at: i * 0.07 })));
+
+export const alarm = (): void =>
+  play('alarm', 1.2, 1.1, (t) => {
+    for (let i = 0; i < 4; i++) audio.tone(t, { type: 'square', freq: i % 2 ? 660 : 880, dur: 0.22, gain: 0.07, at: i * 0.25, lowpass: 2500 });
+  });
+
+export const radio = (): void =>
+  play('radio', 0.25, 0.2, (t) => {
+    audio.noise(t, { filter: 'bandpass', freq: 1800, q: 4, dur: 0.06, gain: 0.08 });
+    audio.tone(t, { type: 'square', freq: 1500, dur: 0.04, gain: 0.04, at: 0.07, lowpass: 3000 });
+  });
+
+export const killCamWhoosh = (): void =>
+  play('killcam', 1, 1, (t) => audio.noise(t, { filter: 'bandpass', freq: 3000, to: 200, q: 1, dur: 0.9, gain: 0.2, attack: 0.05 }));
+
+// ---------------------------------------------------------------- UI and transitions
+
+export const uiClick = (): void => play('ui-click', 0.03, 0.06, (t) => audio.tone(t, { type: 'square', freq: 1800, to: 1200, dur: 0.04, gain: 0.05, lowpass: 4000 }));
+
+export const uiConfirm = (): void =>
+  play('ui-confirm', 0.05, 0.2, (t) => {
+    audio.tone(t, { type: 'triangle', freq: 660, dur: 0.08, gain: 0.1 });
+    audio.tone(t, { type: 'triangle', freq: 990, dur: 0.12, gain: 0.1, at: 0.07 });
+  });
+
+export const uiDeny = (): void =>
+  play('ui-deny', 0.1, 0.25, (t) => {
+    audio.tone(t, { type: 'square', freq: 300, dur: 0.1, gain: 0.06, lowpass: 1500 });
+    audio.tone(t, { type: 'square', freq: 220, dur: 0.14, gain: 0.06, lowpass: 1500, at: 0.1 });
+  });
+
+export const purchase = (): void =>
+  play('purchase', 0.1, 0.4, (t) => [988, 1319, 1568, 1976].forEach((f, i) => audio.tone(t, { type: 'triangle', freq: f, dur: 0.12, gain: 0.08, at: i * 0.06 })));
+
+export const doorSlam = (): void =>
+  play('door', 0.3, 0.8, (t) => {
+    audio.noise(t, { filter: 'lowpass', freq: 600, to: 80, dur: 0.7, gain: 0.6 });
+    audio.tone(t, { type: 'sine', freq: 70, to: 30, dur: 0.5, gain: 0.6 });
+    audio.noise(t, { filter: 'bandpass', freq: 2500, q: 6, dur: 0.25, gain: 0.08, at: 0.02 });
+  });
+
+export const doorOpen = (): void =>
+  play('door-open', 0.3, 1, (t) => {
+    audio.noise(t, { filter: 'bandpass', freq: 150, to: 600, q: 2, dur: 0.9, gain: 0.25, attack: 0.1 });
+    audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.3, gain: 0.05 });
+  });
+
+export const victorySting = (): void =>
+  play('victory', 2, 2, (t) => {
+    [523, 659, 784, 1046].forEach((f, i) => audio.tone(t, { type: 'sawtooth', freq: f, dur: 0.5 + (i === 3 ? 0.8 : 0), gain: 0.08, at: i * 0.14, lowpass: 3000 }));
+    audio.tone(t, { type: 'triangle', freq: 261, dur: 1.5, gain: 0.1, at: 0.42 });
+  });
+
+export const defeatSting = (): void =>
+  play('defeat', 2, 2.2, (t) => {
+    [440, 415, 349, 294].forEach((f, i) => audio.tone(t, { type: 'sawtooth', freq: f, dur: 0.5 + (i === 3 ? 1 : 0), gain: 0.08, at: i * 0.28, lowpass: 1800 }));
+    audio.tone(t, { type: 'sine', freq: 73, dur: 2, gain: 0.25, at: 0.8 });
+  });
+
+export const studioChime = (): void =>
+  play('studio', 2, 3, (t) => {
+    [392, 587, 784, 1175].forEach((f, i) => audio.tone(t, { type: 'triangle', freq: f, dur: 2.2 - i * 0.3, gain: 0.07, at: i * 0.18, attack: 0.02 }));
+    audio.tone(t, { type: 'sine', freq: 98, dur: 2.4, gain: 0.18, attack: 0.3 });
+  });

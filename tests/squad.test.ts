@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COMMAND_CALL_COST, FREE_REVIVES } from '../src/config/squad';
 import { damageShip } from '../src/sim/combat';
-import { makeWorld, run } from './helpers';
+import { idle, makeWorld, run, viewAround } from './helpers';
 
 describe('squad command', () => {
   it('calling a companion costs meter, flies it in, and send back docks it', () => {
@@ -17,6 +17,29 @@ describe('squad command', () => {
     world.sendBack(hammer.id);
     run(world, 2.5);
     expect(hammer.status).toBe('docked');
+  });
+
+  it('a sent-back ship outruns the player and only docks once off-screen', () => {
+    const world = makeWorld({ squad: ['hammer'] });
+    const hammer = world.ships.find((s) => s.def.id === 'hammer')!;
+    world.callIn(hammer.id);
+    run(world, 3);
+    world.sendBack(hammer.id);
+    run(world, 1 / 60);
+    expect(hammer.status).toBe('returning');
+    const fastest = Math.max(...world.ships.map((s) => s.def.speed));
+    let topSpeed = 0;
+    for (let i = 0; i < 240 && hammer.status === 'returning'; i++) {
+      const view = viewAround(world);
+      world.step({ dt: 1 / 60, intent: idle, view });
+      topSpeed = Math.max(topSpeed, Math.hypot(hammer.vx, hammer.vy));
+      if (hammer.status === 'returning') continue;
+      // Docked this step: it must have been outside the view when it vanished.
+      const inside = hammer.x > view.x && hammer.x < view.x + view.width && hammer.y > view.y && hammer.y < view.y + view.height;
+      expect(inside).toBe(false);
+    }
+    expect(hammer.status).toBe('docked');
+    expect(topSpeed).toBeGreaterThan(fastest * 2);
   });
 
   it('refuses a call without enough meter', () => {

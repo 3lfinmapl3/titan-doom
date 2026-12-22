@@ -1,10 +1,13 @@
 /**
- * Asset keys and procedurally generated textures (glows, rings, stars,
- * mirrored backgrounds), created once at boot.
+ * Asset keys, the preload list, and procedurally generated textures (glows,
+ * rings, stars), created once at boot. Painted v1 art lives in assets/v1 and
+ * is produced from the raw paintings by tools/process-art.ps1.
  */
 import Phaser from 'phaser';
 import type { AlienId } from '../config/aliens';
 import type { ShipId } from '../config/ships';
+import { shieldStrength } from '../sim/combat';
+import type { Alien } from '../sim/types';
 
 export const TEX = {
   glow: 'fx-glow',
@@ -15,22 +18,59 @@ export const TEX = {
   starsFar: 'fx-stars-far',
   tech: 'item-tech',
   capsule: 'item-capsule',
-  bg: (i: number) => `bg-${i}`,
-  bgTile: (i: number) => `bg-tile-${i}`,
+  battleBg: (i: number) => `bg-battle-${i}`,
+  menu: (layer: number) => `menu-${layer}`,
+  doorLeft: 'door-left',
+  doorRight: 'door-right',
+  studioLogo: 'studio-logo',
+  juggernautCracked: 'alien-juggernaut-cracked',
+  juggernautBare: 'alien-juggernaut-bare',
+  hiveQueen: 'boss-hive-queen',
+  leviathan: (part: 'head' | 'body' | 'tail') => `boss-leviathan-${part}`,
   ship: (id: ShipId, tier = 0) => `ship-${id}-${tier}`,
   alien: (id: AlienId) => `alien-${id}`,
 } as const;
 
-export const BACKGROUNDS = ['background_darknavy_purple', 'background_darknavy_threatening_grey', 'background_darknavy_red_orange'];
+/** Battle backdrops, cycled by level. */
+export const BATTLE_BACKGROUNDS = 4;
 
 const ALIEN_FILE: Partial<Record<AlienId, string>> = { spawn: 'spawnling' };
+
+/** Aliens drawn with v1 boss art instead of an assets/alien_*.png file. */
+const ALIEN_ART: Partial<Record<AlienId, string>> = {
+  leviathanHead: TEX.leviathan('head'),
+  leviathanBody: TEX.leviathan('body'),
+  leviathanTail: TEX.leviathan('tail'),
+};
+
+/** Texture for an alien in its current state (damage stages, boss art). */
+export function alienTexture(a: Alien): string {
+  if (a.def.boss?.id === 'hiveQueen') return TEX.hiveQueen;
+  const art = ALIEN_ART[a.def.id];
+  if (art) return art;
+  if (a.def.shield && a.def.id === 'juggernaut') {
+    const s = shieldStrength(a);
+    if (s <= 0) return TEX.juggernautBare;
+    if (s <= 0.5) return TEX.juggernautCracked;
+  }
+  return TEX.alien(a.def.id);
+}
 
 export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], aliens: readonly AlienId[]): void {
   for (const id of ships) {
     for (let t = 0; t < 4; t++) scene.load.image(TEX.ship(id, t), `assets/ship_${id}_t${t}.png`);
   }
-  for (const id of aliens) scene.load.image(TEX.alien(id), `assets/alien_${ALIEN_FILE[id] ?? id}.png`);
-  BACKGROUNDS.forEach((name, i) => scene.load.image(TEX.bg(i), `assets/${name}.jpg`));
+  for (const id of aliens) if (!ALIEN_ART[id]) scene.load.image(TEX.alien(id), `assets/alien_${ALIEN_FILE[id] ?? id}.png`);
+  for (let i = 0; i < BATTLE_BACKGROUNDS; i++) scene.load.image(TEX.battleBg(i), `assets/v1/bg_battle_${i + 1}.jpg`);
+  scene.load.image(TEX.menu(1), 'assets/v1/menu_1.jpg');
+  for (const layer of [2, 3, 4]) scene.load.image(TEX.menu(layer), `assets/v1/menu_${layer}.png`);
+  scene.load.image(TEX.studioLogo, 'assets/v1/studio_logo.png');
+  scene.load.image(TEX.doorLeft, 'assets/v1/door_left.jpg');
+  scene.load.image(TEX.doorRight, 'assets/v1/door_right.jpg');
+  scene.load.image(TEX.juggernautCracked, 'assets/v1/alien_juggernaut_cracked.png');
+  scene.load.image(TEX.juggernautBare, 'assets/v1/alien_juggernaut_bare.png');
+  scene.load.image(TEX.hiveQueen, 'assets/v1/boss_hive_queen.png');
+  for (const part of ['head', 'body', 'tail'] as const) scene.load.image(TEX.leviathan(part), `assets/v1/boss_leviathan_${part}.png`);
   scene.load.image(TEX.tech, 'assets/item_alien_tech.png');
   scene.load.image(TEX.capsule, 'assets/item_powerup_capsule.png');
 }
@@ -82,8 +122,6 @@ export function generateTextures(scene: Phaser.Scene): void {
 
   starTexture(scene, TEX.stars, 512, 90, 1.6, 2.6);
   starTexture(scene, TEX.starsFar, 512, 160, 0.6, 1.4);
-
-  BACKGROUNDS.forEach((_, i) => mirroredTile(scene, TEX.bg(i), TEX.bgTile(i)));
 }
 
 function starTexture(scene: Phaser.Scene, key: string, size: number, count: number, rMin: number, rMax: number): void {
@@ -104,28 +142,3 @@ function starTexture(scene: Phaser.Scene, key: string, size: number, count: numb
   });
 }
 
-/**
- * Builds a 2x2 mirrored copy of a background image so it tiles seamlessly in
- * every direction (the source art isn't designed to tile).
- */
-function mirroredTile(scene: Phaser.Scene, srcKey: string, key: string): void {
-  if (!scene.textures.exists(srcKey)) return;
-  const src = scene.textures.get(srcKey).getSourceImage() as HTMLImageElement;
-  const w = src.width;
-  const h = src.height;
-  canvasTexture(scene, key, w * 2, h * 2, (ctx) => {
-    ctx.drawImage(src, 0, 0);
-    ctx.save();
-    ctx.scale(-1, 1);
-    ctx.drawImage(src, -w * 2, 0);
-    ctx.restore();
-    ctx.save();
-    ctx.scale(1, -1);
-    ctx.drawImage(src, 0, -h * 2);
-    ctx.restore();
-    ctx.save();
-    ctx.scale(-1, -1);
-    ctx.drawImage(src, -w * 2, -h * 2);
-    ctx.restore();
-  });
-}

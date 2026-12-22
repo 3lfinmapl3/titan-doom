@@ -1,27 +1,27 @@
 /**
- * Hangar blast doors that slam shut over the screen before the results
- * panel. Drawn in code for now; Milestone 3 swaps in the door artwork.
+ * Hangar blast doors: two painted halves that slam shut over the screen
+ * (before the results panel) or slide open (revealing a new screen).
  */
 import Phaser from 'phaser';
+import { TEX } from '../render/textures';
 
 export class Doors {
-  private readonly left: Phaser.GameObjects.Graphics;
-  private readonly right: Phaser.GameObjects.Graphics;
+  private readonly left: Phaser.GameObjects.Image;
+  private readonly right: Phaser.GameObjects.Image;
 
   constructor(private readonly scene: Phaser.Scene, depth: number) {
-    this.left = scene.add.graphics().setDepth(depth);
-    this.right = scene.add.graphics().setDepth(depth);
+    this.left = scene.add.image(0, 0, TEX.doorLeft).setOrigin(1, 0).setDepth(depth).setScrollFactor(0);
+    this.right = scene.add.image(0, 0, TEX.doorRight).setOrigin(0, 0).setDepth(depth).setScrollFactor(0);
+    this.fit();
   }
 
   /** Closes the doors over `duration` ms, then calls `done`. */
   close(duration: number, done: () => void): void {
-    const { width, height } = this.scene.scale;
+    const { width } = this.fit();
     const half = width / 2;
-    this.paint(this.left, half, height, 1);
-    this.paint(this.right, half, height, -1);
-    this.left.setPosition(-half, 0);
-    this.right.setPosition(width, 0);
-    this.scene.tweens.add({ targets: this.left, x: 0, duration, ease: 'Cubic.easeIn' });
+    this.left.x = 0;
+    this.right.x = width;
+    this.scene.tweens.add({ targets: this.left, x: half, duration, ease: 'Cubic.easeIn' });
     this.scene.tweens.add({
       targets: this.right, x: half, duration, ease: 'Cubic.easeIn',
       onComplete: () => {
@@ -31,25 +31,32 @@ export class Doors {
     });
   }
 
+  /** Starts shut and slides apart over `duration` ms, then removes itself. */
+  open(duration: number, delay = 0, done?: () => void): void {
+    const { width } = this.fit();
+    const half = width / 2;
+    this.left.x = half;
+    this.right.x = half;
+    this.scene.tweens.add({ targets: this.left, x: 0, duration, delay, ease: 'Cubic.easeInOut' });
+    this.scene.tweens.add({
+      targets: this.right, x: width, duration, delay, ease: 'Cubic.easeInOut',
+      onComplete: () => {
+        this.destroy();
+        done?.();
+      },
+    });
+  }
+
   destroy(): void {
     this.left.destroy();
     this.right.destroy();
   }
 
-  private paint(g: Phaser.GameObjects.Graphics, w: number, h: number, side: 1 | -1): void {
-    g.clear();
-    g.fillStyle(0x2a313c, 1).fillRect(0, 0, w, h);
-    // Panels and rivets.
-    for (let y = 60; y < h; y += 180) {
-      g.lineStyle(3, 0x1a1f27, 1).lineBetween(0, y, w, y);
-      for (let x = 30; x < w; x += 90) g.fillStyle(0x5a6574, 1).fillCircle(x, y + 14, 4);
-    }
-    g.fillStyle(0xffffff, 0.05).fillRect(0, 0, w, h * 0.4);
-    // Hazard stripe along the meeting edge.
-    const edge = side === 1 ? w - 60 : 0;
-    g.fillStyle(0x111111, 1).fillRect(edge, 0, 60, h);
-    g.fillStyle(0xffc21a, 1);
-    for (let y = -60; y < h; y += 60) g.fillTriangle(edge, y, edge + 60, y + 30, edge, y + 60);
-    g.fillStyle(0xff3b3b, 1).fillCircle(side === 1 ? w - 90 : 90, h / 2, 10);
+  /** Each half covers half the screen, full height. */
+  private fit(): { width: number; height: number } {
+    const { width, height } = this.scene.scale;
+    this.left.setDisplaySize(width / 2 + 2, height);
+    this.right.setDisplaySize(width / 2 + 2, height);
+    return { width, height };
   }
 }

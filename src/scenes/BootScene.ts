@@ -1,11 +1,12 @@
 /**
  * Boot: loads images and the font, generates procedural textures, loads the
- * profile, then starts the battle sandbox.
+ * profile, sets audio volumes, then plays the studio title card.
  */
 import Phaser from 'phaser';
 import { ALIENS, type AlienId } from '../config/aliens';
 import { FONT } from '../config/display';
 import { SHIP_ORDER } from '../config/ships';
+import { audio } from '../audio/AudioEngine';
 import { createProfileStore } from '../platform/profile';
 import { generateTextures, preloadAssets } from '../render/textures';
 
@@ -33,6 +34,10 @@ export class BootScene extends Phaser.Scene {
     }
     const store = createProfileStore(window.localStorage);
     const profile = store.load();
-    this.scene.start('battle', { store, profile, shipId: profile.lastShip });
+    audio.setVolumes(profile.settings.sfxVolume, profile.settings.musicVolume);
+    // WebViews may allow audio straight away; browsers wait for the first tap.
+    audio.unlock();
+    window.addEventListener('pointerdown', () => audio.unlock());
+    this.scene.start('title', { store, profile });
   }
 }

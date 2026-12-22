@@ -10,6 +10,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -30,6 +31,10 @@ import java.util.Map;
  * normal secure origin (ES modules and localStorage work) without enabling
  * file:// access. Any request outside that origin is refused, and navigation
  * away from it is blocked.
+ *
+ * The page gets exactly one native call, TitanDoomHost.exit(), for the
+ * main menu's Exit button. Only the game's own origin is ever loaded, so
+ * nothing else can reach it.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -75,11 +80,20 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setWebViewClient(new AssetClient());
+        web.addJavascriptInterface(new HostBridge(), "TitanDoomHost");
 
         setContentView(web);
         hideBars();
         if (state != null) web.restoreState(state);
         else web.loadUrl(START_URL);
+    }
+
+    /** Native calls the game may make. Keep this minimal. */
+    private final class HostBridge {
+        @JavascriptInterface
+        public void exit() {
+            runOnUiThread(MainActivity.this::finish);
+        }
     }
 
     /** Serves assets/www for the virtual origin and refuses everything else. */

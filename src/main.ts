@@ -2,11 +2,18 @@
  * Entry point: creates the Phaser game and wires platform hooks.
  */
 import Phaser from 'phaser';
+import { audio } from './audio/AudioEngine';
 import { BASE_HEIGHT, BASE_WIDTH } from './config/display';
 import { installLifecycle } from './platform/lifecycle';
 import { BattleScene } from './scenes/BattleScene';
 import { BootScene } from './scenes/BootScene';
+import { FleetScene } from './scenes/FleetScene';
 import { HudScene } from './scenes/HudScene';
+import { InfoScene } from './scenes/InfoScene';
+import { MenuScene } from './scenes/MenuScene';
+import { SettingsScene } from './scenes/SettingsScene';
+import { StoreScene } from './scenes/StoreScene';
+import { TitleScene } from './scenes/TitleScene';
 import './style.css';
 
 const game = new Phaser.Game({
@@ -23,19 +30,35 @@ const game = new Phaser.Game({
   },
   input: { activePointers: 4 },
   render: { antialias: true, powerPreference: 'high-performance' },
+  // Sound comes from our own synthesiser (src/audio), not Phaser's sound manager.
+  audio: { noAudio: true },
   fps: { target: 60 },
-  scene: [BootScene, BattleScene, HudScene],
+  scene: [BootScene, TitleScene, MenuScene, FleetScene, StoreScene, SettingsScene, InfoScene, BattleScene, HudScene],
 });
 
 // Dev builds only: expose the game for debugging from the console. Stripped from production builds.
 if (import.meta.env.DEV) (window as unknown as { __titanDoom: Phaser.Game }).__titanDoom = game;
 
-const hud = (): HudScene | null => {
-  const scene = game.scene.getScene('hud') as HudScene | null;
-  return scene && game.scene.isActive('hud') ? scene : null;
+interface BackAware {
+  handleBack(): 'exit' | 'handled';
+  pauseFromSystem?(): void;
+}
+
+/** The front-most running scene that handles the back button (HUD over battle, else the menu screen). */
+const topScene = (): BackAware | null => {
+  const scenes = game.scene.getScenes(true) as unknown as Partial<BackAware>[];
+  for (let i = scenes.length - 1; i >= 0; i--) {
+    const s = scenes[i]!;
+    if (typeof s.handleBack === 'function') return s as BackAware;
+  }
+  return null;
 };
 
 installLifecycle({
-  onBackground: () => hud()?.pauseFromSystem(),
-  onBack: () => hud()?.handleBack() ?? 'exit',
+  onBackground: () => {
+    topScene()?.pauseFromSystem?.();
+    audio.suspend();
+  },
+  onForeground: () => audio.resume(),
+  onBack: () => topScene()?.handleBack() ?? 'exit',
 });

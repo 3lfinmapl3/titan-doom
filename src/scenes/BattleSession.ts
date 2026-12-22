@@ -3,11 +3,11 @@
  * overlays). Created by BattleScene and passed to HudScene on launch.
  */
 import type Phaser from 'phaser';
-import type { ShipId } from '../config/ships';
 import type { InputHub } from '../input/InputHub';
 import type { Profile } from '../platform/profile';
 import type { SaveStore } from '../platform/SaveStore';
 import type { World } from '../sim/World';
+import type { RunMode } from './FleetScene';
 
 export interface BattleSession {
   world: World;
@@ -15,10 +15,13 @@ export interface BattleSession {
   camera: Phaser.Cameras.Scene2D.Camera;
   profile: Profile;
   store: SaveStore<Profile>;
+  mode: RunMode;
   paused: boolean;
   setPaused(paused: boolean): void;
-  /** Restart the battle (optionally with another lead ship). */
-  restart(shipId?: ShipId): void;
+  /** Restart the level with the same lineup. */
+  restart(): void;
+  /** Leave the battle for another screen ('menu' or 'fleet'). */
+  leave(to: 'menu' | 'fleet'): void;
   /** Save battle results into the profile now. */
   commit(): void;
 }

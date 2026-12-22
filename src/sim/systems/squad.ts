@@ -12,11 +12,13 @@
  */
 import { MODES } from '../../config/difficulty';
 import {
-  ARRIVAL_SECONDS, COMMAND_CALL_COST, DEPART_SECONDS, DOCK_REPAIR_PER_SECOND, EMERGENCY_ALL, EMERGENCY_ONE,
+  ARRIVAL_SECONDS, COMMAND_CALL_COST, DEPART_ACCEL, DEPART_MAX_SECONDS, DEPART_OFFSCREEN_MARGIN, DEPART_TOP_SPEED,
+  DEPART_TURN_RATE, DOCK_REPAIR_PER_SECOND, EMERGENCY_ALL, EMERGENCY_ONE,
   FORMATION_RADIUS, MAX_COMPANIONS, SEND_BACK_UNLOCK,
 } from '../../config/squad';
 import { shipPower } from '../../config/ships';
-import type { Ship } from '../types';
+import { turnToward } from '../../core/math';
+import type { Ship, ViewRect } from '../types';
 import type { StepContext, System, World } from '../World';
 
 const INBOUND_DISTANCE = 1400;
@@ -56,23 +58,27 @@ function deathPoint(_world: World, ship: Ship): { x: number; y: number } {
   return { x: ship.x, y: ship.y };
 }
 
+/** Order a companion home: it burns away from its current heading toward base. */
 function flyOut(world: World, ship: Ship): void {
-  const dir = homeDirection(world, ship.x, ship.y);
   ship.status = 'returning';
   ship.firing = false;
-  ship.travel = {
-    fromX: ship.x, fromY: ship.y,
-    toX: ship.x + Math.cos(dir) * INBOUND_DISTANCE, toY: ship.y + Math.sin(dir) * INBOUND_DISTANCE,
-    t: 0, seconds: DEPART_SECONDS,
-  };
+  ship.travel = null;
+  ship.depart = { heading: homeDirection(world, ship.x, ship.y), speed: Math.hypot(ship.vx, ship.vy), age: 0 };
+}
+
+function offScreen(x: number, y: number, v: ViewRect): boolean {
+  const m = DEPART_OFFSCREEN_MARGIN;
+  return x < v.x - m || x > v.x + v.width + m || y < v.y - m || y > v.y + v.height + m;
 }
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 export class SquadSystem implements System {
-  update(world: World, { dt }: StepContext): void {
+  update(world: World, ctx: StepContext): void {
+    const { dt } = ctx;
     const sq = world.squad;
     this.travel(world, dt);
+    this.depart(world, dt, ctx.view);
     this.repairDocked(world, dt);
     this.handleRevive(world, dt);
 
@@ -207,10 +213,29 @@ export class SquadSystem implements System {
         s.vx = 0;
         s.vy = 0;
         world.bus.emit('shipArrived', { id: s.id });
-      } else if (s.status === 'returning') {
+      }
+    }
+  }
+
+  /** Returning ships turn toward base, accelerate past any ship's top speed and dock once off-screen. */
+  private depart(world: World, dt: number, view: ViewRect): void {
+    for (const s of world.ships) {
+      const d = s.depart;
+      if (!d || s.status !== 'returning') continue;
+      d.age += dt;
+      s.angle = turnToward(s.angle, d.heading, DEPART_TURN_RATE * dt);
+      d.speed = Math.min(DEPART_TOP_SPEED, d.speed + DEPART_ACCEL * dt);
+      s.vx = Math.cos(s.angle) * d.speed;
+      s.vy = Math.sin(s.angle) * d.speed;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if ((d.age > 0.4 && offScreen(s.x, s.y, view)) || d.age >= DEPART_MAX_SECONDS) {
+        s.depart = null;
         s.status = 'docked';
         s.alive = false;
         s.emergency = false;
+        s.vx = 0;
+        s.vy = 0;
         world.bus.emit('shipDocked', { id: s.id });
       }
     }

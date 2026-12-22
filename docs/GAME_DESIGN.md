@@ -194,3 +194,19 @@ up and down.
 5. Juggernaut at 10% hull or less detonates only when a hero gets close; that blast hurts heroes and aliens. Killed before that, its death blast hurts aliens only.
 6. The button that starts the next wave after a break is **ADVANCE**.
 7. The comm panel carries: wave inbound, wave cleared, emergency calls, help calls (plus signal-lost alerts).
+## 14. Milestone 3 notes (v0.7)
+
+- **Audio:** instead of downloading CC0 packs, every sound and track is
+  synthesised in code (no files, no licences, nothing fetched). A sampled
+  library can still replace individual recipes later.
+- **New bosses** from the P2 art: **Hive Queen** (hangs back, sprays acid, hatches
+  Spawnling broods, bursts into a swarm on death) and **Leviathan** (a serpent:
+  armoured head that lunges, 7+ body segments and a tail that fire spines; the
+  head takes 20% damage until the body is cut down). Boss ratings: Hive Queen
+  1290, Leviathan 1410.
+- **Juggernaut art states:** full shield (>50% shield), cracked (≤50%), bare (0).
+- **Send back:** companions burn away at up to 1900 u/s and dock once off-screen.
+- **Kill cam:** eased slow-motion and zoom, framing player and kill.
+- **Economy numbers** are in `config/economy.ts` (see docs/modules/FLEET.md).
+- **Endless:** levels back to back from level 1 with no results screen in
+  between; the best run is shown on the main menu.

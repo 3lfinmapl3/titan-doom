@@ -11,7 +11,7 @@ export function buildWave(level: number, budget: number, rng: Rng): AlienId[] {
   const roster: AlienId[] = [];
   let left = budget;
   const pool = (Object.keys(ALIENS) as AlienId[]).filter(
-    (id) => id !== 'titan' && id !== 'spawn' && ALIENS[id].unlockLevel <= level,
+    (id) => id !== 'spawn' && !ALIENS[id].bossOnly && ALIENS[id].unlockLevel <= level,
   );
   // Tougher types show up less often than the basics.
   const weight = (id: AlienId) => 1 / (1 + ALIENS[id].cost * 0.35);

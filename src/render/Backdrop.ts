@@ -1,45 +1,67 @@
 /**
- * Parallax space backdrop: a painted nebula far away plus two star layers.
- * Fixed to the camera; layers scroll at different rates to give depth.
+ * Parallax space backdrop: one wide painted battle scene far away, plus two
+ * tiled star layers closer in.
+ *
+ * The painting is a single image (no tiling, so no mirror seams). It is
+ * scaled to cover the screen plus the distance it can drift, and drifts a
+ * little as the camera moves; the arena is bounded by comms range, so the
+ * drift is bounded too.
  */
 import Phaser from 'phaser';
+import { COMMS_RANGE } from '../config/arena';
 import { DEPTH } from '../config/display';
+import { clamp } from '../core/math';
 import { TEX } from './textures';
 
-const LAYERS = [
-  { key: 'bg', rate: 0.15, alpha: 0.75 },
-  { key: TEX.starsFar, rate: 0.35, alpha: 0.8 },
-  { key: TEX.stars, rate: 0.6, alpha: 0.9 },
+const PAINTING_RATE = 0.05;
+const STAR_LAYERS = [
+  { key: TEX.starsFar, rate: 0.35, alpha: 0.7 },
+  { key: TEX.stars, rate: 0.6, alpha: 0.85 },
 ] as const;
 
 export class Backdrop {
-  private readonly layers: { sprite: Phaser.GameObjects.TileSprite; rate: number }[] = [];
+  private readonly painting: Phaser.GameObjects.Image;
+  private readonly stars: { sprite: Phaser.GameObjects.TileSprite; rate: number }[] = [];
+  private readonly drift = COMMS_RANGE * PAINTING_RATE;
 
   constructor(private readonly scene: Phaser.Scene, backgroundIndex: number) {
-    for (const l of LAYERS) {
-      const key = l.key === 'bg' ? TEX.bgTile(backgroundIndex) : l.key;
-      if (!scene.textures.exists(key)) continue;
+    this.painting = scene.add.image(0, 0, TEX.battleBg(backgroundIndex)).setScrollFactor(0).setDepth(DEPTH.background);
+    for (const l of STAR_LAYERS) {
       const sprite = scene.add
-        .tileSprite(0, 0, scene.scale.width, scene.scale.height, key)
+        .tileSprite(0, 0, scene.scale.width, scene.scale.height, l.key)
         .setOrigin(0)
         .setScrollFactor(0)
-        .setDepth(l.key === 'bg' ? DEPTH.background : DEPTH.stars)
+        .setDepth(DEPTH.stars)
         .setAlpha(l.alpha);
-      // The painted nebula is drawn large so its mirrored tiling isn't noticeable.
-      if (l.key === 'bg') sprite.setTileScale(2.2, 2.2);
-      this.layers.push({ sprite, rate: l.rate });
+      this.stars.push({ sprite, rate: l.rate });
     }
+    this.resize(scene.scale.width, scene.scale.height);
+  }
+
+  /** Swap the painting (a new level gets a new sky). */
+  setBackground(index: number): void {
+    this.painting.setTexture(TEX.battleBg(index));
+    this.resize(this.scene.scale.width, this.scene.scale.height);
   }
 
   resize(width: number, height: number): void {
-    for (const l of this.layers) l.sprite.setSize(width, height);
+    for (const l of this.stars) l.sprite.setSize(width, height);
+    const src = this.painting;
+    const cover = Math.max((width + this.drift * 2) / src.width, (height + this.drift * 2) / src.height);
+    src.setScale(cover);
   }
 
   update(camera: Phaser.Cameras.Scene2D.Camera): void {
-    for (const l of this.layers) {
-      // tilePosition is in texture pixels, so undo the tile scale to keep the parallax rate exact.
-      l.sprite.tilePositionX = (camera.scrollX * l.rate) / l.sprite.tileScaleX;
-      l.sprite.tilePositionY = (camera.scrollY * l.rate) / l.sprite.tileScaleY;
+    const { width, height } = this.scene.scale;
+    const cx = camera.midPoint.x;
+    const cy = camera.midPoint.y;
+    this.painting.setPosition(
+      width / 2 - clamp(cx * PAINTING_RATE, -this.drift, this.drift),
+      height / 2 - clamp(cy * PAINTING_RATE, -this.drift, this.drift),
+    );
+    for (const l of this.stars) {
+      l.sprite.tilePositionX = camera.scrollX * l.rate;
+      l.sprite.tilePositionY = camera.scrollY * l.rate;
     }
   }
 }

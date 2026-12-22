@@ -8,6 +8,7 @@
 
 export interface LifecycleHandlers {
   onBackground(): void;
+  onForeground(): void;
   onBack(): 'exit' | 'handled';
 }
 
@@ -20,6 +21,7 @@ declare global {
 export function installLifecycle(handlers: LifecycleHandlers): void {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) handlers.onBackground();
+    else handlers.onForeground();
   });
   window.addEventListener('blur', () => handlers.onBackground());
 

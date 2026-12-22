@@ -1,26 +1,31 @@
 /**
  * BattleScene: hosts the World simulation and draws it.
  *
- * - Steps the simulation at a fixed 60 Hz, scaled by the CameraDirector's
- *   time scale (kill cam, hit-stop, victory slow-mo).
- * - Camera follows the player with a little lag.
+ * - Steps the simulation at 60 Hz of real time. During slow motion (kill cam,
+ *   hit-stop, victory) each step is shortened by the CameraDirector's time
+ *   scale instead of skipping steps, so slowed movement stays fluid.
+ * - CameraDirector eases the camera after the player and into kill-cam shots.
  * - Launches HudScene on top for controls and overlays.
  * - Writes progress back to the profile when a level ends or fails.
  *
  * See docs/WORKFLOW.md for the frame flow.
  */
 import Phaser from 'phaser';
-import type { ShipId } from '../config/ships';
+import { BattleAudio } from '../audio/BattleAudio';
 import { InputHub } from '../input/InputHub';
 import { KeyboardControls } from '../input/KeyboardControls';
-import { availableShips, type Profile } from '../platform/profile';
+import { launchLineup, removeShip, shipDefFor } from '../meta/fleet';
+import type { Profile } from '../platform/profile';
 import type { SaveStore } from '../platform/SaveStore';
 import { Backdrop } from '../render/Backdrop';
 import { CameraDirector } from '../render/CameraDirector';
 import { EffectsRenderer } from '../render/EffectsRenderer';
+import { BATTLE_BACKGROUNDS } from '../render/textures';
 import { WorldRenderer } from '../render/WorldRenderer';
 import { World } from '../sim/World';
+import { goTo } from '../ui/screen';
 import type { BattleSession } from './BattleSession';
+import type { RunMode } from './FleetScene';
 
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 5;
@@ -28,7 +33,7 @@ const MAX_STEPS_PER_FRAME = 5;
 export interface BattleData {
   store: SaveStore<Profile>;
   profile: Profile;
-  shipId: ShipId;
+  mode: RunMode;
 }
 
 export class BattleScene extends Phaser.Scene {
@@ -38,6 +43,7 @@ export class BattleScene extends Phaser.Scene {
   private effects!: EffectsRenderer;
   private backdrop!: Backdrop;
   private feel!: CameraDirector;
+  private sound_!: BattleAudio;
   private accumulator = 0;
   private data_!: BattleData;
   /** Level number whose results were already saved (once per level or failure). */
@@ -52,30 +58,40 @@ export class BattleScene extends Phaser.Scene {
     this.accumulator = 0;
     this.committedFor = -1;
     const p = data.profile;
-    const ships = availableShips(p);
-    const lead = ships.includes(data.shipId) ? data.shipId : ships[0] ?? 'falcon';
+    const lineup = launchLineup(p);
+    if (!lineup) {
+      this.scene.start('fleet', { store: data.store, profile: p, mode: data.mode });
+      return;
+    }
+    const endless = data.mode === 'endless';
+    const entry = (s: typeof lineup.lead) => ({ def: shipDefFor(s), fleetUid: s.uid });
 
     this.world = new World({
-      leadShip: lead,
-      squad: ships.filter((s) => s !== lead),
-      level: p.level,
+      leadShip: entry(lineup.lead),
+      squad: lineup.squad.map(entry),
+      level: endless ? 1 : p.level,
       mode: p.settings.mode,
       emergencyCalls: p.settings.emergencyCalls,
       skill: p.skill,
       tech: p.tech,
       now: Date.now(),
+      supply: p.supply,
+      berserk: p.berserkOwned && p.berserkOn,
+      endless,
     });
+    // Packed power-ups now belong to this battle; whatever is left goes back on save.
+    p.supply = [];
     const input = new InputHub();
     input.add(new KeyboardControls(this));
 
-    this.backdrop = new Backdrop(this, (p.level - 1) % 3);
+    this.backdrop = new Backdrop(this, (this.world.level.number - 1) % BATTLE_BACKGROUNDS);
     this.worldRenderer = new WorldRenderer(this, this.world);
     this.effects = new EffectsRenderer(this, this.world, { screenShake: p.settings.screenShake });
 
     const cam = this.cameras.main;
     cam.setBackgroundColor('#05060f');
-    cam.startFollow(this.worldRenderer.playerAnchor, true, 0.09, 0.09);
-    this.feel = new CameraDirector(cam, this.worldRenderer.playerAnchor, this.world, p.settings);
+    this.feel = new CameraDirector(cam, this.world, p.settings);
+    this.sound_ = new BattleAudio(this.world, () => cam.midPoint);
 
     this.session = {
       world: this.world,
@@ -83,17 +99,21 @@ export class BattleScene extends Phaser.Scene {
       camera: cam,
       profile: p,
       store: data.store,
+      mode: data.mode,
       paused: false,
       setPaused: (paused) => this.setPaused(paused),
-      restart: (shipId) => this.restartBattle(shipId),
+      restart: () => this.restartBattle(),
+      leave: (to) => this.leave(to),
       commit: () => this.commitProgress(),
     };
 
     const bus = this.world.bus;
     bus.on('levelComplete', () => this.commitProgress());
+    bus.on('levelStarted', (e) => this.backdrop.setBackground((e.level - 1) % BATTLE_BACKGROUNDS));
     bus.on('shipLost', (e) => {
+      // Lost out of comms range: gone from the fleet for good.
       const ship = this.world.ships.find((s) => s.id === e.id);
-      if (ship && !p.scrapped.includes(ship.def.id)) p.scrapped.push(ship.def.id);
+      if (ship?.fleetUid != null) removeShip(p, ship.fleetUid);
       data.store.save(p);
     });
 
@@ -101,31 +121,37 @@ export class BattleScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
       this.feel.destroy();
+      this.sound_.destroy();
     });
     this.scene.launch('hud', this.session);
   }
 
   override update(_time: number, deltaMs: number): void {
+    if (!this.world) return;
     const realDt = Math.min(0.1, deltaMs / 1000);
+    const paused = this.session.paused;
+    if (!paused) this.stepWorld(realDt);
+    this.feel.update(realDt, paused);
     this.worldRenderer.render();
     this.effects.update(realDt);
     this.backdrop.update(this.cameras.main);
-    if (this.session.paused) return;
-
-    this.feel.update(realDt);
-    this.accumulator += realDt * this.feel.timeScale;
-    // Spawning uses the unzoomed view so portals stay off-screen after a kill-cam zoom.
+    this.sound_.update(paused);
+    if (this.world.outcome === 'lost') this.commitProgress();
+  }
+  /** Runs whole 60 Hz steps for the real time that passed, each scaled for slow motion. */
+  private stepWorld(realDt: number): void {
+    this.accumulator += realDt;
+    const dt = STEP * this.feel.timeScale;
+    // Spawning uses the unzoomed view so portals stay off-screen during a kill-cam zoom.
     const cam = this.cameras.main;
     const view = { x: cam.midPoint.x - cam.width / 2, y: cam.midPoint.y - cam.height / 2, width: cam.width, height: cam.height };
     let steps = 0;
     while (this.accumulator >= STEP && steps < MAX_STEPS_PER_FRAME) {
-      this.world.step({ dt: STEP, intent: this.session.input.read(), view });
+      this.world.step({ dt, intent: this.session.input.read(), view });
       this.accumulator -= STEP;
       steps++;
     }
     if (steps === MAX_STEPS_PER_FRAME) this.accumulator = 0; // device too slow: drop time rather than spiral
-
-    if (this.world.outcome === 'lost') this.commitProgress();
   }
 
   /** Writes the battle's results into the profile once per level end or failure. */
@@ -136,12 +162,25 @@ export class BattleScene extends Phaser.Scene {
     this.committedFor = w.level.number;
     p.exp += Math.max(0, w.stats.expEarned);
     p.tech = Math.max(0, Math.round(w.tech));
-    if (w.level.phase === 'complete') {
+    const cleared = w.level.phase === 'complete';
+    if (w.endless) {
+      p.endlessBest = Math.max(p.endlessBest, cleared ? w.level.number : w.level.number - 1);
+    } else if (cleared) {
       p.level = w.level.number + 1;
       p.bestLevel = Math.max(p.bestLevel, p.level);
     }
-    p.lastShip = w.player.def.id;
+    this.syncFleet();
     this.data_.store.save(p);
+  }
+
+  /** Copies wrecks, repairs and unused supplies from the battle back to the profile. */
+  private syncFleet(): void {
+    const p = this.data_.profile;
+    for (const s of this.world.ships) {
+      const owned = p.fleet.find((f) => f.uid === s.fleetUid);
+      if (owned) owned.wrecked = s.status === 'wrecked';
+    }
+    p.supply = [...this.world.supply];
   }
 
   private setPaused(paused: boolean): void {
@@ -154,13 +193,20 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  private restartBattle(shipId?: ShipId): void {
-    const next = shipId ?? this.world.player.def.id;
+  private restartBattle(): void {
+    this.syncFleet();
+    this.data_.store.save(this.data_.profile);
+    this.scene.stop('hud');
+    this.scene.restart(this.data_);
+  }
+
+  /** Back to the menu or the Fleet. Unfinished levels give no rewards. */
+  private leave(to: 'menu' | 'fleet'): void {
     const p = this.data_.profile;
-    p.lastShip = next;
+    this.syncFleet();
     this.data_.store.save(p);
     this.scene.stop('hud');
-    this.scene.restart({ ...this.data_, shipId: next });
+    goTo(this, to, { store: this.data_.store, profile: p, mode: this.data_.mode });
   }
 
   private onResize(size: Phaser.Structs.Size): void {

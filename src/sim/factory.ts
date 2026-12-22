@@ -7,12 +7,12 @@ import { BOSS_TIER, BOSSES, type BossId } from '../config/bosses';
 import type { ShipDef } from '../config/ships';
 import type { Alien, EntityId, Projectile, Ship } from './types';
 
-export function createShip(id: EntityId, def: ShipDef, x: number, y: number, slot = 0): Ship {
+export function createShip(id: EntityId, def: ShipDef, x: number, y: number, slot = 0, fleetUid: number | null = null): Ship {
   return {
     id, def, x, y, vx: 0, vy: 0, angle: 0,
     hull: def.hull, maxHull: def.hull, alive: false, flash: 0,
     status: 'docked', firing: false, fireTimer: 0, charge: 0, heavyCooldown: 0,
-    aim: 0, targetId: null, travel: null, emergency: false, slot,
+    aim: 0, targetId: null, fleetUid, travel: null, depart: null, emergency: false, slot,
   };
 }
 
@@ -35,17 +35,18 @@ export function createAlien(
     visibility: def.behaviour === 'stalker' ? 0 : 1,
     burn: 0, burnDps: 0, emp: 0,
     targetId: null, retarget: 0, hunter: false, fleeing: 0, armed: false, age: 0,
+    link: null, owner: null, berserk: 0,
   };
 }
 
 /** Projectile fields that most shots leave at their defaults. */
 export type ProjectileSpec = Omit<Projectile,
-  'id' | 'hitIds' | 'maxLife' | 'burn' | 'emp' | 'ignoresShield' | 'bounces' | 'percent' | 'shieldBreak' | 'zapTimer' | 'ownerId'
-> & Partial<Pick<Projectile, 'burn' | 'emp' | 'ignoresShield' | 'bounces' | 'percent' | 'shieldBreak' | 'ownerId'>>;
+  'id' | 'hitIds' | 'maxLife' | 'burn' | 'emp' | 'ignoresShield' | 'bounces' | 'percent' | 'shieldBreak' | 'zapTimer' | 'ownerId' | 'berserk'
+> & Partial<Pick<Projectile, 'burn' | 'emp' | 'ignoresShield' | 'bounces' | 'percent' | 'shieldBreak' | 'ownerId' | 'berserk'>>;
 
 export function createProjectile(id: EntityId, p: ProjectileSpec): Projectile {
   return {
-    burn: null, emp: 0, ignoresShield: false, bounces: 0, percent: null, shieldBreak: 1, ownerId: null,
+    burn: null, emp: 0, ignoresShield: false, bounces: 0, percent: null, shieldBreak: 1, ownerId: null, berserk: false,
     ...p,
     id, maxLife: p.life, zapTimer: 0, hitIds: [],
   };
@@ -85,6 +86,13 @@ export function forgeBoss(id: BossId, tier: number): AlienDef {
   if (id === 'motherMedic') {
     def.heal = { perSecond: 45 * t.hull, radius: 620 };
     def.keepDistance = 680;
+  }
+  if (id === 'hiveQueen') {
+    def.keepDistance = 560;
+    def.projectileSpeed = 480;
+    def.attackCooldown = 2.2;
+    def.drawScale = 2.6;
+    def.splitsInto = { id: 'spawn', count: 10 };
   }
   if (id === 'juggernautAlpha') {
     def.shield = { halfAngle: 1.1, leak: 0.08 };

@@ -1,0 +1,346 @@
+/**
+ * Fleet: the lineup screen before every Campaign or Endless run.
+ *
+ * - Card carousel of owned ships (swipe or arrows). Tap a card to flip it
+ *   between stats and the upgrade path.
+ * - Under the card: set lead, add/remove from squad, repair, rename, sell.
+ * - Left: lineup and fleet slots. Right: supply pack, Berserk rounds, advisor.
+ * - LAUNCH starts the battle; it needs a lead ship that isn't wrecked.
+ *
+ * Every rule lives in meta/fleet.ts; this scene only shows and calls them.
+ */
+import Phaser from 'phaser';
+import { COLORS } from '../config/display';
+import { MAX_SLOTS, MAX_TIER, repairCost, slotCost, SUPPLY_SLOTS, TIER_NAMES, upgradeCost } from '../config/economy';
+import { POWERUPS, type PowerUpKind } from '../config/powerups';
+import { SHIPS } from '../config/ships';
+import { music } from '../audio/Music';
+import { purchase } from '../audio/sounds';
+import {
+  advise, buySlot, canLaunch, canUpgrade, findShip, packSupply, rename, repair, sell, sellValue, setLead, shipDefFor,
+  toggleSquad, unpackSupply, upgrade, type Result,
+} from '../meta/fleet';
+import { MAX_SQUAD, type FleetShip } from '../platform/profile';
+import { TEX } from '../render/textures';
+import { HangarBackdrop } from '../ui/HangarBackdrop';
+import { MetalButton } from '../ui/MetalButton';
+import { RenameOverlay } from '../ui/RenameOverlay';
+import { CurrencyBadge, goTo, openDoors, panel, restartOnResize, text, title, Toast, type MenuData } from '../ui/screen';
+
+export type RunMode = 'campaign' | 'endless';
+export interface FleetData extends MenuData {
+  mode: RunMode;
+}
+
+const CARD_W = 500;
+const CARD_H = 600;
+
+export class FleetScene extends Phaser.Scene {
+  private data_!: FleetData;
+  private backdrop!: HangarBackdrop;
+  private badge!: CurrencyBadge;
+  private toast!: Toast;
+  private ui: Phaser.GameObjects.Container | null = null;
+  private index = 0;
+  private flipped = false;
+  private dragX: number | null = null;
+
+  constructor() {
+    super('fleet');
+  }
+
+  create(data: FleetData): void {
+    this.data_ = data;
+    this.ui = null;
+    this.flipped = false;
+    const p = data.profile;
+    // Start on the lead ship.
+    this.index = Math.max(0, p.fleet.findIndex((s) => s.uid === p.lineup.lead));
+    this.backdrop = new HangarBackdrop(this, true);
+    music.play('menu');
+    title(this, 'FLEET');
+    text(this, this.scale.width / 2, 120, data.mode === 'campaign' ? `CAMPAIGN · LEVEL ${p.level}` : 'ENDLESS RUN', 24, COLORS.uiDim).setOrigin(0.5);
+    this.badge = new CurrencyBadge(this, p);
+    this.toast = new Toast(this, 165);
+    new MetalButton(this, 150, 60, 'BACK', () => this.back(), { width: 220, height: 64, fontSize: 24, accent: 0x44556a });
+
+    this.input.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
+      if (Math.abs(ptr.x - this.scale.width / 2) < CARD_W && Math.abs(ptr.y - 540) < CARD_H / 2) this.dragX = ptr.x;
+    });
+    this.input.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+      if (this.dragX !== null && Math.abs(ptr.x - this.dragX) > 90) this.turn(ptr.x < this.dragX ? 1 : -1);
+      this.dragX = null;
+    });
+    this.build();
+    openDoors(this);
+    restartOnResize(this, data);
+  }
+
+  override update(time: number, delta: number): void {
+    this.backdrop.update(time, delta / 1000);
+  }
+
+  handleBack(): 'exit' | 'handled' {
+    this.back();
+    return 'handled';
+  }
+
+  private back(): void {
+    goTo(this, 'menu', { store: this.data_.store, profile: this.data_.profile });
+  }
+
+  private get profile() {
+    return this.data_.profile;
+  }
+
+  private get selected(): FleetShip | undefined {
+    return this.profile.fleet[this.index];
+  }
+
+  /** Applies a rule result: save + refresh on success, explain on failure. */
+  private act(r: Result, okMsg: string, money = false): void {
+    if (!r.ok) {
+      this.toast.show(r.reason, false);
+      return;
+    }
+    if (money) purchase();
+    this.toast.show(okMsg);
+    this.data_.store.save(this.profile);
+    this.badge.refresh();
+    this.build();
+  }
+
+  private turn(dir: number): void {
+    const n = this.profile.fleet.length;
+    if (n < 2) return;
+    this.index = (this.index + dir + n) % n;
+    this.flipped = false;
+    this.build();
+  }
+
+  // ---------------------------------------------------------------- layout
+
+  private build(): void {
+    this.ui?.destroy();
+    const { width, height } = this.scale;
+    const items: Phaser.GameObjects.GameObject[] = [];
+    this.ui = this.add.container(0, 0, items);
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+      this.ui!.add(o);
+      return o;
+    };
+    const p = this.profile;
+    this.index = Math.min(this.index, Math.max(0, p.fleet.length - 1));
+
+    if (p.fleet.length === 0) {
+      add(text(this, width / 2, height / 2 - 60, 'NO SHIPS IN YOUR FLEET', 44).setOrigin(0.5));
+      add(text(this, width / 2, height / 2, 'Your first Falcon is waiting in the Store, free of charge.', 26, COLORS.uiDim).setOrigin(0.5));
+      add(new MetalButton(this, width / 2, height / 2 + 110, 'GO TO STORE', () => goTo(this, 'store', { ...this.data_, returnTo: 'fleet' }), { width: 420, accent: 0x3dffc5 }));
+      return;
+    }
+
+    this.buildCarousel(add, width / 2, 520);
+    this.buildActions(add, width / 2, 925);
+    this.buildLineup(add, 40, 200);
+    this.buildSupply(add, width - 440, 200);
+
+    const launch = canLaunch(p);
+    add(new MetalButton(this, width - 250, height - 70, 'LAUNCH', () => this.launch(), {
+      width: 400, height: 90, fontSize: 38, accent: launch.ok ? 0xffc21a : 0x44556a,
+    }));
+    add(new MetalButton(this, 250, height - 70, 'STORE', () => goTo(this, 'store', { ...this.data_, returnTo: 'fleet' }), {
+      width: 300, height: 70, fontSize: 26, accent: 0x3dffc5,
+    }));
+  }
+
+  private buildCarousel(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, cx: number, cy: number): void {
+    const fleet = this.profile.fleet;
+    const n = fleet.length;
+    // Neighbours first so the selected card draws on top.
+    if (n > 1) {
+      for (const dir of n > 2 ? [-1, 1] : [1]) {
+        const s = fleet[(this.index + dir + n) % n]!;
+        const card = add(this.card(s, false));
+        card.setPosition(cx + dir * 390, cy + 20).setScale(0.62).setAlpha(0.45);
+        card.setInteractive(new Phaser.Geom.Rectangle(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H), Phaser.Geom.Rectangle.Contains);
+        card.on('pointerup', () => this.turn(dir));
+      }
+      add(new MetalButton(this, cx - 330, cy, '<', () => this.turn(-1), { width: 80, height: 110, fontSize: 44 }));
+      add(new MetalButton(this, cx + 330, cy, '>', () => this.turn(1), { width: 80, height: 110, fontSize: 44 }));
+    }
+    const sel = this.selected!;
+    const card = add(this.card(sel, this.flipped));
+    card.setPosition(cx, cy);
+    card.setInteractive(new Phaser.Geom.Rectangle(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H), Phaser.Geom.Rectangle.Contains);
+    card.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+      if (Math.abs(ptr.x - ptr.downX) > 30) return; // that was a swipe
+      this.tweens.add({
+        targets: card, scaleX: 0, duration: 120, ease: 'Sine.easeIn',
+        onComplete: () => {
+          this.flipped = !this.flipped;
+          this.build();
+        },
+      });
+    });
+    add(text(this, cx, cy + CARD_H / 2 + 22, `${this.index + 1} / ${n}   ·   TAP CARD TO ${this.flipped ? 'SEE STATS' : 'UPGRADE'}`, 18, COLORS.uiDim).setOrigin(0.5));
+  }
+
+  /** A ship card: stats on the front, upgrade path on the back. */
+  private card(s: FleetShip, back: boolean): Phaser.GameObjects.Container {
+    const base = SHIPS[s.type];
+    const def = shipDefFor(s);
+    const p = this.profile;
+    const role = s.uid === p.lineup.lead ? 'LEAD' : p.lineup.squad.includes(s.uid) ? 'SQUAD' : 'RESERVE';
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    const g = this.add.graphics();
+    g.fillStyle(0x0a1322, 0.96).fillRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 22);
+    g.fillStyle(base.color, 0.08).fillRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, 260, { tl: 22, tr: 22, bl: 0, br: 0 });
+    g.lineStyle(3, s.wrecked ? 0xff5466 : base.color, 0.9).strokeRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 22);
+    parts.push(g);
+    const t = (x: number, y: number, str: string, size: number, color: string = COLORS.uiText) => {
+      const o = text(this, x, y, str, size, color);
+      parts.push(o);
+      return o;
+    };
+    const hex = `#${base.color.toString(16).padStart(6, '0')}`;
+    t(0, -CARD_H / 2 + 34, s.name, 36, hex).setOrigin(0.5);
+    const kind = s.name === base.name.toUpperCase() ? base.role : `${base.name} · ${base.role}`;
+    t(0, -CARD_H / 2 + 72, kind.toUpperCase(), 18, COLORS.uiDim).setOrigin(0.5);
+    const chip = s.wrecked ? 'WRECKED' : role;
+    t(CARD_W / 2 - 20, -CARD_H / 2 + 20, chip, 16, s.wrecked ? '#ff7a7a' : role === 'RESERVE' ? COLORS.uiDim : COLORS.warn).setOrigin(1, 0);
+
+    if (!back) {
+      const glow = this.add.image(0, -100, TEX.glow).setTint(base.color).setAlpha(0.35).setDisplaySize(330, 330);
+      const img = this.add.image(0, -100, TEX.ship(s.type, s.tier)).setDisplaySize(220, 220);
+      if (s.wrecked) img.setTint(0x664444);
+      parts.push(glow, img);
+      t(0, 22, `${TIER_NAMES[s.tier]}  ${'★'.repeat(s.tier + 1)}${'☆'.repeat(MAX_TIER - s.tier)}`, 24, COLORS.warn).setOrigin(0.5);
+      const bars: [string, number][] = [
+        ['HULL', def.hull / 300],
+        ['SPEED', def.speed / 400],
+        ['FIREPOWER', Math.min(1, (def.weapon.damage * (def.weapon.pellets ?? 1)) / def.weapon.cooldown / 1100)],
+      ];
+      bars.forEach(([label, k], i) => {
+        const y = 70 + i * 46;
+        t(-CARD_W / 2 + 30, y, label, 18, COLORS.uiDim);
+        const bar = this.add.graphics();
+        bar.fillStyle(0x000000, 0.6).fillRoundedRect(-30, y + 4, 230, 14, 6);
+        bar.fillStyle(base.color, 0.95).fillRoundedRect(-30, y + 4, 230 * Math.min(1, k), 14, 6);
+        parts.push(bar);
+      });
+      t(0, 222, `HEAVY: ${base.heavy.name.toUpperCase()}`, 18).setOrigin(0.5);
+      t(0, 256, base.signature, 15, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(CARD_W - 50);
+    } else {
+      t(0, -CARD_H / 2 + 120, 'UPGRADE PATH', 26).setOrigin(0.5);
+      for (let tier = 0; tier <= MAX_TIER; tier++) {
+        const y = -CARD_H / 2 + 175 + tier * 62;
+        const owned = tier <= s.tier;
+        const icon = this.add.image(-CARD_W / 2 + 60, y, TEX.ship(s.type, tier)).setDisplaySize(52, 52).setAlpha(owned ? 1 : 0.35);
+        parts.push(icon);
+        const bonus = tier === 0 ? 'BASE' : `+${tier * 15}% HULL  +${tier * 12}% DAMAGE`;
+        t(-CARD_W / 2 + 100, y - 14, `${TIER_NAMES[tier]}   ${bonus}`, 18, owned ? COLORS.comm : COLORS.uiDim);
+      }
+      if (s.tier < MAX_TIER) {
+        const c = upgradeCost(s.type, s.tier);
+        const can = canUpgrade(p, s);
+        parts.push(new MetalButton(this, 0, 150, `UPGRADE: ${c.exp} EXP + ${c.tech} ◆`, () => {
+          this.act(upgrade(p, s), `${s.name} UPGRADED TO ${TIER_NAMES[s.tier]}`, true);
+        }, { width: 440, height: 76, fontSize: 22, accent: can.ok ? 0xffc21a : 0x44556a }));
+      } else {
+        t(0, 150, 'FULLY UPGRADED', 26, COLORS.warn).setOrigin(0.5);
+      }
+      parts.push(new MetalButton(this, 0, 240, `${s.wrecked ? 'SCRAP' : 'SELL'} FOR ${sellValue(s)} EXP`, () => {
+        this.act(sell(p, s), `${s.name} ${s.wrecked ? 'SCRAPPED' : 'SOLD'}`, true);
+      }, { width: 440, height: 64, fontSize: 20, accent: 0xff5466 }));
+    }
+    return this.add.container(0, 0, parts);
+  }
+
+  private buildActions(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, cx: number, y: number): void {
+    const p = this.profile;
+    const s = this.selected!;
+    const isLead = s.uid === p.lineup.lead;
+    const inSquad = p.lineup.squad.includes(s.uid);
+    const buttons: [string, () => void, number][] = [];
+    if (s.wrecked) {
+      buttons.push([`REPAIR ${repairCost(s.type)} EXP`, () => this.act(repair(p, s), `${s.name} REPAIRED`, true), 0x3dffc5]);
+    } else {
+      if (!isLead) buttons.push(['SET AS LEAD', () => this.act(setLead(p, s), `${s.name} WILL LEAD`), 0xffc21a]);
+      if (!isLead) buttons.push([inSquad ? 'REMOVE FROM SQUAD' : 'ADD TO SQUAD', () => this.act(toggleSquad(p, s), inSquad ? `${s.name} IN RESERVE` : `${s.name} JOINS THE SQUAD`), 0x38e8ff]);
+    }
+    buttons.push(['RENAME', () => {
+      new RenameOverlay(this, s.name, (name) => {
+        if (name !== null) this.act(rename(s, name), 'NAME SAVED');
+      });
+    }, 0x9db4ff]);
+    const w = 300;
+    const x0 = cx - ((buttons.length - 1) * (w + 20)) / 2;
+    buttons.forEach(([label, fn, accent], i) => add(new MetalButton(this, x0 + i * (w + 20), y, label, fn, { width: w, height: 70, fontSize: 20, accent })));
+  }
+
+  private buildLineup(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, x: number, y: number): void {
+    const p = this.profile;
+    const w = 400;
+    add(panel(this, x, y, w, 560));
+    add(text(this, x + 24, y + 20, 'LINEUP', 28));
+    const lead = findShip(p, p.lineup.lead);
+    const row = (yy: number, label: string, s: FleetShip | undefined, color: string) => {
+      add(text(this, x + 24, yy, label, 16, COLORS.uiDim));
+      add(text(this, x + 110, yy - 4, s ? s.name : '—', 22, s?.wrecked ? '#ff7a7a' : color));
+      if (s) add(this.add.image(x + w - 46, yy + 8, TEX.ship(s.type, s.tier)).setDisplaySize(44, 44));
+    };
+    row(y + 74, 'LEAD', lead, COLORS.warn);
+    for (let i = 0; i < MAX_SQUAD; i++) row(y + 124 + i * 50, `WING ${i + 1}`, findShip(p, p.lineup.squad[i] ?? null), COLORS.uiText);
+    add(text(this, x + 24, y + 350, `FLEET SLOTS  ${p.fleet.length} / ${p.slots}`, 20));
+    if (p.slots < MAX_SLOTS) {
+      add(new MetalButton(this, x + w / 2, y + 420, `BUY SLOT: ${slotCost(p.slots + 1)} EXP`, () => this.act(buySlot(p), 'FLEET SLOT ADDED', true), {
+        width: w - 40, height: 64, fontSize: 20, accent: 0x3dffc5,
+      }));
+    }
+    add(text(this, x + 24, y + 470, 'Wrecked wings stay home. Ships lost out of comms range are gone for good.', 15, COLORS.uiDim).setWordWrapWidth(w - 40));
+  }
+
+  private buildSupply(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, x: number, y: number): void {
+    const p = this.profile;
+    const w = 400;
+    add(panel(this, x, y, w, 560));
+    add(text(this, x + 24, y + 20, 'SUPPLY PACK', 28));
+    add(text(this, x + 24, y + 58, 'Tap stock to pack (max 3); fire them in battle.', 15, COLORS.uiDim).setWordWrapWidth(w - 40));
+    for (let i = 0; i < SUPPLY_SLOTS; i++) {
+      const kind = p.supply[i];
+      const sx = x + 70 + i * 130;
+      const btn = new MetalButton(this, sx, y + 140, kind ? POWERUPS[kind].glyph : '+', () => {
+        if (kind) this.act(unpackSupply(p, i), `${POWERUPS[kind].name.toUpperCase()} BACK IN STOCK`);
+      }, { width: 110, height: 70, fontSize: 26, accent: kind ? POWERUPS[kind].color : 0x44556a });
+      add(btn);
+    }
+    const kinds = (Object.keys(POWERUPS) as PowerUpKind[]).filter((k) => p.stock[k] > 0);
+    if (kinds.length === 0) add(text(this, x + 24, y + 195, 'No power-ups in stock. Buy them in the Store.', 16, COLORS.uiDim).setWordWrapWidth(w - 40));
+    kinds.slice(0, 6).forEach((k, i) => {
+      const bx = x + 110 + (i % 2) * 190;
+      const by = y + 215 + Math.floor(i / 2) * 58;
+      add(new MetalButton(this, bx, by, `${POWERUPS[k].glyph} ×${p.stock[k]}`, () => this.act(packSupply(p, k), `${POWERUPS[k].name.toUpperCase()} PACKED`), {
+        width: 170, height: 50, fontSize: 18, accent: POWERUPS[k].color,
+      }));
+    });
+    if (p.berserkOwned) {
+      add(new MetalButton(this, x + w / 2, y + 375, `BERSERK ROUNDS: ${p.berserkOn ? 'ON' : 'OFF'}`, () => {
+        p.berserkOn = !p.berserkOn;
+        this.act({ ok: true }, p.berserkOn ? 'BERSERK ROUNDS LOADED' : 'BERSERK ROUNDS OFF');
+      }, { width: w - 40, height: 60, fontSize: 20, accent: p.berserkOn ? 0xff2040 : 0x44556a }));
+    }
+    add(text(this, x + 24, y + 420, 'ADVISOR', 20, COLORS.comm));
+    const level = this.data_.mode === 'campaign' ? p.level : Math.max(3, p.endlessBest);
+    add(text(this, x + 24, y + 450, advise(p, level).map((tip) => `› ${tip}`).join('\n'), 15, COLORS.uiText).setWordWrapWidth(w - 44).setLineSpacing(4));
+  }
+
+  private launch(): void {
+    const r = canLaunch(this.profile);
+    if (!r.ok) {
+      this.toast.show(r.reason, false);
+      return;
+    }
+    this.data_.store.save(this.profile);
+    goTo(this, 'battle', { store: this.data_.store, profile: this.profile, mode: this.data_.mode });
+  }
+}

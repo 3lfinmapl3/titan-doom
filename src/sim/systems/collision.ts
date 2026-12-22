@@ -8,6 +8,7 @@
  * - Ricochet power-up: a shot bounces once to the next alien.
  * - Napalm bursts on contact.
  */
+import { BERSERK_SECONDS } from '../../config/powerups';
 import { dist, dist2 } from '../../core/math';
 import { damageAlien, damageShip, explode, type HitProps } from '../combat';
 import { nearestAlien } from '../queries';
@@ -30,6 +31,15 @@ function hitProps(p: Projectile, damage = p.damage): HitProps {
     ignoresShield: p.ignoresShield, shieldBreak: p.shieldBreak, burn: p.burn, emp: p.emp,
     sourceId: p.ownerId, heavy: p.kind === 'breaker' || p.kind === 'hellfire',
   };
+}
+
+/** Berserk round hit: a regular alien turns on its own kind for a while. */
+function driveBerserk(world: World, a: Alien): void {
+  if (!a.alive || a.def.boss || a.def.bossOnly) return;
+  if (a.berserk <= 0) world.bus.emit('alienBerserk', { id: a.id, x: a.x, y: a.y });
+  a.berserk = BERSERK_SECONDS;
+  a.hunter = false;
+  a.fleeing = 0;
 }
 
 function chainLightning(world: World, p: Projectile, first: Alien): void {
@@ -115,7 +125,7 @@ export class CollisionSystem implements System {
   private heroShot(world: World, p: Projectile): void {
     if (p.kind === 'bomb' || p.kind === 'stormOrb') return; // area weapons resolve elsewhere
     for (const a of world.aliens) {
-      if (!a.alive || a.phase !== 'active' || p.hitIds.includes(a.id)) continue;
+      if (!a.alive || a.phase !== 'active' || p.hitIds.includes(a.id) || a.id === p.ownerId) continue;
       if (dist2(p.x, p.y, a.x, a.y) > (p.radius + a.def.radius) ** 2) continue;
       // Accuracy: a player projectile counts once, on its first hit.
       if (p.hitIds.length === 0 && p.ownerId === world.player.id) world.stats.shotsHit++;
@@ -132,6 +142,7 @@ export class CollisionSystem implements System {
       }
 
       damageAlien(world, a, hitProps(p));
+      if (p.berserk) driveBerserk(world, a);
       if (p.kind === 'arc') chainLightning(world, p, a);
       if (p.splash > 0) explode(world, p.x, p.y, p.splash, p.damage * 0.6, p.kind === 'hellfire' ? 0xff7a3c : 0xffd23c, true, p.ownerId);
 
@@ -154,6 +165,7 @@ export class CollisionSystem implements System {
       if (!a.alive || a.phase !== 'active' || a.def.damage <= 0) continue;
       const dashing = a.actionState === 'dash';
       const b = a.def.behaviour;
+      if (a.berserk > 0) continue; // berserk aliens fight their own kind (alienAI)
       const melee = b === 'swarmer' || b === 'stalker' || b === 'tank' || b === 'warlord' || dashing;
       if (!melee || (!dashing && a.attackTimer > 0)) continue;
       for (const s of world.ships) {

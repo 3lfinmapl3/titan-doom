@@ -19,6 +19,9 @@ import { angleDiff, clamp, dist } from '../core/math';
 import type { Alien, EntityId, Ship } from './types';
 import type { World } from './World';
 
+/** Share of damage the Leviathan's head takes while body segments remain. */
+const SERPENT_ARMOUR = 0.2;
+
 export interface HitProps {
   damage: number;
   knockback: number;
@@ -65,6 +68,11 @@ export function damageAlien(world: World, a: Alien, hit: HitProps): void {
     const leak = a.def.shield?.leak ?? 1;
     const breaker = hit.shieldBreak ?? 1;
     damage *= Math.min(1, (leak + (1 - leak) * (1 - s)) * breaker);
+    shielded = true;
+  }
+  // Leviathan's head is armoured while any of its body is left.
+  if (a.def.behaviour === 'serpent' && world.aliens.some((o) => o.alive && o.owner === a.id)) {
+    damage *= SERPENT_ARMOUR;
     shielded = true;
   }
 
@@ -125,6 +133,18 @@ export function killAlien(world: World, a: Alien, sourceId: EntityId | null, opt
 
   spawnDrops(world, a);
 
+  // Multi-part bosses: followers close the gap; killing the head kills the body.
+  for (const o of world.aliens) {
+    if (!o.alive) continue;
+    if (o.link === a.id) o.link = a.owner === null ? null : a.link;
+    if (o.owner === a.id) killAlien(world, o, sourceId);
+  }
+
+  if (a.def.deathBlast && !opts.noBlast) {
+    explode(world, a.x, a.y, a.def.deathBlast, a.maxHull * 0.22 + 20, a.def.color, true, sourceId);
+  }
+
+  // After the blast, so a splitter's own explosion doesn't kill its children.
   if (a.def.splitsInto) {
     const child = ALIENS[a.def.splitsInto.id];
     for (let i = 0; i < a.def.splitsInto.count; i++) {
@@ -134,10 +154,6 @@ export function killAlien(world: World, a: Alien, sourceId: EntityId | null, opt
       c.vy = Math.sin(ang) * 260;
       c.attackTimer = 0.8;
     }
-  }
-
-  if (a.def.deathBlast && !opts.noBlast) {
-    explode(world, a.x, a.y, a.def.deathBlast, a.maxHull * 0.22 + 20, a.def.color, true, sourceId);
   }
 }
 

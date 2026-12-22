@@ -9,7 +9,9 @@
  * Adding a weapon = config entry + one emitter here (open for extension).
  * Power-ups only apply to the player's ship.
  */
-import { EXPLOSIVE_SPLASH, OVERCHARGE_DAMAGE, OVERCHARGE_SIZE, RAPID_FIRE_COOLDOWN } from '../../config/powerups';
+import {
+  BERSERK_CHANCE, BERSERK_EVERY, BERSERK_MAX, EXPLOSIVE_SPLASH, OVERCHARGE_DAMAGE, OVERCHARGE_SIZE, RAPID_FIRE_COOLDOWN,
+} from '../../config/powerups';
 import type { HeavyDef, HeavyKind, WeaponDef, WeaponKind } from '../../config/ships';
 import { damageAlien } from '../combat';
 import type { ProjectileSpec } from '../factory';
@@ -24,6 +26,7 @@ interface ShotMods {
   ignoresShield: boolean;
   splash: number;
   bounces: number;
+  berserk: boolean;
 }
 
 function mods(world: World, s: Ship, w: WeaponDef): ShotMods {
@@ -35,7 +38,15 @@ function mods(world: World, s: Ship, w: WeaponDef): ShotMods {
     ignoresShield: !!w.pierceShields || (isPlayer && world.hasBuff('armourPiercing')),
     splash: isPlayer && world.hasBuff('explosive') ? Math.max(w.splash ?? 0, EXPLOSIVE_SPLASH) : w.splash ?? 0,
     bounces: isPlayer && world.hasBuff('ricochet') ? 1 : 0,
+    berserk: false,
   };
+}
+
+/** Berserk rounds: every 5th volley, 50% chance, while fewer than 3 aliens are berserk. */
+function berserkVolley(world: World): boolean {
+  world.volleys++;
+  if (world.volleys % BERSERK_EVERY !== 0 || !world.rng.chance(BERSERK_CHANCE)) return false;
+  return world.aliens.filter((a) => a.alive && a.berserk > 0).length < BERSERK_MAX;
 }
 
 function nose(s: Ship, offset = 0): { x: number; y: number } {
@@ -60,6 +71,7 @@ function shoot(world: World, s: Ship, w: WeaponDef, m: ShotMods, angle: number, 
     knockback: w.knockback * (crit ? 1.8 : 1), spin: w.spin, stagger: crit ? 0.6 : w.stagger,
     burn: w.burn ?? null, emp: w.emp ?? 0, ignoresShield: m.ignoresShield, bounces: m.bounces,
     shieldBreak: s.def.id === 'hammer' ? 3 : 1,
+    berserk: m.berserk,
   });
 }
 
@@ -199,7 +211,9 @@ export class WeaponSystem implements System {
     const w = s.def.weapon;
     if (NEEDS_LOCK.has(w.kind) && !findAlien(world.aliens, s.targetId)) return;
 
-    PRIMARY[w.kind](world, s, w, mods(world, s, w));
+    const m = mods(world, s, w);
+    if (s === world.player && world.berserk) m.berserk = berserkVolley(world);
+    PRIMARY[w.kind](world, s, w, m);
     const rapid = s === world.player && world.hasBuff('rapidFire') ? RAPID_FIRE_COOLDOWN : 1;
     s.fireTimer = w.cooldown * rapid;
     world.bus.emit('shotFired', { team: 'hero', kind: w.kind, x: s.x, y: s.y, angle: s.aim, shipId: s.id });

@@ -16,8 +16,9 @@
  */
 import { ALIENS, type AlienBehaviour } from '../../config/aliens';
 import { ALIEN_LEASH, WARP_IN_SECONDS } from '../../config/arena';
+import { SERPENT_SPACING } from '../../config/bosses';
 import { approach, dist, turnToward } from '../../core/math';
-import { blastHeroes, explode, killAlien } from '../combat';
+import { blastHeroes, damageAlien, explode, killAlien } from '../combat';
 import type { Alien, Ship } from '../types';
 import type { StepContext, System, World } from '../World';
 
@@ -76,6 +77,26 @@ function healAround(a: Alien, c: AIContext, perSecond: number, radius: number): 
     if (dist(a.x, a.y, o.x, o.y) > radius) continue;
     o.hull = Math.min(o.maxHull, o.hull + perSecond * c.dt);
     if (pulse) c.world.bus.emit('heal', { fromX: a.x, fromY: a.y, toX: o.x, toY: o.y });
+  }
+}
+
+/** Body part of a multi-part boss: trails its leader at a fixed gap and fires spines. */
+function followLeader(a: Alien, c: AIContext): void {
+  const leader = a.link === null ? undefined : c.world.aliens.find((o) => o.id === a.link && o.alive);
+  if (leader) {
+    const dx = a.x - leader.x;
+    const dy = a.y - leader.y;
+    const d = Math.max(1, Math.hypot(dx, dy));
+    const gap = (leader.def.radius + a.def.radius) * SERPENT_SPACING;
+    const nx = leader.x + (dx / d) * gap;
+    const ny = leader.y + (dy / d) * gap;
+    a.vx = 0;
+    a.vy = 0;
+    a.x = nx;
+    a.y = ny;
+    a.angle = Math.atan2(leader.y - a.y, leader.x - a.x);
+  } else {
+    steer(a, a.angle, a.def.speed * 0.3, c.dt);
   }
 }
 
@@ -197,6 +218,69 @@ const ROUTINES: Record<AlienBehaviour, Routine> = {
     if (a.def.heal) healAround(a, c, a.def.heal.perSecond, a.def.heal.radius);
   },
 
+  // Hive Queen: hangs back, sprays acid and lays brood that hatches into Spawnlings.
+  broodmother: (a, c) => {
+    holdRange(a, c, a.def.keepDistance ?? 560, a.def.speed);
+    const tier = a.def.boss?.tier ?? 0;
+    a.actionTimer -= c.dt;
+    const brood = c.world.aliens.filter((o) => o.alive && o.def.id === 'spawn').length;
+    if (a.actionTimer <= 0 && brood < 14 + tier * 4) {
+      a.actionTimer = 6.5 - tier;
+      const count = 5 + tier * 2;
+      for (let i = 0; i < count; i++) {
+        const ang = a.angle + Math.PI + (i / (count - 1) - 0.5) * 2.4;
+        const s = c.world.spawnAlien(ALIENS.spawn, a.x + Math.cos(ang) * a.def.radius, a.y + Math.sin(ang) * a.def.radius, { waveId: null, warping: false, angle: ang });
+        s.vx = Math.cos(ang) * 320;
+        s.vy = Math.sin(ang) * 320;
+        s.attackTimer = 1;
+      }
+      c.world.bus.emit('comm', { text: 'HIVE QUEEN HATCHING BROOD', priority: 'alert' });
+    }
+    if (canAttack(a) && c.d < (a.def.keepDistance ?? 560) + 320) {
+      for (const off of [-0.4, -0.2, 0, 0.2, 0.4]) fire(c, a, c.toTarget + off, 'spore', a.def.damage, a.def.projectileSpeed ?? 480, 13);
+      a.attackTimer = cooldown(a, c);
+    }
+  },
+
+  // Leviathan head: weaves toward its target, then rears back and lunges.
+  serpent: (a, c) => {
+    if (a.actionState === 'windup') {
+      steer(a, c.toTarget, a.def.speed * 0.3, c.dt, 6);
+      a.actionTimer -= c.dt;
+      if (a.actionTimer <= 0) {
+        a.actionState = 'dash';
+        a.actionTimer = 0.9;
+        a.vx = Math.cos(a.angle) * a.def.speed * 3.4;
+        a.vy = Math.sin(a.angle) * a.def.speed * 3.4;
+      }
+      return;
+    }
+    if (a.actionState === 'dash') {
+      a.actionTimer -= c.dt;
+      if (a.actionTimer <= 0) {
+        a.actionState = 'idle';
+        a.attackTimer = cooldown(a, c);
+      }
+      return;
+    }
+    const weave = Math.sin(c.world.time * 1.6 + a.id) * 0.7;
+    steer(a, c.toTarget + weave, a.def.speed, c.dt, 2);
+    if (c.d < 480 && canAttack(a)) {
+      a.actionState = 'windup';
+      a.actionTimer = 0.7;
+    }
+  },
+
+  // Leviathan body and tail: follow the head's path; fire spines at nearby heroes.
+  segment: (a, c) => {
+    followLeader(a, c);
+    if (!canAttack(a) || c.d > 620) return;
+    const tail = a.def.id === 'leviathanTail';
+    const spread = tail ? [-0.12, 0.12] : [0];
+    for (const off of spread) fire(c, a, c.toTarget + off, tail ? 'laser' : 'spore', a.def.damage, a.def.projectileSpeed ?? 520, tail ? 9 : 10);
+    a.attackTimer = cooldown(a, c) * (0.7 + c.world.rng.next() * 0.6);
+  },
+
   // Juggernaut Alpha: tank with a ground-shaking shockwave when heroes get close.
   warlord: (a, c) => {
     steer(a, a.angle, a.def.speed, c.dt, 1.5);
@@ -215,7 +299,7 @@ const ROUTINES: Record<AlienBehaviour, Routine> = {
 };
 
 /** Turn rate (rad/s) per behaviour; tanks turn slowly so you can flank them. */
-const TURN_RATE: Partial<Record<AlienBehaviour, number>> = { tank: 0.9, warlord: 0.8, boss: 1.2, dasher: 6, swarmer: 8 };
+const TURN_RATE: Partial<Record<AlienBehaviour, number>> = { tank: 0.9, warlord: 0.8, boss: 1.2, dasher: 6, swarmer: 8, serpent: 2.4 };
 
 export class AlienAISystem implements System {
   update(world: World, { dt }: StepContext): void {
@@ -235,13 +319,19 @@ export class AlienAISystem implements System {
       if (a.stagger > 0) a.stagger -= dt;
       else if (a.attackTimer > 0) a.attackTimer -= dt;
 
+      if (a.berserk > 0) {
+        a.berserk -= dt;
+        this.berserk(world, a, dt);
+        continue;
+      }
+
       if (heroes.length === 0) {
         steer(a, a.angle, a.def.speed * 0.4, dt);
         continue;
       }
 
       // Hunter cap: a few aliens always go for the player.
-      if (!a.hunter && hunters < MAX_HUNTERS && a.def.damage > 0 && !a.def.boss) {
+      if (!a.hunter && hunters < MAX_HUNTERS && a.def.damage > 0 && !a.def.boss && !a.def.bossOnly) {
         a.hunter = true;
         hunters++;
       }
@@ -252,12 +342,18 @@ export class AlienAISystem implements System {
       if (this.proximityBomb(world, a, heroes)) continue;
       if (this.flee(world, a, target, dt)) continue;
 
+      const ctx: AIContext = { world, dt, target, d, toTarget };
+      // Body parts go where their leader goes: no turning, catch-up or leash of their own.
+      if (a.def.behaviour === 'segment') {
+        ROUTINES.segment(a, ctx);
+        continue;
+      }
+
       // Face the target unless mid-dash; staggered aliens can't re-aim.
       if (a.actionState !== 'dash' && a.stagger <= 0) {
         a.angle = turnToward(a.angle, toTarget, (TURN_RATE[a.def.behaviour] ?? 3) * dt);
       }
 
-      const ctx: AIContext = { world, dt, target, d, toTarget };
       ROUTINES[a.def.behaviour](a, ctx);
 
       // Catch-up so a wave can't be beaten by running away.
@@ -266,6 +362,40 @@ export class AlienAISystem implements System {
 
       // Leash: nothing drifts off into deep space.
       if (Math.hypot(a.x, a.y) > ALIEN_LEASH) steer(a, Math.atan2(-a.y, -a.x), a.def.speed, dt, 4);
+    }
+  }
+
+/** Berserk: chase the nearest other alien and maul it. Ranged aliens shoot it with hero-side shots. */
+  private berserk(world: World, a: Alien, dt: number): void {
+    let prey: Alien | null = null;
+    let best = Infinity;
+    for (const o of world.aliens) {
+      if (o === a || !o.alive || o.phase !== 'active') continue;
+      const d = dist(a.x, a.y, o.x, o.y);
+      if (d < best) [best, prey] = [d, o];
+    }
+    if (!prey) {
+      steer(a, a.angle, a.def.speed * 0.4, dt);
+      return;
+    }
+    const to = Math.atan2(prey.y - a.y, prey.x - a.x);
+    a.angle = turnToward(a.angle, to, 6 * dt);
+    steer(a, to, a.def.speed * 1.3, dt, 4);
+    if (a.attackTimer > 0) return;
+    const reach = a.def.radius + prey.def.radius + 12;
+    const damage = Math.max(8, a.def.damage) * 1.5;
+    if (best <= reach) {
+      damageAlien(world, prey, { damage, knockback: 220, spin: 3, stagger: 0.3, fromX: a.x, fromY: a.y, sourceId: a.id });
+      a.attackTimer = a.def.attackCooldown;
+    } else if (a.def.projectileSpeed && best < 700) {
+      world.spawnProjectile({
+        team: 'hero', ownerId: a.id, kind: 'spore',
+        x: a.x + Math.cos(to) * a.def.radius, y: a.y + Math.sin(to) * a.def.radius,
+        vx: Math.cos(to) * a.def.projectileSpeed, vy: Math.sin(to) * a.def.projectileSpeed,
+        life: 2, radius: 12, damage, pierceLeft: 0, homing: 0, targetId: prey.id,
+        splash: 0, chain: 0, chainRange: 0, knockback: 120, spin: 2, stagger: 0.2,
+      });
+      a.attackTimer = a.def.attackCooldown;
     }
   }
 

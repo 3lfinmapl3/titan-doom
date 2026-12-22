@@ -33,19 +33,29 @@ Related module docs: [SQUAD.md](SQUAD.md), [WEAPONS.md](WEAPONS.md),
 - **Juggernaut shield:** frontal hits within `shield.halfAngle` let only
   `leak` through, scaled by `shieldStrength`. Strength drops 10% per 10% hull
   lost and is 0 at 10% hull or below.
-- `killAlien` emits `alienKilled`, spawns split-offs and triggers the death
-  blast. Death blasts are `friendly`: they hurt aliens only. Chains are safe
-  because an alien is marked dead before its own blast fires.
+- `killAlien` emits `alienKilled`, triggers the death blast, then spawns
+  split-offs (after the blast, so a splitter's own explosion can't kill its
+  children; v0.6 had them the other way round). Death blasts are `friendly`:
+  they hurt aliens only. Chains are safe because an alien is marked dead
+  before its own blast fires.
+- **Multi-part bosses** (Leviathan): spawning a `serpent` also spawns its body
+  segments and tail, each with `link` (the part it follows) and `owner` (the
+  head). The head takes 20% damage while any part of its body lives. Killing a
+  segment re-links the part behind it; killing the head kills every part.
+- **Berserk rounds:** a hero shot flagged `berserk` turns the (non-boss) alien
+  it hits against its own kind for 6 s: it hunts the nearest alien, mauls it
+  up close and fires hero-side shots at it. At most 3 at once.
 - Warping aliens ignore damage entirely.
 
 ## Movement model
-AI routines never set positions directly. They nudge velocity toward a goal
+AI routines never set positions directly (except boss body segments, which
+are pinned behind their leader). They nudge velocity toward a goal
 (`steer`), and hits add impulses on top. MotionSystem integrates both. That is
 why a heavy hit visibly shoves an alien off course and it then recovers.
 
 ## Extending
 - **New weapon:** add a `WeaponKind`, a config entry in `config/ships.ts`, one
-  emitter in `systems/heroWeapons.ts`, and a look in `render/WorldRenderer.ts`.
+  emitter in `systems/weapons.ts`, and a look in `render/WorldRenderer.ts`.
 - **New alien behaviour:** add an `AlienBehaviour`, a config entry, and one
   routine in `systems/alienAI.ts`.
 - **New rule:** write a `System`, add it to the list in `World`, and document

@@ -1,5 +1,11 @@
 # Art requests for v1.0 (Gemini)
 
+**Status (v0.7):** all P1 and P2 art is in the game. `tools/process-art.ps1`
+turns the files in `ClaudeAssets/art_v1/` into `public/assets/v1/`. The studio
+logo arrived as the ELFINMAPLE wordmark; ENTERTAINMENT is set in Audiowide
+under it. Still open: P3 dedicated Stinger Mothership / Mother Medic art and
+the metal button plate (both are drawn in code for now).
+
 Drop finished files into `ClaudeAssets/art_v1/` (outside the repo). I clean,
 crop and resize them into the game. The Gemini watermark is removed
 automatically, so don't worry about it.

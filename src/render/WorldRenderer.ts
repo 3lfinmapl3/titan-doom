@@ -8,10 +8,10 @@ import { COMMS_RANGE } from '../config/arena';
 import { DEPTH } from '../config/display';
 import { POWERUPS } from '../config/powerups';
 import { shieldStrength } from '../sim/combat';
-import type { ProjectileKind } from '../sim/types';
+import type { ProjectileKind, Ship } from '../sim/types';
 import type { World } from '../sim/World';
 import { SpritePool } from './SpritePool';
-import { TEX } from './textures';
+import { alienTexture, TEX } from './textures';
 
 const UP_OFFSET = Math.PI / 2; // sprites are drawn nose-up; sim angle 0 = right
 
@@ -51,9 +51,6 @@ export class WorldRenderer {
   private readonly overlay: Phaser.GameObjects.Graphics;
   private readonly boundary: Phaser.GameObjects.Graphics;
 
-  /** Display object the camera follows. */
-  readonly playerAnchor: Phaser.GameObjects.Zone;
-
   constructor(private readonly scene: Phaser.Scene, private readonly world: World) {
     const ADD = Phaser.BlendModes.ADD;
     this.pools = new SpritePool(scene, DEPTH.pools, ADD);
@@ -66,7 +63,6 @@ export class WorldRenderer {
     this.shots = new SpritePool(scene, DEPTH.projectiles, ADD);
     this.overlay = scene.add.graphics().setDepth(DEPTH.effects - 1);
     this.boundary = scene.add.graphics().setDepth(DEPTH.portals - 1);
-    this.playerAnchor = scene.add.zone(0, 0, 1, 1);
   }
 
   render(): void {
@@ -93,10 +89,11 @@ export class WorldRenderer {
       glow.setPosition(s.x, s.y).setTint(s.def.color).setDisplaySize(size * 1.3, size * 1.3)
         .setAlpha((travelling ? 0.55 : 0.32) + 0.06 * Math.sin(t * 9));
 
-      const body = this.shipBodies.get(s.id, TEX.ship(s.def.id, 0)).img;
-      body.setPosition(s.x, s.y).setRotation(s.angle + UP_OFFSET).setDisplaySize(size, size).setAlpha(1);
+      const body = this.shipBodies.get(s.id, TEX.ship(s.def.id, s.def.tier ?? 0)).img;
+      body.setTexture(TEX.ship(s.def.id, s.def.tier ?? 0)).setPosition(s.x, s.y).setRotation(s.angle + UP_OFFSET).setDisplaySize(size, size).setAlpha(1);
       this.flash(body, s.flash > 0);
 
+      if (s.status === 'returning') this.drawAfterburner(s, size, t);
       if (s.status !== 'active') continue;
       // Heavy-shot charge ring.
       if (s.charge > 0.02) {
@@ -115,7 +112,19 @@ export class WorldRenderer {
     }
     this.shipBodies.end();
     this.shipGlows.end();
-    this.playerAnchor.setPosition(player.x, player.y);
+  }
+
+  /** Engine flame behind a ship leaving the arena; grows with speed. */
+  private drawAfterburner(s: Ship, size: number, t: number): void {
+    const speed = Math.hypot(s.vx, s.vy);
+    if (speed < 60) return;
+    const len = Math.min(size * 2.2, speed * 0.16) * (0.9 + 0.1 * Math.sin(t * 40 + s.id));
+    const bx = s.x - Math.cos(s.angle) * size * 0.35;
+    const by = s.y - Math.sin(s.angle) * size * 0.35;
+    const ex = bx - Math.cos(s.angle) * len;
+    const ey = by - Math.sin(s.angle) * len;
+    this.overlay.lineStyle(size * 0.28, s.def.color, 0.35).lineBetween(bx, by, ex, ey);
+    this.overlay.lineStyle(size * 0.12, 0xffffff, 0.8).lineBetween(bx, by, bx + (ex - bx) * 0.6, by + (ey - by) * 0.6);
   }
 
   private drawAliens(t: number): void {
@@ -135,18 +144,21 @@ export class WorldRenderer {
       }
 
       const charging = a.actionState === 'windup';
-      const glowColor = a.armed ? 0xff3020 : charging ? 0xffffff : a.burn > 0 ? 0xff8a2a : a.emp > 0 ? 0x7fb8ff : a.def.color;
-      const glowAlpha = a.armed ? 0.5 + 0.4 * Math.sin(t * 18) : charging ? 0.7 : a.def.boss ? 0.45 : 0.28;
+      const rage = a.berserk > 0;
+      const glowColor = rage ? 0xff1a3a : a.armed ? 0xff3020 : charging ? 0xffffff : a.burn > 0 ? 0xff8a2a : a.emp > 0 ? 0x7fb8ff : a.def.color;
+      const glowAlpha = rage ? 0.55 + 0.35 * Math.sin(t * 14) : a.armed ? 0.5 + 0.4 * Math.sin(t * 18) : charging ? 0.7 : a.def.boss ? 0.45 : 0.28;
       const glow = this.alienGlows.get(a.id, TEX.glow).img;
       glow.setPosition(a.x, a.y).setTint(glowColor)
         .setDisplaySize(base * (a.def.boss ? 1.4 : 1.1) * scale, base * (a.def.boss ? 1.4 : 1.1) * scale)
         .setAlpha(glowAlpha * alpha);
 
-      const body = this.alienBodies.get(a.id, TEX.alien(a.def.id)).img;
-      body.setTexture(TEX.alien(a.def.id)).setPosition(a.x, a.y).setRotation(a.angle + UP_OFFSET)
+      const key = alienTexture(a);
+      const body = this.alienBodies.get(a.id, key).img;
+      body.setTexture(key).setPosition(a.x, a.y).setRotation(a.angle + UP_OFFSET)
         .setDisplaySize(base * scale, base * scale).setAlpha(alpha);
       if (a.phase === 'warping') body.setTint(0xb48cff).setTintMode(Phaser.TintModes.ADD);
       else if (a.flash > 0) this.flash(body, true);
+      else if (rage && Math.sin(t * 16 + a.id) > -0.2) body.setTint(0xff2040).setTintMode(Phaser.TintModes.ADD);
       else if (a.burn > 0 && Math.sin(t * 25 + a.id) > 0) body.setTint(0xff9a50).setTintMode(Phaser.TintModes.ADD);
       else if (a.emp > 0 && Math.sin(t * 30 + a.id) > 0.3) body.setTint(0x6aa8ff).setTintMode(Phaser.TintModes.ADD);
       else this.flash(body, false);

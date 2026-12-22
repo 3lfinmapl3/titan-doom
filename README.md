@@ -6,7 +6,9 @@ in when the fight turns, and survive.
 
 ## Status
 
-v1.0 rebuild in progress. The playable v0.4 portrait prototype is in [`legacy/`](legacy/).
+v0.7 (Milestone 3): studio card, hangar main menu, Fleet and Store, synthesised
+audio, Hive Queen and Leviathan bosses, Berserk rounds, Endless mode.
+The v0.4 portrait prototype is in [`legacy/`](legacy/).
 
 ## Running it
 
@@ -18,16 +20,20 @@ npm run dev        # play in the browser at http://localhost:5173 (WASD + Space,
 npm test           # unit tests (simulation runs headless)
 npm run lint
 npm run android    # web build + debug APK in platform/android/
+
+# after new paintings land in ../art_v1 (strips watermark, crops, resizes into public/assets/v1)
+powershell -ExecutionPolicy Bypass -File tools/process-art.ps1
 ```
 
 ## Docs
 
 - [Architecture](docs/ARCHITECTURE.md) and [code workflow](docs/WORKFLOW.md)
-- Modules: [simulation](docs/modules/SIMULATION.md), [squad](docs/modules/SQUAD.md), [weapons](docs/modules/WEAPONS.md), [spawning](docs/modules/SPAWNING.md), [input](docs/modules/INPUT.md), [saves](docs/modules/SAVES.md)
+- Modules: [fleet and store](docs/modules/FLEET.md), [audio](docs/modules/AUDIO.md), [menus](docs/modules/MENUS.md), [simulation](docs/modules/SIMULATION.md), [squad](docs/modules/SQUAD.md), [weapons](docs/modules/WEAPONS.md), [spawning](docs/modules/SPAWNING.md), [input](docs/modules/INPUT.md), [saves](docs/modules/SAVES.md)
 - [Game design](docs/GAME_DESIGN.md)
 - [Threat Director (adaptive difficulty and ranking)](docs/THREAT_DIRECTOR.md)
 - [Art requests](docs/ART_REQUESTS.md)
 
 ## Stack
 
-TypeScript, Phaser 4, Vite, Capacitor (Android). Runs offline; no network access.
+TypeScript, Phaser 4, Vite, and a small hand-written Android WebView wrapper
+(no Gradle). Runs offline; no network access; no audio files (all synthesised).

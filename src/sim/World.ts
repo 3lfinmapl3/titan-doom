@@ -8,11 +8,12 @@
  *
  * See docs/modules/SIMULATION.md for the step order and the reasoning behind it.
  */
-import type { AlienDef } from '../config/aliens';
+import { ALIENS, type AlienDef } from '../config/aliens';
+import { SERPENT_SEGMENTS, SERPENT_SPACING } from '../config/bosses';
 import type { DifficultyMode } from '../config/difficulty';
 import { wavesInLevel } from '../config/levels';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
-import { SHIPS, shipPower, type ShipId } from '../config/ships';
+import { SHIPS, shipPower, type ShipDef, type ShipId } from '../config/ships';
 import { COMMAND_START, FREE_REVIVES, REVIVE_HULL, REVIVE_TECH_COST } from '../config/squad';
 import { EventBus } from '../core/EventBus';
 import { Rng } from '../core/rng';
@@ -50,11 +51,14 @@ export interface System {
   update(world: World, ctx: StepContext): void;
 }
 
+/** A ship joining the battle: a base ship type, or a fleet ship's stats with its profile uid. */
+export type LineupEntry = ShipId | { def: ShipDef; fleetUid: number };
+
 export interface WorldOptions {
   /** Ship the player flies. */
-  leadShip: ShipId;
+  leadShip: LineupEntry;
   /** Companions that can be called in (lead excluded). */
-  squad: readonly ShipId[];
+  squad: readonly LineupEntry[];
   level: number;
   mode: DifficultyMode;
   emergencyCalls: boolean;
@@ -64,7 +68,16 @@ export interface WorldOptions {
   now: number;
   seed?: number;
   bus?: EventBus<SimEvents>;
+  /** Berserk rounds special switched on. */
+  berserk?: boolean;
+  /** Power-ups packed for this battle, used from the HUD. */
+  supply?: readonly PowerUpKind[];
+  /** Endless mode: levels run back to back; the HUD skips the results between them. */
+  endless?: boolean;
 }
+
+const entry = (e: LineupEntry): { def: ShipDef; fleetUid: number | null } =>
+  typeof e === 'string' ? { def: SHIPS[e], fleetUid: null } : e;
 
 export class World {
   readonly bus: EventBus<SimEvents>;
@@ -87,6 +100,12 @@ export class World {
   tech: number;
   /** Player power-ups: kind -> seconds left. */
   readonly buffs = new Map<PowerUpKind, number>();
+  /** Packed power-ups not used yet. */
+  readonly supply: PowerUpKind[];
+  readonly berserk: boolean;
+  readonly endless: boolean;
+  /** Player primary volleys fired (Berserk rounds use every 5th). */
+  volleys = 0;
 
   readonly wave: WaveState = { number: 0, total: 0, killed: 0, advanced: false, gapTimer: 1.5 };
   readonly level: LevelState;
@@ -113,15 +132,21 @@ export class World {
     this.tech = opts.tech;
     this.director = new ThreatDirector(opts.skill, opts.mode, opts.now);
 
-    this.player = createShip(this.newId(), SHIPS[opts.leadShip], 0, 0);
+    this.supply = [...(opts.supply ?? [])];
+    this.berserk = opts.berserk ?? false;
+    this.endless = opts.endless ?? false;
+
+    const lead = entry(opts.leadShip);
+    this.player = createShip(this.newId(), lead.def, 0, 0, 0, lead.fleetUid);
     this.player.status = 'active';
     this.player.alive = true;
     this.ships.push(this.player);
     opts.squad
-      .filter((id) => id !== opts.leadShip)
-      .forEach((id, i) => this.ships.push(createShip(this.newId(), SHIPS[id], 0, 0, i)));
+      .filter((e) => e !== opts.leadShip)
+      .map(entry)
+      .forEach((e, i) => this.ships.push(createShip(this.newId(), e.def, 0, 0, i, e.fleetUid)));
 
-    const shipLevels = opts.skill.shipLevels[opts.leadShip] ?? 0;
+    const shipLevels = opts.skill.shipLevels[lead.def.id] ?? 0;
     this.director.markNewShip(shipLevels < 3);
 
     this.level = {
@@ -167,7 +192,26 @@ export class World {
   spawnAlien(def: AlienDef, x: number, y: number, opts: { waveId: number | null; warping: boolean; angle?: number }): Alien {
     const alien = createAlien(this.newId(), def, x, y, opts);
     this.aliens.push(alien);
+    if (def.behaviour === 'serpent') this.spawnSerpentBody(alien, opts.warping);
     return alien;
+  }
+
+  /** A serpent boss comes with its body: segments in a line behind the head, then the tail. */
+  private spawnSerpentBody(head: Alien, warping: boolean): void {
+    const segments = SERPENT_SEGMENTS + 2 * (head.def.boss?.tier ?? 0);
+    const back = head.angle + Math.PI;
+    let leader = head;
+    for (let i = 0; i <= segments; i++) {
+      const def = i === segments ? ALIENS.leviathanTail : ALIENS.leviathanBody;
+      const gap = (leader.def.radius + def.radius) * SERPENT_SPACING;
+      const part = createAlien(this.newId(), def, leader.x + Math.cos(back) * gap, leader.y + Math.sin(back) * gap, {
+        waveId: null, warping, angle: head.angle,
+      });
+      part.link = leader.id;
+      part.owner = head.id;
+      this.aliens.push(part);
+      leader = part;
+    }
   }
 
   spawnProjectile(p: ProjectileSpec): Projectile {
@@ -316,6 +360,16 @@ export class World {
   }
 
   /** Grants a power-up to the player (from a drop or the Store). */
+  /** Uses a packed power-up (HUD button). */
+  useSupply(index: number): boolean {
+    const kind = this.supply[index];
+    if (!kind || this.player.status !== 'active') return false;
+    this.supply.splice(index, 1);
+    this.grantPowerUp(kind);
+    this.bus.emit('supplyUsed', { kind });
+    return true;
+  }
+
   grantPowerUp(kind: PowerUpKind): void {
     if (kind === 'repair') {
       const p = this.player;

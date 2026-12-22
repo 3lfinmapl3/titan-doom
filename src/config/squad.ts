@@ -5,9 +5,19 @@
 /** Companions allowed in the arena at once (the player's ship not included). */
 export const MAX_COMPANIONS = 4;
 
-/** Seconds a called ship takes to fly in, and to fly back out. */
+/** Seconds a called ship takes to fly in. */
 export const ARRIVAL_SECONDS = 2.5;
-export const DEPART_SECONDS = 2.0;
+
+/**
+ * Sent-back ships light their afterburners and leave on their own power:
+ * they accelerate well past any ship's top speed (so the player can't keep
+ * up) and dock once they're off-screen. DEPART_MAX_SECONDS is a safety cap.
+ */
+export const DEPART_ACCEL = 1500;
+export const DEPART_TOP_SPEED = 1900;
+export const DEPART_TURN_RATE = 5;
+export const DEPART_OFFSCREEN_MARGIN = 160;
+export const DEPART_MAX_SECONDS = 4;
 
 /** Command meter: 0..100. Kills fill it, calls spend it. Emergency calls are free. */
 export const COMMAND_MAX = 100;

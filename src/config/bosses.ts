@@ -8,7 +8,7 @@
  */
 import type { AlienBehaviour, AlienId } from './aliens';
 
-export type BossId = 'stingerMothership' | 'motherMedic' | 'juggernautAlpha' | 'titan';
+export type BossId = 'stingerMothership' | 'motherMedic' | 'juggernautAlpha' | 'hiveQueen' | 'leviathan' | 'titan';
 
 export interface BossDef {
   id: BossId;
@@ -45,6 +45,18 @@ export const BOSSES: Readonly<Record<BossId, BossDef>> = {
     escorts: ['juggernaut', 'medic', 'stinger', 'stinger', 'stinger'],
     intro: 'ALPHA JUGGERNAUT. SHIELD AHEAD, SHOCKWAVE CLOSE IN. FLANK IT.',
   },
+  hiveQueen: {
+    id: 'hiveQueen', name: 'Hive Queen', base: 'splitter', behaviour: 'broodmother',
+    rating: 1290, scale: 3.4, hullMul: 26, damageMul: 1.3,
+    escorts: ['splitter', 'splitter', 'drone', 'drone'],
+    intro: 'HIVE QUEEN DETECTED. SHE LAYS BROOD NESTS. BURN THE EGGS, THEN HER.',
+  },
+  leviathan: {
+    id: 'leviathan', name: 'Leviathan', base: 'leviathanHead', behaviour: 'serpent',
+    rating: 1410, scale: 1, hullMul: 1, damageMul: 1,
+    escorts: ['stinger', 'stinger', 'drone', 'cloaker'],
+    intro: 'LEVIATHAN IN THE FIELD. ITS HEAD IS ARMOURED. CUT THE BODY DOWN FIRST.',
+  },
   titan: {
     id: 'titan', name: 'TITAN', base: 'titan', behaviour: 'boss',
     rating: 1480, scale: 1, hullMul: 1, damageMul: 1,
@@ -53,7 +65,7 @@ export const BOSSES: Readonly<Record<BossId, BossDef>> = {
   },
 };
 
-export const BOSS_ORDER: readonly BossId[] = ['stingerMothership', 'motherMedic', 'juggernautAlpha', 'titan'];
+export const BOSS_ORDER: readonly BossId[] = ['stingerMothership', 'motherMedic', 'hiveQueen', 'juggernautAlpha', 'leviathan', 'titan'];
 
 /** Tier multipliers for returning bosses (tier index 0..2). */
 export const BOSS_TIER = [
@@ -69,3 +81,7 @@ export const BOSS_MIN_GAP = 2;
 export const BOSS_MAX_GAP = 5;
 /** Earliest level a boss can appear. */
 export const BOSS_FIRST_LEVEL = 3;
+
+/** Leviathan: body segments at tier I (+2 per tier), and gap between parts as a share of their radii. */
+export const SERPENT_SEGMENTS = 7;
+export const SERPENT_SPACING = 1.25;

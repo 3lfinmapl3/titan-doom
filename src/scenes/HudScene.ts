@@ -1,7 +1,8 @@
 /**
  * HudScene: screen-space layer over the battle.
  *
- * Owns the touch controls (joystick, FIRE, COMMAND, SEND BACK), the readouts
+ * Owns the touch controls (joystick, FIRE, COMMAND, SEND BACK, packed
+ * power-ups), the readouts
  * (hull, revives, power-ups, level/wave, rank, Alien Tech), the comm panel,
  * edge pointers, the SIGNAL LOST countdown, and every overlay: pause and
  * settings, the pre-boss break (ADVANCE), the ship-down decision, and the
@@ -13,21 +14,22 @@
 import Phaser from 'phaser';
 import { MODE_ORDER, MODES } from '../config/difficulty';
 import { COLORS, FONT, HUD_DEPTH } from '../config/display';
+import { repairCost } from '../config/economy';
 import { POWERUPS } from '../config/powerups';
-import { SHIPS } from '../config/ships';
 import { REVIVE_TECH_COST } from '../config/squad';
+import { music } from '../audio/Music';
+import * as sfx from '../audio/sounds';
 import { FireButton } from '../input/FireButton';
 import { VirtualJoystick } from '../input/VirtualJoystick';
-import { availableShips } from '../platform/profile';
+import { findShip, repair } from '../meta/fleet';
 import { CommandMenu } from '../ui/CommandMenu';
 import { CommPanel } from '../ui/CommPanel';
 import { Doors } from '../ui/Doors';
 import { EdgePointers } from '../ui/EdgePointers';
 import { MetalButton } from '../ui/MetalButton';
+import { openDoors } from '../ui/screen';
+import type { World } from '../sim/World';
 import type { BattleSession } from './BattleSession';
-
-/** EXP cost to repair one wrecked companion from the results screen. */
-const QUICK_REPAIR_EXP = 30;
 
 type OverlayKind = 'pause' | 'decision' | 'results' | 'failed';
 
@@ -50,6 +52,8 @@ export class HudScene extends Phaser.Scene {
   private overlayKind: OverlayKind | null = null;
   private doors: Doors | null = null;
   private failLatch = 0;
+  private supplyButtons: MetalButton[] = [];
+  private supplyShown = -1;
 
   constructor() {
     super('hud');
@@ -62,6 +66,8 @@ export class HudScene extends Phaser.Scene {
     this.advanceBtn = null;
     this.doors = null;
     this.failLatch = 0;
+    this.supplyButtons = [];
+    this.supplyShown = -1;
     this.input.addPointer(3);
     const world = session.world;
 
@@ -90,7 +96,7 @@ export class HudScene extends Phaser.Scene {
     const bus = world.bus;
     const offs = [
       bus.on('comm', (m) => this.comm.say(m.text, m.priority === 'alert')),
-      bus.on('levelComplete', () => this.time.delayedCall(200, () => this.showResults())),
+      bus.on('levelComplete', () => this.time.delayedCall(200, () => (world.endless ? this.endlessCleared() : this.showResults()))),
     ];
     this.events.once('shutdown', () => offs.forEach((off) => off()));
     this.input.keyboard?.on('keydown-ESC', () => (this.overlayKind === 'pause' ? this.closePause() : this.openPause()));
@@ -98,6 +104,7 @@ export class HudScene extends Phaser.Scene {
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout();
+    openDoors(this);
   }
 
   /** Called by the platform layer when the app is backgrounded. */
@@ -109,7 +116,7 @@ export class HudScene extends Phaser.Scene {
   handleBack(): 'exit' | 'handled' {
     if (this.overlayKind === 'pause') this.closePause();
     else if (!this.overlay) this.openPause();
-    else if (this.overlayKind === 'failed') return 'exit';
+    else if (this.overlayKind === 'failed' || this.overlayKind === 'results') this.session.leave('menu');
     return 'handled';
   }
 
@@ -124,6 +131,7 @@ export class HudScene extends Phaser.Scene {
     this.command.update(t);
     this.pointers.draw(world, camera.worldView, width, height);
     this.drawReadouts();
+    this.syncSupply();
 
     const s = world.signal.secondsLeft;
     this.signalText.setVisible(s !== null && world.outcome === 'running');
@@ -151,6 +159,7 @@ export class HudScene extends Phaser.Scene {
     this.pauseBtn.setPosition(width - 60, 52);
     this.signalText.setPosition(width / 2, height * 0.38);
     this.advanceBtn?.setPosition(width / 2, height - 120);
+    this.supplyShown = -1;
     this.overlay?.setPosition(width / 2, height / 2);
   }
 
@@ -174,6 +183,29 @@ export class HudScene extends Phaser.Scene {
     const totalWaves = w.level.waves + (w.level.boss ? 1 : 0);
     const rank = w.director.rank.label.toUpperCase();
     this.levelLabel.setText(`LEVEL ${w.level.number}  ·  WAVE ${Math.min(w.wave.number, totalWaves)}/${totalWaves}\n${rank}`);
+  }
+
+  // ---------------------------------------------------------------- packed power-ups
+
+  /** One button per packed power-up, stacked above FIRE. Rebuilt when the pack changes. */
+  private syncSupply(): void {
+    const w = this.session.world;
+    const key = w.supply.length * 10 + (w.player.status === 'active' ? 1 : 0);
+    if (key === this.supplyShown) return;
+    this.supplyShown = key;
+    this.supplyButtons.forEach((b) => b.destroy());
+    this.supplyButtons = [];
+    const { width, height } = this.scale;
+    const fireX = width - Math.max(230, width * 0.11);
+    w.supply.forEach((kind, i) => {
+      const def = POWERUPS[kind];
+      const b = new MetalButton(this, fireX - 120 + i * 120, height - 470, def.glyph, () => {
+        if (!w.useSupply(i)) return;
+        this.comm.say(`${def.name.toUpperCase()} ENGAGED`, false);
+      }, { width: 104, height: 70, fontSize: 26, accent: def.color });
+      b.setDepth(HUD_DEPTH.controls);
+      this.supplyButtons.push(b);
+    });
   }
 
   // ---------------------------------------------------------------- break / ADVANCE
@@ -202,9 +234,6 @@ export class HudScene extends Phaser.Scene {
     const { profile, store, world } = this.session;
     const s = profile.settings;
     const mode = MODES[s.mode];
-    const ships = availableShips(profile);
-    const current = world.player.def.id;
-    const nextShip = ships[(ships.indexOf(current) + 1) % ships.length] ?? current;
     const save = () => store.save(profile);
     const rebuild = () => {
       this.hideOverlay();
@@ -216,9 +245,10 @@ export class HudScene extends Phaser.Scene {
     const right = 250;
     const items: Phaser.GameObjects.GameObject[] = [
       this.add.text(0, -330, 'PAUSED', { fontFamily: FONT, fontSize: '64px', color: COLORS.uiText }).setOrigin(0.5),
-      new MetalButton(this, left, -200, 'RESUME', () => this.closePause(), { width: 440 }),
-      new MetalButton(this, left, -100, `LEAD SHIP: ${SHIPS[nextShip].name.toUpperCase()}`, () => this.session.restart(nextShip), { width: 440, fontSize: 24 }),
-      new MetalButton(this, left, 0, 'RESTART LEVEL', () => this.session.restart(), { width: 440 }),
+      new MetalButton(this, left, -200, 'RESUME', () => this.closePause(), { width: 440, accent: 0xffc21a }),
+      new MetalButton(this, left, -100, 'RESTART LEVEL', () => this.session.restart(), { width: 440 }),
+      new MetalButton(this, left, 0, 'EXIT TO FLEET', () => this.session.leave('fleet'), { width: 440, fontSize: 26 }),
+      new MetalButton(this, left, 100, 'EXIT TO MENU', () => this.session.leave('menu'), { width: 440, fontSize: 26, accent: 0x44556a }),
       new MetalButton(this, right, -200, `DIFFICULTY: ${mode.name.toUpperCase()}`, () => {
         s.mode = MODE_ORDER[(MODE_ORDER.indexOf(s.mode) + 1) % MODE_ORDER.length]!;
         world.director.setMode(s.mode);
@@ -248,14 +278,7 @@ export class HudScene extends Phaser.Scene {
         this.session.restart();
       }, { width: 440, fontSize: 24 }),
     ];
-    if (profile.scrapped.length > 0) {
-      items.push(new MetalButton(this, left, 100, `RESTORE ${profile.scrapped.length} LOST SHIP(S)`, () => {
-        profile.scrapped = [];
-        save();
-        this.session.restart();
-      }, { width: 440, fontSize: 20 }));
-    }
-    items.push(this.add.text(0, 300, `${mode.name}: difficulty can move ${Math.round(mode.floor * 100)}% to +${Math.round(mode.ceiling * 100)}% from base.   Ship switching and lost-ship restore are sandbox tools until the Fleet screen.`, {
+    items.push(this.add.text(0, 300, `${mode.name}: ${mode.blurb}   Leaving mid-level forfeits that level's rewards.`, {
       fontFamily: FONT, fontSize: '17px', color: COLORS.uiDim, align: 'center', wordWrap: { width: 1100 },
     }).setOrigin(0.5));
     this.showOverlay('pause', items);
@@ -319,13 +342,40 @@ export class HudScene extends Phaser.Scene {
     return 1;
   }
 
+  /** Wrecked ships in this battle that the profile still owns, with their repair price. */
+  private wreckedShips(): { ship: World['ships'][number]; cost: number }[] {
+    const { world, profile } = this.session;
+    return world.ships
+      .filter((s) => s.status === 'wrecked' && findShip(profile, s.fleetUid))
+      .map((s) => ({ ship: s, cost: repairCost(s.def.id) }));
+  }
+
+  /** Pays for every wreck it can afford; repaired ships are ready to fly again. */
+  private quickRepair(): number {
+    const { profile, store } = this.session;
+    let fixed = 0;
+    for (const { ship } of this.wreckedShips()) {
+      const owned = findShip(profile, ship.fleetUid);
+      if (!owned) continue;
+      owned.wrecked = true;
+      if (!repair(profile, owned).ok) continue;
+      ship.status = ship === this.session.world.player ? ship.status : 'docked';
+      ship.hull = ship.maxHull;
+      fixed++;
+    }
+    store.save(profile);
+    return fixed;
+  }
+
   private showResults(): void {
     if (this.overlay) this.hideOverlay();
+    music.play(null);
+    sfx.victorySting();
     this.closeWithDoors(() => {
       const { world, profile } = this.session;
       const level = world.level.number;
-      const wrecked = world.ships.filter((s) => s.status === 'wrecked' && s !== world.player);
-      const repairCost = wrecked.length * QUICK_REPAIR_EXP;
+      const wrecked = this.wreckedShips();
+      const cost = wrecked.reduce((t, w) => t + w.cost, 0);
       const stars = '★'.repeat(this.stars()) + '☆'.repeat(3 - this.stars());
       const items: Phaser.GameObjects.GameObject[] = [
         this.add.text(0, -330, `LEVEL ${level} CLEARED`, { fontFamily: FONT, fontSize: '64px', color: '#7dffb0' }).setOrigin(0.5),
@@ -334,16 +384,15 @@ export class HudScene extends Phaser.Scene {
         this.add.text(40, -190, `PILOT RANK\n${world.director.rank.label.toUpperCase()}\n\nTOTAL EXP  ${profile.exp}\nALIEN TECH  ${profile.tech}`, {
           fontFamily: FONT, fontSize: '26px', color: COLORS.uiText, lineSpacing: 8,
         }),
-        new MetalButton(this, -480, 290, 'EXIT TO MENU', () => this.comm.say('MAIN MENU ARRIVES IN THE NEXT BUILD', false), { width: 300, fontSize: 22, accent: 0x44556a }),
-        new MetalButton(this, -160, 290, 'FLEET', () => this.comm.say('FLEET SCREEN ARRIVES IN THE NEXT BUILD', false), { width: 300, fontSize: 22, accent: 0x44556a }),
-        new MetalButton(this, 160, 290, wrecked.length ? `QUICK REPAIR ${repairCost} EXP` : 'FLEET READY', () => {
-          if (!wrecked.length || profile.exp < repairCost) return;
-          profile.exp -= repairCost;
-          for (const s of wrecked) {
-            s.status = 'docked';
-            s.hull = s.maxHull;
+        new MetalButton(this, -480, 290, 'EXIT TO MENU', () => this.session.leave('menu'), { width: 300, fontSize: 22, accent: 0x44556a }),
+        new MetalButton(this, -160, 290, 'FLEET', () => this.session.leave('fleet'), { width: 300, fontSize: 24, accent: 0x38e8ff }),
+        new MetalButton(this, 160, 290, wrecked.length ? `REPAIR ${cost} EXP` : 'FLEET READY', () => {
+          if (!wrecked.length) return;
+          if (this.quickRepair() === 0) {
+            this.comm.say('NOT ENOUGH EXP FOR REPAIRS', true);
+            return;
           }
-          this.session.store.save(profile);
+          sfx.purchase();
           this.hideOverlay();
           this.overlayKind = null;
           this.showResultsPanelOnly();
@@ -352,6 +401,18 @@ export class HudScene extends Phaser.Scene {
       ];
       this.showOverlay('results', items, false);
     });
+  }
+
+  /** Endless: no doors between levels, just a banner and straight on. */
+  private endlessCleared(): void {
+    const { width, height } = this.scale;
+    const w = this.session.world;
+    sfx.victorySting();
+    const banner = this.add.text(width / 2, height * 0.32, `SECTOR ${w.level.number} CLEARED\n+${w.stats.expEarned} EXP`, {
+      fontFamily: FONT, fontSize: '64px', color: '#7dffb0', align: 'center',
+    }).setOrigin(0.5).setDepth(HUD_DEPTH.overlay).setAlpha(0);
+    this.tweens.add({ targets: banner, alpha: 1, duration: 300, yoyo: true, hold: 1600, onComplete: () => banner.destroy() });
+    this.time.delayedCall(2300, () => w.advance());
   }
 
   /** Re-show results without the doors (after a repair). */
@@ -371,21 +432,33 @@ export class HudScene extends Phaser.Scene {
   private showFailed(): void {
     if (this.overlay) this.hideOverlay();
     this.overlayKind = 'failed';
+    music.play(null);
+    sfx.defeatSting();
     this.closeWithDoors(() => {
-      const { profile } = this.session;
-      const ships = availableShips(profile);
+      const { world, profile } = this.session;
+      const wrecked = this.wreckedShips();
+      const cost = wrecked.reduce((t, w) => t + w.cost, 0);
+      const endless = world.endless;
+      const head = endless ? `RUN OVER: ${world.level.number - 1} LEVELS` : 'MISSION FAILED';
       const items: Phaser.GameObjects.GameObject[] = [
-        this.add.text(0, -300, 'MISSION FAILED', { fontFamily: FONT, fontSize: '72px', color: '#ff5466' }).setOrigin(0.5),
+        this.add.text(0, -300, head, { fontFamily: FONT, fontSize: '72px', color: '#ff5466' }).setOrigin(0.5),
         this.add.text(0, -190, this.statLines(), { fontFamily: FONT, fontSize: '26px', color: COLORS.uiText, align: 'center', lineSpacing: 8 }).setOrigin(0.5, 0),
-        new MetalButton(this, -220, 290, 'RETRY', () => this.session.restart(), { width: 360, accent: 0xff7a3c }),
+        new MetalButton(this, -480, 290, 'EXIT TO MENU', () => this.session.leave('menu'), { width: 300, fontSize: 22, accent: 0x44556a }),
+        new MetalButton(this, -160, 290, 'FLEET', () => this.session.leave('fleet'), { width: 300, fontSize: 24 }),
+        new MetalButton(this, 160, 290, wrecked.length ? `REPAIR ${cost} EXP` : 'FLEET READY', () => {
+          if (!wrecked.length) return;
+          if (this.quickRepair() === 0) this.comm.say('NOT ENOUGH EXP FOR REPAIRS', true);
+          else {
+            sfx.purchase();
+            this.comm.say('REPAIRS DONE. READY TO RETRY.', false);
+          }
+        }, { width: 300, fontSize: 20, accent: 0x3dffc5 }),
+        new MetalButton(this, 480, 290, 'RETRY', () => {
+          const lead = findShip(profile, profile.lineup.lead);
+          if (!lead || lead.wrecked) this.session.leave('fleet');
+          else this.session.restart();
+        }, { width: 300, accent: 0xff7a3c }),
       ];
-      if (ships.length === 0) {
-        items.push(new MetalButton(this, 220, 290, 'RESTORE FLEET', () => {
-          profile.scrapped = [];
-          this.session.store.save(profile);
-          this.session.restart('falcon');
-        }, { width: 360, accent: 0x3dffc5 }));
-      }
       this.showOverlay('failed', items, false);
     });
   }

@@ -45,8 +45,12 @@ export interface Ship extends Body {
   /** Where the guns point; follows the target. */
   aim: number;
   targetId: EntityId | null;
-  /** Flight path for inbound/returning: from, to, progress 0..1. */
+  /** Fleet ship this is (profile uid), or null in tests and sandbox. */
+  fleetUid: number | null;
+  /** Flight path for inbound ships: from, to, progress 0..1. */
   travel: { fromX: number; fromY: number; toX: number; toY: number; t: number; seconds: number } | null;
+  /** Departure burn for returning ships: heading, current speed, seconds since the order. */
+  depart: { heading: number; speed: number; age: number } | null;
   /** Called in by an emergency (affects Send back lock). */
   emergency: boolean;
   /** Formation slot index for companions. */
@@ -88,6 +92,11 @@ export interface Alien extends Body {
   armed: boolean;
   /** Seconds since spawn (for boss timers). */
   age: number;
+  /** Multi-part bosses: the part this one follows, and the boss it belongs to. */
+  link: EntityId | null;
+  owner: EntityId | null;
+  /** Seconds left turned against its own kind (Berserk rounds). */
+  berserk: number;
 }
 
 export type Team = 'hero' | 'alien';
@@ -124,6 +133,8 @@ export interface Projectile {
   percent: { small: number; big: number; boss: number } | null;
   /** Shield damage multiplier (Hammer's shield breaker). */
   shieldBreak: number;
+  /** Berserk round: drives the alien it hits against its own kind. */
+  berserk: boolean;
   /** Storm orb zap timer. */
   zapTimer: number;
   /** Aliens already hit by this projectile (for piercing shots). */

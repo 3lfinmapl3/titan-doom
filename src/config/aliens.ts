@@ -5,10 +5,12 @@
  * far hits push the alien around. Distances and speeds are in world units.
  */
 
-export type AlienId = 'stinger' | 'drone' | 'splitter' | 'spawn' | 'juggernaut' | 'cloaker' | 'medic' | 'titan';
+export type AlienId =
+  | 'stinger' | 'drone' | 'splitter' | 'spawn' | 'juggernaut' | 'cloaker' | 'medic' | 'titan'
+  | 'leviathanHead' | 'leviathanBody' | 'leviathanTail';
 export type AlienBehaviour =
   | 'dasher' | 'sniper' | 'gunner' | 'swarmer' | 'tank' | 'stalker' | 'healer' | 'boss'
-  | 'mothership' | 'mender' | 'warlord';
+  | 'mothership' | 'mender' | 'warlord' | 'broodmother' | 'serpent' | 'segment';
 
 export interface AlienDef {
   id: AlienId;
@@ -49,6 +51,8 @@ export interface AlienDef {
   techChance: number;
   /** Counts as a big kill for kill cam and Threat Director "threat handling". */
   big?: boolean;
+  /** Only appears as part of a boss fight, never in regular waves. */
+  bossOnly?: boolean;
   /** Set on bosses built by the Boss Forge. */
   boss?: { id: string; tier: number; name: string };
 }
@@ -98,6 +102,23 @@ export const ALIENS: Readonly<Record<AlienId, AlienDef>> = {
     id: 'titan', name: 'TITAN', behaviour: 'boss', color: 0xff2a4a,
     hull: 3600, speed: 40, radius: 69, drawScale: 3.4, mass: 12,
     damage: 34, attackCooldown: 1.6, keepDistance: 520, projectileSpeed: 560, cost: 30, unlockLevel: 99,
-    deathBlast: 420, big: true, techChance: 1,
+    deathBlast: 420, big: true, techChance: 1, bossOnly: true,
+  },
+  // Leviathan: a space serpent. The head leads; body segments and the tail
+  // follow its path. See the 'serpent' and 'segment' routines in alienAI.
+  leviathanHead: {
+    id: 'leviathanHead', name: 'Leviathan', behaviour: 'serpent', color: 0xff3030,
+    hull: 900, speed: 190, radius: 44, drawScale: 3.5, mass: 10,
+    damage: 30, attackCooldown: 4.5, cost: 20, unlockLevel: 99, deathBlast: 380, big: true, techChance: 1, bossOnly: true,
+  },
+  leviathanBody: {
+    id: 'leviathanBody', name: 'Leviathan Segment', behaviour: 'segment', color: 0xff3030,
+    hull: 260, speed: 190, radius: 34, drawScale: 3.6, mass: 10,
+    damage: 12, attackCooldown: 3.2, projectileSpeed: 520, cost: 1.5, unlockLevel: 99, deathBlast: 160, techChance: 0.3, bossOnly: true,
+  },
+  leviathanTail: {
+    id: 'leviathanTail', name: 'Leviathan Tail', behaviour: 'segment', color: 0xff3030,
+    hull: 220, speed: 190, radius: 30, drawScale: 3.8, mass: 10,
+    damage: 22, attackCooldown: 2.2, projectileSpeed: 620, cost: 1.5, unlockLevel: 99, deathBlast: 160, techChance: 0.5, bossOnly: true,
   },
 };

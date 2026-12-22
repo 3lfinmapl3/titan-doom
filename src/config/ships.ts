@@ -75,6 +75,8 @@ export interface ShipDef {
   /** Sprite draw size relative to radius. */
   drawScale: number;
   price: number;
+  /** Upgrade tier 0..3 (picks the T0-T3 art). Set by the fleet; 0 in the base table. */
+  tier?: number;
   /** One-line description of what makes the ship special. */
   signature: string;
   weapon: WeaponDef;

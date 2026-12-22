@@ -7,7 +7,8 @@ runs in a browser and inside the Android WebView wrapper.
 
 ```
             ┌───────────────────────────────────────────────────┐
-  scenes/   │  BootScene · BattleScene · HudScene   (wiring)      │
+  scenes/   │ Boot · Title · Menu · Fleet · Store · Settings ·    │
+            │ Info · Battle · Hud                    (wiring)     │
             └──────┬──────────────┬───────────────┬─────────────┘
                    │              │               │
   render/   WorldRenderer   ui/ CommPanel     input/ InputHub
@@ -16,18 +17,23 @@ runs in a browser and inside the Android WebView wrapper.
                    │  reads state      ▲ events          │ ControlIntent
                    ▼                   │                 ▼
   sim/      ┌───────────────── World (pure TypeScript) ─────────────────┐
-            │ systems: playerControl → heroWeapons → alienAI →           │
-            │ projectiles → collision → motion → spawnDirector →         │
-            │ commsRange → cleanup        combat.ts · waves.ts · queries │
+            │ 14 systems: squad → playerControl → companionAI → alienAI → │
+            │ weapons → projectiles → collision → status → motion →      │
+            │ drops → level → commsRange → director → cleanup            │
+            │ combat.ts · waves.ts · queries.ts · factory.ts (Boss Forge)│
             └───────────────────────────────────────────────────────────┘
   core/     EventBus · Rng · math                    (no dependencies)
   config/   ships · aliens · arena · display          (pure data)
+  meta/     fleet rules: store, upgrades, lineup, advisor (pure TypeScript)
+  audio/    AudioEngine · sounds · Music · BattleAudio (Web Audio synth)
   platform/ SaveStore · profile · lifecycle           (browser/OS glue)
 ```
 
 ### Dependency rules
 - `core/` depends on nothing.
 - `config/` depends on nothing but types.
+- `meta/` and `platform/profile.ts` are engine-free too (ESLint-enforced), so
+  every Fleet and Store rule is unit tested.
 - `sim/` depends on `core/` and `config/` only. **It never imports Phaser**
   (enforced by ESLint), so the whole battle runs in unit tests and could run
   headless (replays, balance bots, the Threat Director's tests).
@@ -39,7 +45,7 @@ runs in a browser and inside the Android WebView wrapper.
 | Principle | Where |
 |---|---|
 | Single responsibility | Each system does one job; renderers only draw; HUD only shows and forwards input. |
-| Open/closed | New weapons = config entry + one emitter in `heroWeapons.ts`. New alien behaviour = config + one routine in `alienAI.ts`. Nothing else changes. |
+| Open/closed | New weapons = config entry + one emitter in `weapons.ts`. New alien behaviour = config + one routine in `alienAI.ts`. Nothing else changes. |
 | Liskov | Every `System` and `IntentSource` is interchangeable behind its interface. |
 | Interface segregation | The sim sees only `ControlIntent` and `ViewRect`, never input or camera objects. |
 | Dependency inversion | The sim publishes events; rendering, HUD and (later) audio subscribe. The sim never calls them. |
@@ -57,7 +63,12 @@ tampered or corrupted data.
   and fall back to defaults when anything is off (see [modules/SAVES.md](modules/SAVES.md)).
 - **Android wrapper:** the WebView serves files from a virtual https origin via
   `shouldInterceptRequest`. File access and content access are off, external
-  navigation is blocked, and the JS bridge exposes only `back` and `pause`.
+  navigation is blocked. The page exposes only `back` and `pause` to the
+  wrapper, and the wrapper exposes a single native method to the page,
+  `TitanDoomHost.exit()` (the menu's Exit button).
+- **Player text input** (ship names) comes only from the in-game keyboard and
+  is re-validated against `[A-Z0-9 -]{1,12}` on save and load.
+- **No downloads for audio:** every sound is generated in code.
 - **Dependencies are pinned** to exact versions and checked with `npm audit`.
 - **Dev-only debug handle** (`window.__titanDoom`) exists only in dev builds
   (`import.meta.env.DEV`) and is stripped from production.
@@ -70,7 +81,10 @@ tampered or corrupted data.
 | `src/sim` | World, systems, combat rules, wave builder |
 | `src/render` | Sprites, effects, backdrop, generated textures |
 | `src/input` | Joystick, fire button, keyboard, InputHub |
-| `src/ui` | HUD widgets |
+| `src/ui` | HUD widgets, hangar backdrop, doors, screen helpers, rename keyboard |
+| `src/meta` | Fleet and Store rules |
+| `src/audio` | Synthesiser, sound recipes, music sequencer, battle sound director |
+| `tools` | Art processing script |
 | `src/scenes` | Phaser scenes |
 | `src/platform` | Saves, profile, app lifecycle |
 | `tests` | Vitest unit tests (run headless, no Phaser) |

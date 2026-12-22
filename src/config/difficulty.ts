@@ -14,13 +14,19 @@ export interface ModeDef {
   emergency: 'always' | 'director' | 'oncePerLevel' | 'never';
   /** Whether the player may switch emergency calls off. */
   emergencyToggle: boolean;
+  /** One line for the Settings screen. */
+  blurb: string;
 }
 
 export const MODES: Readonly<Record<DifficultyMode, ModeDef>> = {
-  learner: { name: 'Learner', floor: -0.6, ceiling: 0.1, emergency: 'always', emergencyToggle: false },
-  adaptive: { name: 'Adaptive', floor: -0.3, ceiling: 0.3, emergency: 'director', emergencyToggle: true },
-  lieutenant: { name: 'Lieutenant', floor: -0.1, ceiling: 0.3, emergency: 'oncePerLevel', emergencyToggle: true },
-  commander: { name: 'Commander', floor: 0, ceiling: 0.4, emergency: 'never', emergencyToggle: false },
+  learner: { name: 'Learner', floor: -0.6, ceiling: 0.1, emergency: 'always', emergencyToggle: false,
+    blurb: 'Gentler waves; your squad always answers a mayday.' },
+  adaptive: { name: 'Adaptive', floor: -0.3, ceiling: 0.3, emergency: 'director', emergencyToggle: true,
+    blurb: 'The Threat Director tunes every wave to how you play.' },
+  lieutenant: { name: 'Lieutenant', floor: -0.1, ceiling: 0.3, emergency: 'oncePerLevel', emergencyToggle: true,
+    blurb: 'Tougher floor; one emergency call per level.' },
+  commander: { name: 'Commander', floor: 0, ceiling: 0.4, emergency: 'never', emergencyToggle: false,
+    blurb: 'Never eases off. No emergency calls. For veterans.' },
 };
 
 export const MODE_ORDER: readonly DifficultyMode[] = ['learner', 'adaptive', 'lieutenant', 'commander'];
