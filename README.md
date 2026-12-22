@@ -8,8 +8,22 @@ in when the fight turns, and survive.
 
 v1.0 rebuild in progress. The playable v0.4 portrait prototype is in [`legacy/`](legacy/).
 
+## Running it
+
+Needs Node 22.12+. For the APK you also need JDK 17+ and the Android SDK (build-tools 35, platform 35).
+
+```
+npm install
+npm run dev        # play in the browser at http://localhost:5173 (WASD + Space, or touch)
+npm test           # unit tests (simulation runs headless)
+npm run lint
+npm run android    # web build + debug APK in platform/android/
+```
+
 ## Docs
 
+- [Architecture](docs/ARCHITECTURE.md) and [code workflow](docs/WORKFLOW.md)
+- Modules: [simulation](docs/modules/SIMULATION.md), [spawning](docs/modules/SPAWNING.md), [input](docs/modules/INPUT.md), [saves](docs/modules/SAVES.md)
 - [Game design](docs/GAME_DESIGN.md)
 - [Threat Director (adaptive difficulty and ranking)](docs/THREAT_DIRECTOR.md)
 - [Art requests](docs/ART_REQUESTS.md)

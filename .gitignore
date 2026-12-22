@@ -1,4 +1,4 @@
-# dependencies / build output
+﻿# dependencies / build output
 node_modules/
 dist/
 coverage/
@@ -8,6 +8,7 @@ coverage/
 android/app/build/
 android/.gradle/
 legacy/android/build/
+platform/android/build/
 *.apk
 *.aab
 *.idsig

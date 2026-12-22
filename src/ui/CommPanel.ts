@@ -1,0 +1,91 @@
+/**
+ * Radio comm panel: messages type out letter by letter like a ship's comms
+ * display. Slides out of view after IDLE_HIDE seconds with nothing new.
+ */
+import Phaser from 'phaser';
+import { COLORS, FONT } from '../config/display';
+
+const CHARS_PER_SECOND = 38;
+const IDLE_HIDE = 5;
+const WIDTH = 760;
+const HEIGHT = 74;
+
+export class CommPanel {
+  private readonly root: Phaser.GameObjects.Container;
+  private readonly label: Phaser.GameObjects.Text;
+  private readonly frame: Phaser.GameObjects.Graphics;
+  private queue: { text: string; alert: boolean }[] = [];
+  private current = '';
+  private shown = 0;
+  private idle = 0;
+  private visible = false;
+  private x = 0;
+  private y = 0;
+
+  constructor(private readonly scene: Phaser.Scene, depth: number) {
+    this.frame = scene.add.graphics();
+    this.label = scene.add.text(-WIDTH / 2 + 64, 0, '', {
+      fontFamily: FONT, fontSize: '26px', color: COLORS.comm,
+    }).setOrigin(0, 0.5);
+    const tag = scene.add.text(-WIDTH / 2 + 18, 0, '◉', { fontFamily: FONT, fontSize: '24px', color: COLORS.comm }).setOrigin(0, 0.5);
+    this.root = scene.add.container(0, -HEIGHT, [this.frame, tag, this.label]).setDepth(depth);
+    this.drawFrame(false);
+  }
+
+  layout(width: number): void {
+    this.x = width / 2;
+    this.y = 70;
+    this.root.setPosition(this.x, this.visible ? this.y : -HEIGHT);
+  }
+
+  say(text: string, alert: boolean): void {
+    this.queue.push({ text, alert });
+    // Drop stale messages if they pile up.
+    if (this.queue.length > 3) this.queue.shift();
+  }
+
+  update(dt: number): void {
+    if (this.shown < this.current.length) {
+      this.shown = Math.min(this.current.length, this.shown + CHARS_PER_SECOND * dt);
+      this.label.setText(this.current.slice(0, Math.floor(this.shown)) + (Math.floor(this.shown * 2) % 2 ? '_' : ''));
+      this.idle = 0;
+      return;
+    }
+
+    const next = this.queue.shift();
+    if (next) {
+      this.current = next.text;
+      this.shown = 0;
+      this.label.setColor(next.alert ? COLORS.warn : COLORS.comm);
+      this.drawFrame(next.alert);
+      this.show();
+      return;
+    }
+
+    this.idle += dt;
+    if (this.visible && this.idle > IDLE_HIDE) this.hide();
+  }
+
+  private show(): void {
+    if (this.visible) return;
+    this.visible = true;
+    this.scene.tweens.killTweensOf(this.root);
+    this.scene.tweens.add({ targets: this.root, y: this.y, duration: 260, ease: 'Back.easeOut' });
+  }
+
+  private hide(): void {
+    this.visible = false;
+    this.scene.tweens.add({ targets: this.root, y: -HEIGHT, duration: 320, ease: 'Cubic.easeIn' });
+  }
+
+  private drawFrame(alert: boolean): void {
+    const c = alert ? 0xffcf3c : 0x7dffb0;
+    const g = this.frame;
+    g.clear();
+    g.fillStyle(0x020a08, 0.78).fillRoundedRect(-WIDTH / 2, -HEIGHT / 2, WIDTH, HEIGHT, 10);
+    g.lineStyle(3, c, 0.9).strokeRoundedRect(-WIDTH / 2, -HEIGHT / 2, WIDTH, HEIGHT, 10);
+    // Scanlines.
+    g.lineStyle(1, c, 0.08);
+    for (let y = -HEIGHT / 2 + 4; y < HEIGHT / 2; y += 4) g.lineBetween(-WIDTH / 2 + 4, y, WIDTH / 2 - 4, y);
+  }
+}
