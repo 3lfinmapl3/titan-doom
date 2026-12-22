@@ -4,14 +4,19 @@
  * - Hits push aliens back, spin them and briefly stop them firing, so every
  *   shot visibly lands (no damage numbers).
  * - Juggernaut shields block frontal hits; shield strength drops 10% for each
- *   10% of hull lost and is gone at 10% hull.
+ *   10% of hull lost, is gone at 10% hull, and switches off under EMP.
+ * - Burning aliens take damage over time and can't be healed.
  * - Big aliens explode on death and the blast hurts nearby aliens only. A blast
  *   can kill more big aliens and chain; it always ends because an alien is
  *   marked dead before its own blast goes off.
+ * - Kills feed rewards, the Command meter, drops and kill cam cues.
  */
 import { ALIENS } from '../config/aliens';
+import { EXP_PER_KILL_COST } from '../config/levels';
+import { DROP_CHANCE, POWERUPS, type PowerUpKind } from '../config/powerups';
+import { COMMAND_MAX, COMMAND_PER_COST } from '../config/squad';
 import { angleDiff, clamp, dist } from '../core/math';
-import type { Alien, Ship } from './types';
+import type { Alien, EntityId, Ship } from './types';
 import type { World } from './World';
 
 export interface HitProps {
@@ -22,13 +27,21 @@ export interface HitProps {
   /** Where the hit came from (for shield direction and push direction). */
   fromX: number;
   fromY: number;
-  /** Explosions and beams that wrap around shields set this. */
+  /** Explosions, beams and armour-piercing rounds wrap around shields. */
   ignoresShield?: boolean;
+  /** Multiplier on damage dealt to the shield itself (Hammer: 3). */
+  shieldBreak?: number;
+  burn?: { dps: number; seconds: number } | null;
+  emp?: number;
+  /** Ship that caused it, for kill credit. */
+  sourceId?: EntityId | null;
+  /** Heavy shot: adds hit-stop. */
+  heavy?: boolean;
 }
 
 /** Current shield strength 0..1 for shielded aliens. */
 export function shieldStrength(a: Alien): number {
-  if (!a.def.shield) return 0;
+  if (!a.def.shield || a.emp > 0) return 0;
   const frac = a.hull / a.maxHull;
   if (frac <= 0.1) return 0;
   const lostTenths = Math.floor((1 - frac) * 10 + 1e-9);
@@ -50,31 +63,67 @@ export function damageAlien(world: World, a: Alien, hit: HitProps): void {
   if (!hit.ignoresShield && hitsShield(a, hit.fromX, hit.fromY)) {
     const s = shieldStrength(a);
     const leak = a.def.shield?.leak ?? 1;
-    damage *= leak + (1 - leak) * (1 - s);
+    const breaker = hit.shieldBreak ?? 1;
+    damage *= Math.min(1, (leak + (1 - leak) * (1 - s)) * breaker);
     shielded = true;
   }
 
   a.hull -= damage;
   a.flash = 0.08;
+  if (hit.burn) {
+    a.burn = Math.max(a.burn, hit.burn.seconds);
+    a.burnDps = Math.max(a.burnDps, hit.burn.dps);
+  }
+  if (hit.emp) a.emp = Math.max(a.emp, hit.emp);
 
   // Push away from the hit source, scaled down by mass.
   const d = Math.max(1, dist(hit.fromX, hit.fromY, a.x, a.y));
-  const push = (shielded ? 0.4 : 1) * hit.knockback / a.def.mass;
+  const push = ((shielded ? 0.4 : 1) * hit.knockback) / a.def.mass;
   a.vx += ((a.x - hit.fromX) / d) * push;
   a.vy += ((a.y - hit.fromY) / d) * push;
-  a.spin += (world.rng.chance(0.5) ? 1 : -1) * hit.spin / Math.sqrt(a.def.mass);
+  a.spin += ((world.rng.chance(0.5) ? 1 : -1) * hit.spin) / Math.sqrt(a.def.mass);
   a.stagger = Math.max(a.stagger, hit.stagger / Math.sqrt(a.def.mass));
 
+  const fromPlayer = hit.sourceId === world.player.id;
+  if (hit.heavy && fromPlayer) world.director.current.heavyHits++;
+  if (hit.heavy) world.bus.emit('hitStop', { ms: 45 });
+
   world.bus.emit('alienHit', { id: a.id, x: a.x, y: a.y, damage, shielded });
-  if (a.hull <= 0) killAlien(world, a);
+  if (a.hull <= 0) killAlien(world, a, hit.sourceId ?? null);
 }
 
-export function killAlien(world: World, a: Alien): void {
+export function killAlien(world: World, a: Alien, sourceId: EntityId | null, opts: { noBlast?: boolean } = {}): void {
   if (!a.alive) return;
   a.alive = false;
-  world.kills++;
+  const byHero = sourceId !== null && world.ships.some((s) => s.id === sourceId);
+  const byPlayer = sourceId === world.player.id;
+  const isBoss = !!a.def.boss;
+
+  world.stats.kills++;
   if (a.waveId === world.wave.number) world.wave.killed++;
-  world.bus.emit('alienKilled', { id: a.id, type: a.def.id, x: a.x, y: a.y, radius: a.def.radius, color: a.def.color });
+  world.stats.expEarned += Math.round(a.def.cost * EXP_PER_KILL_COST);
+  world.squad.meter = Math.min(COMMAND_MAX, world.squad.meter + Math.max(2, a.def.cost * COMMAND_PER_COST));
+
+  const seg = world.director.current;
+  if (a.def.big && byHero) seg.bigKilledByHeroes++;
+  if (a.def.heal && byHero) seg.medicsKilled++;
+
+  world.bus.emit('alienKilled', {
+    id: a.id, type: a.def.id, x: a.x, y: a.y, radius: a.def.radius, color: a.def.color, byPlayer, boss: isBoss,
+  });
+
+  // Kill cam cues (the scene applies cooldown and settings).
+  if (isBoss) world.bus.emit('killCam', { x: a.x, y: a.y, reason: 'boss' });
+  else if (a.def.big && byPlayer) world.bus.emit('killCam', { x: a.x, y: a.y, reason: 'bigKill' });
+  if (byPlayer) {
+    world.multi.count = world.multi.timer > 0 ? world.multi.count + 1 : 1;
+    world.multi.timer = 0.7;
+    world.stats.bestMultiKill = Math.max(world.stats.bestMultiKill, world.multi.count);
+    if (world.multi.count === 4) world.bus.emit('killCam', { x: a.x, y: a.y, reason: 'multiKill' });
+  }
+  if (a.def.big) world.bus.emit('hitStop', { ms: isBoss ? 120 : 60 });
+
+  spawnDrops(world, a);
 
   if (a.def.splitsInto) {
     const child = ALIENS[a.def.splitsInto.id];
@@ -87,13 +136,39 @@ export function killAlien(world: World, a: Alien): void {
     }
   }
 
-  if (a.def.deathBlast) {
-    explode(world, a.x, a.y, a.def.deathBlast, a.maxHull * 0.22 + 20, a.def.color, true);
+  if (a.def.deathBlast && !opts.noBlast) {
+    explode(world, a.x, a.y, a.def.deathBlast, a.maxHull * 0.22 + 20, a.def.color, true, sourceId);
   }
 }
 
-/** Area blast. `friendly` blasts (alien death explosions) hurt aliens only. */
-export function explode(world: World, x: number, y: number, radius: number, damage: number, color: number, friendly: boolean): void {
+function spawnDrops(world: World, a: Alien): void {
+  if (world.rng.chance(a.def.techChance)) {
+    world.drops.push({ id: world.newId(), kind: 'tech', x: a.x, y: a.y, life: 14 });
+    world.bus.emit('dropSpawned', { id: world.drops[world.drops.length - 1]!.id, kind: 'tech', x: a.x, y: a.y });
+  }
+  if (a.def.id === 'spawn') return;
+  const chance = DROP_CHANCE * (a.def.big ? 3 : 1);
+  if (!world.rng.chance(chance)) return;
+  const kinds = Object.values(POWERUPS);
+  const total = kinds.reduce((s, k) => s + k.weight, 0);
+  let roll = world.rng.next() * total;
+  let kind: PowerUpKind = 'repair';
+  for (const k of kinds) {
+    roll -= k.weight;
+    if (roll <= 0) {
+      kind = k.kind;
+      break;
+    }
+  }
+  const id = world.newId();
+  world.drops.push({ id, kind, x: a.x + 20, y: a.y, life: 14 });
+  world.bus.emit('dropSpawned', { id, kind, x: a.x, y: a.y });
+}
+
+/** Area blast. `friendly` blasts (hero weapons, alien death explosions) hurt aliens only. */
+export function explode(
+  world: World, x: number, y: number, radius: number, damage: number, color: number, friendly: boolean, sourceId: EntityId | null = null,
+): void {
   world.bus.emit('explosion', { x, y, radius, color, friendly });
   for (const a of world.aliens) {
     if (!a.alive || a.phase !== 'active') continue;
@@ -101,27 +176,51 @@ export function explode(world: World, x: number, y: number, radius: number, dama
     if (d > radius + a.def.radius) continue;
     const falloff = 1 - 0.5 * clamp(d / radius, 0, 1);
     damageAlien(world, a, {
-      damage: damage * falloff, knockback: 220 * falloff, spin: 4, stagger: 0.4,
-      fromX: x, fromY: y, ignoresShield: true,
+      damage: damage * falloff, knockback: 260 * falloff, spin: 5, stagger: 0.45,
+      fromX: x, fromY: y, ignoresShield: true, sourceId,
     });
   }
   if (!friendly) {
     for (const s of world.ships) {
-      if (s.alive && dist(x, y, s.x, s.y) < radius + s.def.radius) damageShip(world, s, damage * 0.5);
+      if (s.status === 'active' && dist(x, y, s.x, s.y) < radius + s.def.radius) damageShip(world, s, damage * 0.6);
     }
   }
 }
 
+/** Blast that only hurts hero ships (alien shockwaves). */
+export function blastHeroes(world: World, x: number, y: number, radius: number, damage: number, color: number): void {
+  world.bus.emit('explosion', { x, y, radius, color, friendly: false });
+  for (const s of world.ships) {
+    if (s.status !== 'active') continue;
+    const d = dist(x, y, s.x, s.y);
+    if (d > radius + s.def.radius) continue;
+    damageShip(world, s, damage * (1 - 0.5 * clamp(d / radius, 0, 1)));
+    const k = 380 / Math.max(1, d);
+    s.vx += (s.x - x) * k;
+    s.vy += (s.y - y) * k;
+  }
+}
+
 export function damageShip(world: World, s: Ship, damage: number): void {
-  if (!s.alive) return;
+  if (s.status !== 'active') return;
   s.hull -= damage;
   s.flash = 0.1;
-  world.bus.emit('shipHit', { x: s.x, y: s.y, damage });
-  if (s.hull <= 0) {
-    s.hull = 0;
-    s.alive = false;
-    world.bus.emit('shipDestroyed', { x: s.x, y: s.y });
-    world.bus.emit('explosion', { x: s.x, y: s.y, radius: 160, color: s.def.color, friendly: true });
-    if (s === world.player) world.outcome = 'lost';
+  const isPlayer = s === world.player;
+  if (isPlayer) {
+    world.stats.damageTaken += damage;
+    world.director.current.damageTaken += damage;
+    world.director.current.hitsTaken++;
   }
+  world.bus.emit('shipHit', { id: s.id, x: s.x, y: s.y, damage });
+  if (s.hull > 0) return;
+
+  s.hull = 0;
+  s.status = 'wrecked';
+  s.alive = false;
+  s.firing = false;
+  s.charge = 0;
+  world.bus.emit('shipDestroyed', { id: s.id, x: s.x, y: s.y, player: isPlayer });
+  world.bus.emit('explosion', { x: s.x, y: s.y, radius: 170, color: s.def.color, friendly: true });
+  if (isPlayer) world.onPlayerDown();
+  else world.bus.emit('comm', { text: `${s.def.name.toUpperCase()} IS DOWN`, priority: 'alert' });
 }

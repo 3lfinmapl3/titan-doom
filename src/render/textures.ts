@@ -13,6 +13,8 @@ export const TEX = {
   streak: 'fx-streak',
   stars: 'fx-stars',
   starsFar: 'fx-stars-far',
+  tech: 'item-tech',
+  capsule: 'item-capsule',
   bg: (i: number) => `bg-${i}`,
   bgTile: (i: number) => `bg-tile-${i}`,
   ship: (id: ShipId, tier = 0) => `ship-${id}-${tier}`,
@@ -29,6 +31,8 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   }
   for (const id of aliens) scene.load.image(TEX.alien(id), `assets/alien_${ALIEN_FILE[id] ?? id}.png`);
   BACKGROUNDS.forEach((name, i) => scene.load.image(TEX.bg(i), `assets/${name}.jpg`));
+  scene.load.image(TEX.tech, 'assets/item_alien_tech.png');
+  scene.load.image(TEX.capsule, 'assets/item_powerup_capsule.png');
 }
 
 function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void): void {

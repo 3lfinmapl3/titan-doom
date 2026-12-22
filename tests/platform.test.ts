@@ -20,7 +20,7 @@ describe('profile save', () => {
   it('round-trips a valid profile', () => {
     const storage = new MemoryStorage();
     const store = createProfileStore(storage);
-    const p = { ...defaultProfile(), bestWave: 12, lastShip: 'hammer' as const };
+    const p = { ...defaultProfile(), level: 12, lastShip: 'hammer' as const };
     store.save(p);
     expect(store.load()).toEqual(p);
   });
@@ -28,10 +28,10 @@ describe('profile save', () => {
   it('rejects an edited save', () => {
     const storage = new MemoryStorage();
     const store = createProfileStore(storage);
-    store.save({ ...defaultProfile(), bestWave: 3 });
+    store.save({ ...defaultProfile(), exp: 3 });
     const key = [...storage.data.keys()][0]!;
-    storage.setItem(key, storage.getItem(key)!.replace('"bestWave":3', '"bestWave":9999'));
-    expect(store.load().bestWave).toBe(0);
+    storage.setItem(key, storage.getItem(key)!.replace('"exp":3', '"exp":9999'));
+    expect(store.load().exp).toBe(0);
   });
 
   it('rejects garbage and wrong shapes', () => {

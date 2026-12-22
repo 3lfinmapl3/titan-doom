@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Brushed-metal plate button with hazard-stripe end caps and a glowing edge.
  * Placeholder look until the themed button pack lands in Milestone 3.
  */

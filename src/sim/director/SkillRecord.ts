@@ -1,0 +1,74 @@
+/**
+ * What the Threat Director remembers about the player between sessions.
+ * Stored inside the checksummed profile save.
+ */
+import { DIRECTOR } from '../../config/difficulty';
+
+export interface SkillRecord {
+  rating: number;
+  uncertainty: number;
+  /** Recent performance scores (0..1), newest last. */
+  history: number[];
+  /** Rating after each judged wave, for plateau detection. */
+  ratingHistory: number[];
+  /** Consecutive waves cleared without a death or revive. */
+  streak: number;
+  judgedWaves: number;
+  /** Pilot Rank: index into tiers x divisions (0 = Cadet III). */
+  rankIndex: number;
+  demoteCount: number;
+  promoProtectLevels: number;
+  failures: number;
+  failStreak: number;
+  rageQuits: number;
+  /** Epoch ms of the last session and the last failure. */
+  lastPlayed: number;
+  lastFailureAt: number;
+  rustWavesLeft: number;
+  /** Levels flown per ship, to soften judging while a ship is new. */
+  shipLevels: Record<string, number>;
+  /** Boss id -> times beaten. */
+  bossBeats: Record<string, number>;
+  lastBossLevel: number;
+}
+
+export const newSkillRecord = (): SkillRecord => ({
+  rating: DIRECTOR.startRating,
+  uncertainty: DIRECTOR.startUncertainty,
+  history: [],
+  ratingHistory: [],
+  streak: 0,
+  judgedWaves: 0,
+  rankIndex: 0,
+  demoteCount: 0,
+  promoProtectLevels: 0,
+  failures: 0,
+  failStreak: 0,
+  rageQuits: 0,
+  lastPlayed: 0,
+  lastFailureAt: 0,
+  rustWavesLeft: 0,
+  shipLevels: {},
+  bossBeats: {},
+  lastBossLevel: 0,
+});
+
+const isNum = (v: unknown, lo = -1e9, hi = 1e13): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+const isNumArray = (v: unknown, max: number): v is number[] => Array.isArray(v) && v.length <= max && v.every((n) => isNum(n));
+const isCountMap = (v: unknown): v is Record<string, number> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length <= 32 && Object.values(v).every((n) => isNum(n, 0, 1e6));
+
+/** Schema check for loaded saves. */
+export function isSkillRecord(v: unknown): v is SkillRecord {
+  if (typeof v !== 'object' || v === null) return false;
+  const r = v as Record<string, unknown>;
+  return (
+    isNum(r.rating, 0, 5000) && isNum(r.uncertainty, 0, 1000) &&
+    isNumArray(r.history, 200) && isNumArray(r.ratingHistory, 200) &&
+    isNum(r.streak, 0) && isNum(r.judgedWaves, 0) && isNum(r.rankIndex, 0, 100) &&
+    isNum(r.demoteCount, 0) && isNum(r.promoProtectLevels, 0) &&
+    isNum(r.failures, 0) && isNum(r.failStreak, 0) && isNum(r.rageQuits, 0) &&
+    isNum(r.lastPlayed, 0) && isNum(r.lastFailureAt, 0) && isNum(r.rustWavesLeft, 0) &&
+    isCountMap(r.shipLevels) && isCountMap(r.bossBeats) && isNum(r.lastBossLevel, 0)
+  );
+}

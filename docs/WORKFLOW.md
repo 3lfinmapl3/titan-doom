@@ -36,6 +36,18 @@ Systems announce what happened on `world.bus` (`alienKilled`, `explosion`,
 HudScene turns them into radio messages and overlays. Audio will subscribe
 the same way in Milestone 3.
 
+## Time control
+`CameraDirector` (render/) sets a time scale each frame: hit-stop (near
+freeze for a few ms), kill cam (0.22× plus zoom toward the kill), victory
+slow-mo (0.3×). BattleScene multiplies the banked simulation time by it.
+The fixed 1/60 s step never changes, only how much time gets banked.
+
+## Level flow
+`combat` (waves, 75% rule) → optional `break` before a boss (ADVANCE) →
+`victory` (slow-mo) → `complete` (hangar doors + results; ADVANCE starts the
+next level). Results are saved to the profile on `levelComplete` and on
+failure, once per level.
+
 ## Ending and restarting
 `shipDestroyed` or `shipLost` sets `world.outcome = 'lost'`. HudScene shows
 the end overlay; RELAUNCH calls `session.restart()`, which saves the profile

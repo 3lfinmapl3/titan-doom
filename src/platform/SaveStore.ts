@@ -2,8 +2,9 @@
  * Versioned, checksummed local save.
  *
  * Saves are wrapped as `{ v, data, sum }`. On load the checksum and a schema
- * validator both have to pass, otherwise the default is used. Nothing from
- * storage is ever executed or trusted as-is.
+ * validator both have to pass, otherwise the default is used. Older versions
+ * go through `migrate` first. Nothing from storage is ever executed or
+ * trusted as-is.
  *
  * The checksum catches corruption and casual edits; it is not cryptographic
  * protection (an offline game can't keep a secret key from its own player).
@@ -17,6 +18,8 @@ export interface KeyValueStorage {
 }
 
 export type Validator<T> = (data: unknown) => data is T;
+/** Upgrades data saved by an older version; returns null if it can't. */
+export type Migrator = (fromVersion: number, data: unknown) => unknown;
 
 interface Envelope {
   v: number;
@@ -35,6 +38,7 @@ export function checksum(text: string): string {
 }
 
 const SALT = 'titan-doom/save';
+const MAX_BYTES = 1_000_000;
 
 export class SaveStore<T> {
   constructor(
@@ -43,6 +47,7 @@ export class SaveStore<T> {
     private readonly version: number,
     private readonly validate: Validator<T>,
     private readonly makeDefault: () => T,
+    private readonly migrate?: Migrator,
   ) {}
 
   load(): T {
@@ -52,16 +57,20 @@ export class SaveStore<T> {
     } catch {
       return this.makeDefault();
     }
-    if (!raw || raw.length > 1_000_000) return this.makeDefault();
+    if (!raw || raw.length > MAX_BYTES) return this.makeDefault();
 
     try {
       const env = JSON.parse(raw) as Partial<Envelope>;
-      if (typeof env !== 'object' || env === null || env.v !== this.version || typeof env.sum !== 'string') {
+      if (typeof env !== 'object' || env === null || typeof env.v !== 'number' || typeof env.sum !== 'string') {
         return this.makeDefault();
       }
-      const body = JSON.stringify(env.data);
-      if (checksum(SALT + this.version + body) !== env.sum) return this.makeDefault();
-      return this.validate(env.data) ? env.data : this.makeDefault();
+      if (checksum(SALT + env.v + JSON.stringify(env.data)) !== env.sum) return this.makeDefault();
+      let data = env.data;
+      if (env.v !== this.version) {
+        if (!this.migrate || env.v > this.version) return this.makeDefault();
+        data = this.migrate(env.v, data);
+      }
+      return this.validate(data) ? data : this.makeDefault();
     } catch {
       return this.makeDefault();
     }

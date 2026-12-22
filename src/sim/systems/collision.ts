@@ -1,22 +1,34 @@
 /**
  * Resolves projectile hits and alien contact attacks.
+ *
+ * Special projectiles:
+ * - Arc bolts chain to nearby aliens; more jumps the closer to the Tempest they hit.
+ * - Breaker rounds plough through small aliens and ricochet off big ones
+ *   (up to 5 times), dealing % of max hull, then end with a blast.
+ * - Ricochet power-up: a shot bounces once to the next alien.
+ * - Napalm bursts on contact.
  */
 import { dist, dist2 } from '../../core/math';
-import { damageAlien, damageShip, explode } from '../combat';
+import { damageAlien, damageShip, explode, type HitProps } from '../combat';
 import { nearestAlien } from '../queries';
 import type { Alien, Projectile } from '../types';
 import type { StepContext, System, World } from '../World';
+import { onExpire } from './projectiles';
 
 /** Extra chain jumps for arc bolts that hit early (i.e. close to the Tempest). */
 const ARC_CLOSE_BONUS = 3;
+/** Alien shots passing this close to the player without hitting count as dodged. */
+const NEAR_MISS = 70;
 
-function hitProps(p: Projectile, damage = p.damage) {
+function hitProps(p: Projectile, damage = p.damage): HitProps {
   // "From" point is slightly behind the projectile along its travel, so the
   // shield check and push use the direction the shot came from.
   const sp = Math.max(1, Math.hypot(p.vx, p.vy));
   return {
     damage, knockback: p.knockback, spin: p.spin, stagger: p.stagger,
     fromX: p.x - (p.vx / sp) * 40, fromY: p.y - (p.vy / sp) * 40,
+    ignoresShield: p.ignoresShield, shieldBreak: p.shieldBreak, burn: p.burn, emp: p.emp,
+    sourceId: p.ownerId, heavy: p.kind === 'breaker' || p.kind === 'hellfire',
   };
 }
 
@@ -33,65 +45,133 @@ function chainLightning(world: World, p: Projectile, first: Alien): void {
     damage *= 0.85;
     hit.push(next.id);
     points.push({ x: next.x, y: next.y });
-    damageAlien(world, next, { damage, knockback: p.knockback * 0.6, spin: p.spin, stagger: p.stagger, fromX: from.x, fromY: from.y });
+    damageAlien(world, next, {
+      damage, knockback: p.knockback * 0.6, spin: p.spin, stagger: p.stagger, fromX: from.x, fromY: from.y,
+      emp: p.emp, sourceId: p.ownerId,
+    });
     from = next;
   }
   world.bus.emit('arc', { points });
 }
 
+/** Sends a projectile toward the nearest alien it hasn't hit yet. Returns false if none. */
+function bounce(world: World, p: Projectile, from: Alien): boolean {
+  const next = nearestAlien(world.aliens, from.x, from.y, 700, p.hitIds);
+  if (!next) return false;
+  const speed = Math.max(600, Math.hypot(p.vx, p.vy));
+  const a = Math.atan2(next.y - p.y, next.x - p.x);
+  p.vx = Math.cos(a) * speed;
+  p.vy = Math.sin(a) * speed;
+  p.targetId = next.id;
+  p.life = Math.max(p.life, 0.8);
+  return true;
+}
+
+function breakerHit(world: World, p: Projectile, a: Alien): void {
+  const pct = p.percent!;
+  const share = a.def.boss ? pct.boss : a.def.big || a.def.mass >= 1.3 ? pct.big : pct.small;
+  damageAlien(world, a, hitProps(p, a.maxHull * share));
+  world.bus.emit('hitStop', { ms: 35 });
+  const tough = a.def.boss || a.def.big || a.def.mass >= 1.3;
+  if (!tough) return; // ploughs straight through small aliens
+  if (p.bounces > 0 && bounce(world, p, a)) {
+    p.bounces--;
+    return;
+  }
+  // Last impact: finishing blast for an extra 2%.
+  if (a.alive) damageAlien(world, a, { ...hitProps(p, a.maxHull * 0.02), knockback: 0 });
+  explode(world, p.x, p.y, 150, 25, 0xff9a3c, true, p.ownerId);
+  p.life = 0;
+}
+
 export class CollisionSystem implements System {
   update(world: World, _ctx: StepContext): void {
-    const player = world.player;
-
     for (const p of world.projectiles) {
       if (p.life <= 0) continue;
+      if (p.team === 'alien') this.alienShot(world, p);
+      else this.heroShot(world, p);
+    }
+    this.contacts(world);
+  }
 
-      if (p.team === 'alien') {
-        if (player.alive && dist2(p.x, p.y, player.x, player.y) < (p.radius + player.def.radius * 0.8) ** 2) {
-          damageShip(world, player, p.damage);
-          p.life = 0;
-        }
-        continue;
+  private alienShot(world: World, p: Projectile): void {
+    for (const s of world.ships) {
+      if (s.status !== 'active') continue;
+      const r = p.radius + s.def.radius * 0.8;
+      const d2 = dist2(p.x, p.y, s.x, s.y);
+      if (d2 < r * r) {
+        damageShip(world, s, p.damage);
+        p.life = 0;
+        return;
       }
-
-      for (const a of world.aliens) {
-        if (!a.alive || a.phase !== 'active' || p.hitIds.includes(a.id)) continue;
-        if (dist2(p.x, p.y, a.x, a.y) > (p.radius + a.def.radius) ** 2) continue;
-
-        p.hitIds.push(a.id);
-        damageAlien(world, a, hitProps(p));
-        if (p.kind === 'arc') chainLightning(world, p, a);
-        if (p.splash > 0) explode(world, p.x, p.y, p.splash, p.damage * 0.6, 0xffd23c, true);
-
-        if (p.pierceLeft > 0) p.pierceLeft--;
-        else {
-          p.life = 0;
-          break;
-        }
+      // Near miss on the player: tracked once per shot for the evasion score.
+      if (s === world.player && d2 < (r + NEAR_MISS) ** 2 && !p.hitIds.includes(-1)) {
+        p.hitIds.push(-1);
+        world.director.current.nearMisses++;
       }
     }
+  }
 
-    // Contact attacks: dashers, swarmers, stalkers and tanks hurt by touching.
-    if (!player.alive) return;
+  private heroShot(world: World, p: Projectile): void {
+    if (p.kind === 'bomb' || p.kind === 'stormOrb') return; // area weapons resolve elsewhere
+    for (const a of world.aliens) {
+      if (!a.alive || a.phase !== 'active' || p.hitIds.includes(a.id)) continue;
+      if (dist2(p.x, p.y, a.x, a.y) > (p.radius + a.def.radius) ** 2) continue;
+      // Accuracy: a player projectile counts once, on its first hit.
+      if (p.hitIds.length === 0 && p.ownerId === world.player.id) world.stats.shotsHit++;
+      p.hitIds.push(a.id);
+
+      if (p.kind === 'breaker') {
+        breakerHit(world, p, a);
+        if (p.life <= 0) return;
+        continue;
+      }
+      if (p.kind === 'napalm') {
+        onExpire(world, p);
+        return;
+      }
+
+      damageAlien(world, a, hitProps(p));
+      if (p.kind === 'arc') chainLightning(world, p, a);
+      if (p.splash > 0) explode(world, p.x, p.y, p.splash, p.damage * 0.6, p.kind === 'hellfire' ? 0xff7a3c : 0xffd23c, true, p.ownerId);
+
+      if (p.pierceLeft > 0) {
+        p.pierceLeft--;
+        continue;
+      }
+      if (p.bounces > 0 && bounce(world, p, a)) {
+        p.bounces--;
+        return;
+      }
+      p.life = 0;
+      return;
+    }
+  }
+
+  /** Dashers, swarmers, stalkers and tanks hurt by touching any hero ship. */
+  private contacts(world: World): void {
     for (const a of world.aliens) {
       if (!a.alive || a.phase !== 'active' || a.def.damage <= 0) continue;
-      const reach = a.def.radius + player.def.radius * 0.85;
-      const d = dist(a.x, a.y, player.x, player.y);
-      if (d > reach) continue;
       const dashing = a.actionState === 'dash';
-      const melee = a.def.behaviour === 'swarmer' || a.def.behaviour === 'stalker' || a.def.behaviour === 'tank' || dashing;
+      const b = a.def.behaviour;
+      const melee = b === 'swarmer' || b === 'stalker' || b === 'tank' || b === 'warlord' || dashing;
       if (!melee || (!dashing && a.attackTimer > 0)) continue;
-
-      damageShip(world, player, a.def.damage);
-      a.attackTimer = a.def.attackCooldown;
-      if (dashing) a.actionState = 'idle';
-      // Bounce apart so contact damage isn't applied every frame.
-      const nx = (a.x - player.x) / Math.max(1, d);
-      const ny = (a.y - player.y) / Math.max(1, d);
-      a.vx += nx * 320 / a.def.mass;
-      a.vy += ny * 320 / a.def.mass;
-      player.vx -= nx * 160;
-      player.vy -= ny * 160;
+      for (const s of world.ships) {
+        if (s.status !== 'active') continue;
+        const d = dist(a.x, a.y, s.x, s.y);
+        if (d > a.def.radius + s.def.radius * 0.85) continue;
+        damageShip(world, s, a.def.damage);
+        a.attackTimer = a.def.attackCooldown;
+        if (dashing) a.actionState = 'idle';
+        // Bounce apart so contact damage isn't applied every frame.
+        const nx = (a.x - s.x) / Math.max(1, d);
+        const ny = (a.y - s.y) / Math.max(1, d);
+        a.vx += (nx * 320) / a.def.mass;
+        a.vy += (ny * 320) / a.def.mass;
+        s.vx -= nx * 160;
+        s.vy -= ny * 160;
+        break;
+      }
     }
   }
 }

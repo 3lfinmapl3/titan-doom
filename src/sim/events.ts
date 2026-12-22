@@ -3,24 +3,45 @@
  * these instead of reaching into the simulation.
  */
 import type { AlienId } from '../config/aliens';
-import type { WeaponKind } from '../config/ships';
-import type { EntityId, Team } from './types';
+import type { DropKind, PowerUpKind } from '../config/powerups';
+import type { HeavyKind, ShipId } from '../config/ships';
+import type { EntityId, ProjectileKind, Team } from './types';
+
+export type KillCamReason = 'boss' | 'lastKill' | 'multiKill' | 'bigKill';
 
 export interface SimEvents {
-  shotFired: { team: Team; kind: WeaponKind | 'spore' | 'laser'; x: number; y: number; angle: number };
+  shotFired: { team: Team; kind: ProjectileKind; x: number; y: number; angle: number; shipId: EntityId | null };
+  heavyFired: { kind: HeavyKind; x: number; y: number; angle: number; shipId: EntityId };
   alienHit: { id: EntityId; x: number; y: number; damage: number; shielded: boolean };
-  alienKilled: { id: EntityId; type: AlienId; x: number; y: number; radius: number; color: number };
+  alienKilled: { id: EntityId; type: AlienId; x: number; y: number; radius: number; color: number; byPlayer: boolean; boss: boolean };
   explosion: { x: number; y: number; radius: number; color: number; /** true = only hurt aliens */ friendly: boolean };
   arc: { points: { x: number; y: number }[] };
+  beam: { x1: number; y1: number; x2: number; y2: number; width: number; color: number };
   heal: { fromX: number; fromY: number; toX: number; toY: number };
-  shipHit: { x: number; y: number; damage: number };
-  shipDestroyed: { x: number; y: number };
+  shipHit: { id: EntityId; x: number; y: number; damage: number };
+  shipDestroyed: { id: EntityId; x: number; y: number; player: boolean };
   portalOpened: { id: EntityId; x: number; y: number };
   waveStarted: { wave: number; count: number };
   waveCleared: { wave: number };
+  levelStarted: { level: number; waves: number; boss: string | null };
+  levelComplete: { level: number };
+  breakStarted: { reason: 'boss' | 'start' };
+  bossArrived: { name: string; intro: string };
   signalWarning: { secondsLeft: number };
   signalRestored: Record<string, never>;
-  shipLost: { x: number; y: number };
+  shipLost: { id: EntityId; x: number; y: number };
+  shipCalled: { id: EntityId; ship: ShipId; emergency: boolean };
+  shipArrived: { id: EntityId };
+  shipDocked: { id: EntityId };
+  takeover: { id: EntityId; ship: ShipId };
+  revived: { id: EntityId; paid: boolean };
+  dropSpawned: { id: EntityId; kind: DropKind; x: number; y: number };
+  pickedUp: { kind: DropKind; x: number; y: number };
+  powerUpEnded: { kind: PowerUpKind };
+  /** Kill cam cue: the scene decides whether to play it (cooldown, settings). */
+  killCam: { x: number; y: number; reason: KillCamReason };
+  /** Tiny freeze for heavy impacts, in real milliseconds. */
+  hitStop: { ms: number };
   /** Short radio message for the comm panel. */
   comm: { text: string; priority: 'info' | 'alert' };
 }

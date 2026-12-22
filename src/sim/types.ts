@@ -3,7 +3,8 @@
  * Systems in sim/systems read and write these; renderers only read them.
  */
 import type { AlienDef } from '../config/aliens';
-import type { ShipDef, WeaponKind } from '../config/ships';
+import type { DropKind, PowerUpKind } from '../config/powerups';
+import type { HeavyKind, ShipDef, WeaponKind } from '../config/ships';
 
 export type EntityId = number;
 
@@ -22,12 +23,34 @@ export interface Body {
   flash: number;
 }
 
+/**
+ * Where a ship is:
+ * - docked: at the station, repairing; can be called in
+ * - inbound / returning: flying in or out (can't shoot or be hit)
+ * - active: in the fight
+ * - wrecked: destroyed this level; needs repair before it can fly again
+ * - scrapped: lost out of comms range; gone for good
+ */
+export type ShipStatus = 'docked' | 'inbound' | 'active' | 'returning' | 'wrecked' | 'scrapped';
+
 export interface Ship extends Body {
   def: ShipDef;
+  status: ShipStatus;
+  /** Wants to fire this step (set by player input or companion AI). */
+  firing: boolean;
   fireTimer: number;
-  /** Where the guns point; follows the auto-aim target. */
+  /** 0..1 heavy-shot charge, and seconds until charging is allowed again. */
+  charge: number;
+  heavyCooldown: number;
+  /** Where the guns point; follows the target. */
   aim: number;
   targetId: EntityId | null;
+  /** Flight path for inbound/returning: from, to, progress 0..1. */
+  travel: { fromX: number; fromY: number; toX: number; toY: number; t: number; seconds: number } | null;
+  /** Called in by an emergency (affects Send back lock). */
+  emergency: boolean;
+  /** Formation slot index for companions. */
+  slot: number;
 }
 
 export type AlienPhase = 'warping' | 'active';
@@ -41,21 +64,40 @@ export interface Alien extends Body {
   stagger: number;
   /** Angular velocity from hits, radians/s; decays. */
   spin: number;
-  /** Wave this alien was spawned for; null for split-offs. */
+  /** Wave this alien was spawned for; null for split-offs and boss spawns. */
   waveId: number | null;
   /** Generic per-behaviour timer (dash windup, telegraph...). */
   actionTimer: number;
   actionState: 'idle' | 'windup' | 'dash';
   /** 0..1 cloak visibility. */
   visibility: number;
+  /** Burning: seconds left and damage per second. Burning aliens can't be healed. */
+  burn: number;
+  burnDps: number;
+  /** EMP seconds left: no healing beams, no shield. */
+  emp: number;
+  /** Ship this alien is attacking. */
+  targetId: EntityId | null;
+  /** Re-pick target countdown. */
+  retarget: number;
+  /** Counts toward the 4-hunter cap that always chase the player. */
+  hunter: boolean;
+  /** Fleeing back to friends; seconds left before it regroups and returns. */
+  fleeing: number;
+  /** Juggernaut proximity bomb armed (hull at or below 10%). */
+  armed: boolean;
+  /** Seconds since spawn (for boss timers). */
+  age: number;
 }
 
 export type Team = 'hero' | 'alien';
+export type ProjectileKind = WeaponKind | 'spore' | 'laser' | 'hellfire' | 'breaker' | 'napalm' | 'bomb' | 'stormOrb';
 
 export interface Projectile {
   id: EntityId;
   team: Team;
-  kind: WeaponKind | 'spore' | 'laser';
+  ownerId: EntityId | null;
+  kind: ProjectileKind;
   x: number;
   y: number;
   vx: number;
@@ -73,6 +115,17 @@ export interface Projectile {
   knockback: number;
   spin: number;
   stagger: number;
+  burn: { dps: number; seconds: number } | null;
+  emp: number;
+  ignoresShield: boolean;
+  /** Times this projectile may bounce to a new target after a hit. */
+  bounces: number;
+  /** Breaker round: % of max hull per hit (small / big / boss). */
+  percent: { small: number; big: number; boss: number } | null;
+  /** Shield damage multiplier (Hammer's shield breaker). */
+  shieldBreak: number;
+  /** Storm orb zap timer. */
+  zapTimer: number;
   /** Aliens already hit by this projectile (for piercing shots). */
   hitIds: EntityId[];
 }
@@ -87,20 +140,89 @@ export interface Portal {
   duration: number;
 }
 
+/** Burning ground left by napalm. Hurts aliens only. */
+export interface FirePool {
+  id: EntityId;
+  x: number;
+  y: number;
+  radius: number;
+  dps: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface Drop {
+  id: EntityId;
+  kind: DropKind;
+  x: number;
+  y: number;
+  life: number;
+}
+
 export interface WaveState {
   number: number;
   /** Aliens spawned for this wave. */
   total: number;
   killed: number;
-  /** True once the next wave has been triggered by the 75% rule. */
+  /** True once the next wave has been queued by the 75% rule. */
   advanced: boolean;
-  /** Countdown to the next wave when nothing is alive, seconds; <0 = not counting. */
+  /** Countdown to the next wave; <0 = not counting. */
   gapTimer: number;
+}
+
+export type LevelPhase = 'combat' | 'break' | 'victory' | 'complete' | 'failed';
+
+export interface LevelState {
+  number: number;
+  waves: number;
+  /** Boss scheduled for this level's final wave, if any. */
+  boss: { id: string; tier: number } | null;
+  phase: LevelPhase;
+  /** Countdown in 'victory' (slow-mo) before 'complete'. */
+  timer: number;
+  /** Why the break is happening ('boss' before a boss wave). */
+  breakReason: 'boss' | 'start' | null;
+}
+
+export interface SquadState {
+  meter: number;
+  /** Ship ids queued by the player this step. */
+  callRequests: EntityId[];
+  sendBackRequests: EntityId[];
+  sendBackAll: boolean;
+  /** Emergency calls used this level, and whether the trigger is re-armed. */
+  emergenciesThisLevel: number;
+  emergencyArmed: boolean;
+  /** The current emergency already escalated to calling everyone. */
+  emergencyEscalated: boolean;
+  /** Send back is locked after an emergency until the player recovers. */
+  sendBackLocked: boolean;
+}
+
+export interface ReviveState {
+  freeLeft: number;
+  /** Seconds until a pending revive flies the ship back in. */
+  pending: number;
+  /** Set when the player must choose (paid revive / take over / abort). */
+  decision: { canPay: boolean; takeoverId: EntityId | null } | null;
 }
 
 export interface SignalState {
   /** Seconds left before the ship is lost; null when in range. */
   secondsLeft: number | null;
+}
+
+export interface BattleStats {
+  kills: number;
+  shotsFired: number;
+  shotsHit: number;
+  damageTaken: number;
+  bestMultiKill: number;
+  revivesUsed: number;
+  shipsLost: number;
+  expEarned: number;
+  techEarned: number;
+  startTime: number;
 }
 
 /** Visible part of the world, supplied by the camera each frame. */
@@ -120,3 +242,7 @@ export interface ControlIntent {
 }
 
 export type BattleOutcome = 'running' | 'lost';
+
+export type { PowerUpKind };
+
+export type { HeavyKind };

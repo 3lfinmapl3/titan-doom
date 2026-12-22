@@ -56,11 +56,22 @@ export class EffectsRenderer {
       bus.on('alienKilled', (e) => this.alienKilled(e)),
       bus.on('alienHit', (e) => this.burst(e.x, e.y, e.shielded ? 0xffc070 : 0xffffff, e.shielded ? 5 : 3, 0.6)),
       bus.on('shipHit', (e) => {
+        if (e.id !== world.player.id) return this.burst(e.x, e.y, 0xff5050, 4, 0.6);
         this.burst(e.x, e.y, 0xff5050, 6, 0.8);
         this.shake(80, 0.004);
       }),
       bus.on('arc', (e) => this.addLine(jagged(e.points), 0xd2b0ff, 5, 0.22)),
       bus.on('heal', (e) => this.addLine([{ x: e.fromX, y: e.fromY }, { x: e.toX, y: e.toY }], 0x3dffc5, 3, 0.35)),
+      bus.on('beam', (e) => {
+        this.addLine([{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }], e.color, e.width * 0.6, 0.4);
+        this.shake(220, 0.01);
+      }),
+      bus.on('pickedUp', (e) => this.burst(e.x, e.y, 0xffffff, 18, 1)),
+      bus.on('heavyFired', (e) => {
+        this.burst(e.x + Math.cos(e.angle) * 40, e.y + Math.sin(e.angle) * 40, 0xffffff, 14, 1);
+        this.shake(120, 0.005);
+      }),
+      bus.on('shipDestroyed', () => this.shake(300, 0.012)),
     );
     scene.events.once('shutdown', () => this.unsubscribe.forEach((u) => u()));
   }

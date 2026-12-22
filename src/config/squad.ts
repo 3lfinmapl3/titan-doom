@@ -1,0 +1,34 @@
+/**
+ * Squad command, revives and emergency calls.
+ */
+
+/** Companions allowed in the arena at once (the player's ship not included). */
+export const MAX_COMPANIONS = 4;
+
+/** Seconds a called ship takes to fly in, and to fly back out. */
+export const ARRIVAL_SECONDS = 2.5;
+export const DEPART_SECONDS = 2.0;
+
+/** Command meter: 0..100. Kills fill it, calls spend it. Emergency calls are free. */
+export const COMMAND_MAX = 100;
+export const COMMAND_START = 40;
+export const COMMAND_CALL_COST = 30;
+/** Meter gained per kill = alien threat cost x this (at least 2). */
+export const COMMAND_PER_COST = 4;
+
+/** Docked ships repair this share of max hull per second. Wrecked ships don't. */
+export const DOCK_REPAIR_PER_SECOND = 0.02;
+
+/** Emergency auto-call thresholds (player hull fraction). */
+export const EMERGENCY_ONE = 0.15;
+export const EMERGENCY_ALL = 0.05;
+/** After an emergency call, Send back is locked until the player is above this hull fraction. */
+export const SEND_BACK_UNLOCK = 0.5;
+
+/** Revives per level; after that each one costs Alien Tech. */
+export const FREE_REVIVES = 3;
+export const REVIVE_TECH_COST = 1;
+export const REVIVE_HULL = 0.6;
+
+/** Formation: companions hold slots on a ring around the player. */
+export const FORMATION_RADIUS = 190;

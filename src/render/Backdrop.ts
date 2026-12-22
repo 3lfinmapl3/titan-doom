@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Parallax space backdrop: a painted nebula far away plus two star layers.
  * Fixed to the camera; layers scroll at different rates to give depth.
  */

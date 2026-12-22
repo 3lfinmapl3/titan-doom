@@ -1,6 +1,17 @@
 # Threat Director
 
-Status: **proposal, awaiting sign-off**
+Status: **v1 implemented in Milestone 2** (`src/sim/director/`, tuning in
+`src/config/difficulty.ts`, tests in `tests/director.test.ts`).
+
+Implementation notes vs this proposal:
+- Component scores are absolute (0..1 from the wave's facts). They're
+  compared with the player's *expected* performance at their rating, which
+  supplies the "judge experienced players harder" part.
+- Signals not yet wired: rage-quit detection (needs the app-close hook in
+  Milestone 3), panic input, pre-retry shopping (needs the Store), session-end
+  trends. Their slots exist in the skill record.
+- Mode bounds as built: Learner -60%..+10%, Adaptive -30%..+30%,
+  Lieutenant -10%..+30%, Commander 0..+40%.
 
 The Threat Director (TD) is the service that watches how the player is doing,
 estimates their real skill, and tunes the fight to match. It also drives Pilot

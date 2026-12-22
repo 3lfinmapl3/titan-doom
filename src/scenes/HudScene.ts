@@ -1,34 +1,55 @@
 /**
  * HudScene: screen-space layer over the battle.
  *
- * Owns the touch controls (joystick, FIRE), hull and wave readouts, the comm
- * panel, edge pointers, the SIGNAL LOST countdown, and the pause and
- * game-over overlays. Reads the world through the BattleSession; changes it only
- * through session methods (pause, restart).
+ * Owns the touch controls (joystick, FIRE, COMMAND, SEND BACK), the readouts
+ * (hull, revives, power-ups, level/wave, rank, Alien Tech), the comm panel,
+ * edge pointers, the SIGNAL LOST countdown, and every overlay: pause and
+ * settings, the pre-boss break (ADVANCE), the ship-down decision, and the
+ * results / failure screens behind the hangar doors.
+ *
+ * Reads the world through the BattleSession and changes it only through the
+ * World's command methods and session methods.
  */
 import Phaser from 'phaser';
+import { MODE_ORDER, MODES } from '../config/difficulty';
 import { COLORS, FONT, HUD_DEPTH } from '../config/display';
-import { SHIP_ORDER, SHIPS } from '../config/ships';
+import { POWERUPS } from '../config/powerups';
+import { SHIPS } from '../config/ships';
+import { REVIVE_TECH_COST } from '../config/squad';
 import { FireButton } from '../input/FireButton';
 import { VirtualJoystick } from '../input/VirtualJoystick';
+import { availableShips } from '../platform/profile';
+import { CommandMenu } from '../ui/CommandMenu';
 import { CommPanel } from '../ui/CommPanel';
+import { Doors } from '../ui/Doors';
 import { EdgePointers } from '../ui/EdgePointers';
 import { MetalButton } from '../ui/MetalButton';
 import type { BattleSession } from './BattleSession';
+
+/** EXP cost to repair one wrecked companion from the results screen. */
+const QUICK_REPAIR_EXP = 30;
+
+type OverlayKind = 'pause' | 'decision' | 'results' | 'failed';
 
 export class HudScene extends Phaser.Scene {
   private session!: BattleSession;
   private joystick!: VirtualJoystick;
   private fire!: FireButton;
+  private command!: CommandMenu;
   private comm!: CommPanel;
   private pointers!: EdgePointers;
   private hull!: Phaser.GameObjects.Graphics;
   private shipLabel!: Phaser.GameObjects.Text;
-  private waveLabel!: Phaser.GameObjects.Text;
+  private statusLabel!: Phaser.GameObjects.Text;
+  private buffLabel!: Phaser.GameObjects.Text;
+  private levelLabel!: Phaser.GameObjects.Text;
   private signalText!: Phaser.GameObjects.Text;
   private pauseBtn!: Phaser.GameObjects.Text;
+  private advanceBtn: MetalButton | null = null;
   private overlay: Phaser.GameObjects.Container | null = null;
-  private ended = false;
+  private overlayKind: OverlayKind | null = null;
+  private doors: Doors | null = null;
+  private failLatch = 0;
 
   constructor() {
     super('hud');
@@ -36,19 +57,29 @@ export class HudScene extends Phaser.Scene {
 
   create(session: BattleSession): void {
     this.session = session;
-    this.ended = false;
     this.overlay = null;
+    this.overlayKind = null;
+    this.advanceBtn = null;
+    this.doors = null;
+    this.failLatch = 0;
     this.input.addPointer(3);
+    const world = session.world;
 
     this.pointers = new EdgePointers(this, HUD_DEPTH.pointers);
     this.joystick = new VirtualJoystick(this, HUD_DEPTH.controls);
-    this.fire = new FireButton(this, HUD_DEPTH.controls);
+    this.fire = new FireButton(this, HUD_DEPTH.controls, () => ({
+      charge: world.player.charge, cooldown: Math.max(0, world.player.heavyCooldown), name: world.player.def.heavy.name,
+    }));
+    this.command = new CommandMenu(this, world, HUD_DEPTH.controls);
     session.input.add(this.joystick);
     session.input.add(this.fire);
 
+    const text = (size: number, color: string = COLORS.uiText) => this.add.text(0, 0, '', { fontFamily: FONT, fontSize: `${size}px`, color }).setDepth(HUD_DEPTH.panels);
     this.hull = this.add.graphics().setDepth(HUD_DEPTH.panels);
-    this.shipLabel = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '24px', color: COLORS.uiText }).setDepth(HUD_DEPTH.panels);
-    this.waveLabel = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '26px', color: COLORS.uiText }).setOrigin(1, 0).setDepth(HUD_DEPTH.panels);
+    this.shipLabel = text(24);
+    this.statusLabel = text(18, COLORS.uiDim);
+    this.buffLabel = text(20, COLORS.warn);
+    this.levelLabel = text(24).setOrigin(1, 0).setAlign('right');
     this.signalText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '64px', color: COLORS.warn, align: 'center' })
       .setOrigin(0.5).setDepth(HUD_DEPTH.overlay).setVisible(false);
     this.pauseBtn = this.add.text(0, 0, 'II', { fontFamily: FONT, fontSize: '44px', color: COLORS.uiText })
@@ -56,126 +87,339 @@ export class HudScene extends Phaser.Scene {
     this.pauseBtn.on('pointerup', () => this.openPause());
 
     this.comm = new CommPanel(this, HUD_DEPTH.panels);
-    const bus = session.world.bus;
+    const bus = world.bus;
     const offs = [
       bus.on('comm', (m) => this.comm.say(m.text, m.priority === 'alert')),
-      bus.on('shipDestroyed', () => this.time.delayedCall(900, () => this.showEnd('SHIP DESTROYED'))),
-      bus.on('shipLost', () => this.time.delayedCall(600, () => this.showEnd('SIGNAL LOST'))),
+      bus.on('levelComplete', () => this.time.delayedCall(200, () => this.showResults())),
     ];
     this.events.once('shutdown', () => offs.forEach((off) => off()));
-
-    this.input.keyboard?.on('keydown-ESC', () => (this.session.paused ? this.closePause() : this.openPause()));
+    this.input.keyboard?.on('keydown-ESC', () => (this.overlayKind === 'pause' ? this.closePause() : this.openPause()));
 
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout();
-    this.comm.say(`${SHIPS[session.world.player.def.id].name.toUpperCase()} ONLINE. HOSTILES INBOUND.`, false);
   }
 
   /** Called by the platform layer when the app is backgrounded. */
   pauseFromSystem(): void {
-    if (!this.ended && !this.session.paused) this.openPause();
+    if (!this.overlay) this.openPause();
   }
 
   /** Android back button. Returns 'exit' only when there's nothing left to close. */
   handleBack(): 'exit' | 'handled' {
-    if (this.ended) return 'exit';
-    if (this.session.paused) this.closePause();
-    else this.openPause();
+    if (this.overlayKind === 'pause') this.closePause();
+    else if (!this.overlay) this.openPause();
+    else if (this.overlayKind === 'failed') return 'exit';
     return 'handled';
   }
 
-  override update(_t: number, deltaMs: number): void {
+  override update(time: number, deltaMs: number): void {
+    const t = time / 1000;
     const dt = deltaMs / 1000;
-    this.comm.update(dt);
     const { world, camera } = this.session;
     const { width, height } = this.scale;
 
+    this.comm.update(dt);
+    this.fire.update(t);
+    this.command.update(t);
     this.pointers.draw(world, camera.worldView, width, height);
-    this.drawHull(world.player.hull / world.player.maxHull);
-    this.waveLabel.setText(`WAVE ${world.wave.number}   KILLS ${world.kills}`);
+    this.drawReadouts();
 
     const s = world.signal.secondsLeft;
     this.signalText.setVisible(s !== null && world.outcome === 'running');
     if (s !== null) this.signalText.setText(`SIGNAL LOST IN ${Math.ceil(s)}\nRETURN TO COMMS RANGE`);
+
+    // Phase-driven UI.
+    this.toggleAdvance(world.level.phase === 'break');
+    if (world.revive.decision && !this.overlay) this.showDecision();
+    if (world.outcome === 'lost' && this.overlayKind !== 'failed') {
+      this.failLatch += dt;
+      if (this.failLatch > 0.9) this.showFailed();
+    }
   }
 
   private layout(): void {
     const { width, height } = this.scale;
     this.joystick.layout(width, height);
     this.fire.layout(width, height);
+    this.command.layout(width, height);
     this.comm.layout(width);
-    this.shipLabel.setPosition(40, 30);
-    this.waveLabel.setPosition(width - 120, 34);
+    this.shipLabel.setPosition(40, 26);
+    this.statusLabel.setPosition(40, 98);
+    this.buffLabel.setPosition(40, 126);
+    this.levelLabel.setPosition(width - 120, 26);
     this.pauseBtn.setPosition(width - 60, 52);
     this.signalText.setPosition(width / 2, height * 0.38);
+    this.advanceBtn?.setPosition(width / 2, height - 120);
     this.overlay?.setPosition(width / 2, height / 2);
   }
 
-  private drawHull(frac: number): void {
+  private drawReadouts(): void {
+    const w = this.session.world;
+    const p = w.player;
     const g = this.hull;
-    const w = 380;
-    const k = Phaser.Math.Clamp(frac, 0, 1);
+    const k = Phaser.Math.Clamp(p.hull / p.maxHull, 0, 1);
+    const barW = 380;
     g.clear();
-    g.fillStyle(0x000000, 0.5).fillRoundedRect(40, 68, w, 22, 6);
-    g.fillStyle(k > 0.3 ? COLORS.hullGood : COLORS.hullLow, 0.95).fillRoundedRect(42, 70, (w - 4) * k, 18, 5);
-    g.lineStyle(2, 0xbfeaff, 0.6).strokeRoundedRect(40, 68, w, 22, 6);
-    const p = this.session.world.player.def;
-    this.shipLabel.setText(`${p.name.toUpperCase()}  ·  ${p.role.toUpperCase()}`);
+    g.fillStyle(0x000000, 0.5).fillRoundedRect(40, 64, barW, 22, 6);
+    g.fillStyle(k > 0.3 ? COLORS.hullGood : COLORS.hullLow, 0.95).fillRoundedRect(42, 66, (barW - 4) * k, 18, 5);
+    g.lineStyle(2, 0xbfeaff, 0.6).strokeRoundedRect(40, 64, barW, 22, 6);
+
+    this.shipLabel.setText(`${p.def.name.toUpperCase()}  ·  ${p.def.role.toUpperCase()}`);
+    const revives = w.revive.freeLeft > 0 ? `REVIVES ${w.revive.freeLeft}` : 'NO FREE REVIVES';
+    this.statusLabel.setText(`${revives}   ·   ALIEN TECH ${Math.floor(w.tech)}`);
+    const buffs = [...w.buffs].map(([kind, secs]) => `${POWERUPS[kind].glyph} ${Math.ceil(secs)}s`).join('   ');
+    this.buffLabel.setText(buffs);
+
+    const totalWaves = w.level.waves + (w.level.boss ? 1 : 0);
+    const rank = w.director.rank.label.toUpperCase();
+    this.levelLabel.setText(`LEVEL ${w.level.number}  ·  WAVE ${Math.min(w.wave.number, totalWaves)}/${totalWaves}\n${rank}`);
   }
 
-  private openPause(): void {
-    if (this.overlay || this.ended) return;
-    this.session.setPaused(true);
-    const profile = this.session.profile;
-    const current = this.session.world.player.def.id;
-    const nextShip = SHIP_ORDER[(SHIP_ORDER.indexOf(current) + 1) % SHIP_ORDER.length]!;
+  // ---------------------------------------------------------------- break / ADVANCE
 
+  private toggleAdvance(show: boolean): void {
+    if (show && !this.advanceBtn) {
+      const { width, height } = this.scale;
+      this.advanceBtn = new MetalButton(this, width / 2, height - 120, 'ADVANCE', () => this.session.world.advance(), { accent: 0xffc21a, width: 380 });
+      this.advanceBtn.setDepth(HUD_DEPTH.controls + 1);
+      this.tweens.add({ targets: this.advanceBtn, scale: { from: 0.9, to: 1.05 }, yoyo: true, repeat: -1, duration: 700 });
+    } else if (!show && this.advanceBtn) {
+      this.advanceBtn.destroy();
+      this.advanceBtn = null;
+    }
+  }
+
+  // ---------------------------------------------------------------- pause & settings
+
+  private openPause(): void {
+    if (this.overlay) return;
+    this.session.setPaused(true);
+    this.buildPause();
+  }
+
+  private buildPause(): void {
+    const { profile, store, world } = this.session;
+    const s = profile.settings;
+    const mode = MODES[s.mode];
+    const ships = availableShips(profile);
+    const current = world.player.def.id;
+    const nextShip = ships[(ships.indexOf(current) + 1) % ships.length] ?? current;
+    const save = () => store.save(profile);
+    const rebuild = () => {
+      this.hideOverlay();
+      this.buildPause();
+    };
+    const onOff = (v: boolean) => (v ? 'ON' : 'OFF');
+
+    const left = -250;
+    const right = 250;
     const items: Phaser.GameObjects.GameObject[] = [
-      this.add.text(0, -250, 'PAUSED', { fontFamily: FONT, fontSize: '72px', color: COLORS.uiText }).setOrigin(0.5),
-      new MetalButton(this, 0, -110, 'RESUME', () => this.closePause()),
-      new MetalButton(this, 0, 0, `TRY ${SHIPS[nextShip].name.toUpperCase()}`, () => this.session.restart(nextShip)),
-      new MetalButton(this, 0, 110, `SCREEN SHAKE: ${profile.settings.screenShake ? 'ON' : 'OFF'}`, () => {
-        profile.settings.screenShake = !profile.settings.screenShake;
-        this.session.store.save(profile);
+      this.add.text(0, -330, 'PAUSED', { fontFamily: FONT, fontSize: '64px', color: COLORS.uiText }).setOrigin(0.5),
+      new MetalButton(this, left, -200, 'RESUME', () => this.closePause(), { width: 440 }),
+      new MetalButton(this, left, -100, `LEAD SHIP: ${SHIPS[nextShip].name.toUpperCase()}`, () => this.session.restart(nextShip), { width: 440, fontSize: 24 }),
+      new MetalButton(this, left, 0, 'RESTART LEVEL', () => this.session.restart(), { width: 440 }),
+      new MetalButton(this, right, -200, `DIFFICULTY: ${mode.name.toUpperCase()}`, () => {
+        s.mode = MODE_ORDER[(MODE_ORDER.indexOf(s.mode) + 1) % MODE_ORDER.length]!;
+        world.director.setMode(s.mode);
+        save();
+        rebuild();
+      }, { width: 440, fontSize: 24, accent: 0xffc21a }),
+      new MetalButton(this, right, -100, `EMERGENCY CALLS: ${mode.emergency === 'never' ? 'OFF' : mode.emergencyToggle ? onOff(s.emergencyCalls) : 'ALWAYS'}`, () => {
+        if (!mode.emergencyToggle) return;
+        s.emergencyCalls = !s.emergencyCalls;
+        world.emergencyCalls = s.emergencyCalls;
+        save();
+        rebuild();
+      }, { width: 440, fontSize: 22 }),
+      new MetalButton(this, right, 0, `KILL CAM: ${onOff(s.killCam)}`, () => {
+        s.killCam = !s.killCam;
+        save();
+        rebuild();
+      }, { width: 440, fontSize: 24 }),
+      new MetalButton(this, right, 100, `HIT-STOP: ${onOff(s.hitStop)}`, () => {
+        s.hitStop = !s.hitStop;
+        save();
+        rebuild();
+      }, { width: 440, fontSize: 24 }),
+      new MetalButton(this, right, 200, `SCREEN SHAKE: ${onOff(s.screenShake)}`, () => {
+        s.screenShake = !s.screenShake;
+        save();
         this.session.restart();
-      }, { width: 460 }),
-      this.add.text(0, 220, 'Ship switching and the restart on toggle are sandbox tools for this build.', {
-        fontFamily: FONT, fontSize: '18px', color: COLORS.uiDim,
-      }).setOrigin(0.5),
+      }, { width: 440, fontSize: 24 }),
     ];
-    this.showOverlay(items);
+    if (profile.scrapped.length > 0) {
+      items.push(new MetalButton(this, left, 100, `RESTORE ${profile.scrapped.length} LOST SHIP(S)`, () => {
+        profile.scrapped = [];
+        save();
+        this.session.restart();
+      }, { width: 440, fontSize: 20 }));
+    }
+    items.push(this.add.text(0, 300, `${mode.name}: difficulty can move ${Math.round(mode.floor * 100)}% to +${Math.round(mode.ceiling * 100)}% from base.   Ship switching and lost-ship restore are sandbox tools until the Fleet screen.`, {
+      fontFamily: FONT, fontSize: '17px', color: COLORS.uiDim, align: 'center', wordWrap: { width: 1100 },
+    }).setOrigin(0.5));
+    this.showOverlay('pause', items);
   }
 
   private closePause(): void {
+    if (this.overlayKind !== 'pause') return;
     this.hideOverlay();
     this.session.setPaused(false);
   }
 
-  private showEnd(title: string): void {
-    if (this.ended) return;
-    this.ended = true;
-    this.hideOverlay();
+  // ---------------------------------------------------------------- ship down
+
+  private showDecision(): void {
     const w = this.session.world;
+    const d = w.revive.decision;
+    if (!d) return;
+    const take = d.takeoverId !== null ? w.ships.find((s) => s.id === d.takeoverId) : null;
+    const choose = (c: 'pay' | 'takeover' | 'abort') => {
+      w.resolveDecision(c);
+      this.hideOverlay();
+    };
     const items: Phaser.GameObjects.GameObject[] = [
-      this.add.text(0, -200, title, { fontFamily: FONT, fontSize: '80px', color: '#ff5466' }).setOrigin(0.5),
-      this.add.text(0, -90, `WAVE ${w.wave.number}   ·   ${w.kills} KILLS   ·   BEST WAVE ${this.session.profile.bestWave}`, {
-        fontFamily: FONT, fontSize: '30px', color: COLORS.uiText,
-      }).setOrigin(0.5),
-      new MetalButton(this, 0, 60, 'RELAUNCH', () => this.session.restart(), { accent: 0xff7a3c }),
+      this.add.text(0, -220, 'SHIP DOWN', { fontFamily: FONT, fontSize: '72px', color: '#ff5466' }).setOrigin(0.5),
+      this.add.text(0, -140, 'No free revives left this level.', { fontFamily: FONT, fontSize: '26px', color: COLORS.uiText }).setOrigin(0.5),
     ];
-    this.showOverlay(items);
+    let y = -40;
+    if (d.canPay) {
+      items.push(new MetalButton(this, 0, y, `REVIVE: ${REVIVE_TECH_COST} ALIEN TECH`, () => choose('pay'), { width: 520, accent: 0x3dffc5 }));
+      y += 100;
+    }
+    if (take) {
+      items.push(new MetalButton(this, 0, y, `TAKE OVER ${take.def.name.toUpperCase()}`, () => choose('takeover'), { width: 520, accent: take.def.color }));
+      y += 100;
+    }
+    items.push(new MetalButton(this, 0, y, 'ABORT MISSION', () => choose('abort'), { width: 520, accent: 0xff5466 }));
+    this.showOverlay('decision', items);
   }
 
-  private showOverlay(items: Phaser.GameObjects.GameObject[]): void {
+  // ---------------------------------------------------------------- results
+
+  private statLines(): string {
+    const s = this.session.world.stats;
+    const acc = s.shotsFired > 0 ? Math.round((Math.min(s.shotsHit, s.shotsFired) / s.shotsFired) * 100) : 0;
+    return [
+      `KILLS  ${s.kills}`,
+      `ACCURACY  ${acc}%`,
+      `BEST MULTI-KILL  ${s.bestMultiKill}`,
+      `DAMAGE TAKEN  ${Math.round(s.damageTaken)}`,
+      `SHIPS LOST  ${s.shipsLost}`,
+      `EXP  +${s.expEarned}`,
+      `ALIEN TECH  ${s.techEarned >= 0 ? '+' : ''}${s.techEarned}`,
+    ].join('\n');
+  }
+
+  private stars(): number {
+    const w = this.session.world;
+    const hull = w.player.hull / w.player.maxHull;
+    if (w.stats.revivesUsed === 0 && w.stats.shipsLost === 0 && hull > 0.5) return 3;
+    if (w.stats.revivesUsed <= 1 && w.stats.shipsLost === 0) return 2;
+    return 1;
+  }
+
+  private showResults(): void {
+    if (this.overlay) this.hideOverlay();
+    this.closeWithDoors(() => {
+      const { world, profile } = this.session;
+      const level = world.level.number;
+      const wrecked = world.ships.filter((s) => s.status === 'wrecked' && s !== world.player);
+      const repairCost = wrecked.length * QUICK_REPAIR_EXP;
+      const stars = '★'.repeat(this.stars()) + '☆'.repeat(3 - this.stars());
+      const items: Phaser.GameObjects.GameObject[] = [
+        this.add.text(0, -330, `LEVEL ${level} CLEARED`, { fontFamily: FONT, fontSize: '64px', color: '#7dffb0' }).setOrigin(0.5),
+        this.add.text(0, -255, stars, { fontFamily: FONT, fontSize: '56px', color: COLORS.warn }).setOrigin(0.5),
+        this.add.text(-80, -190, this.statLines(), { fontFamily: FONT, fontSize: '26px', color: COLORS.uiText, lineSpacing: 8 }).setOrigin(1, 0),
+        this.add.text(40, -190, `PILOT RANK\n${world.director.rank.label.toUpperCase()}\n\nTOTAL EXP  ${profile.exp}\nALIEN TECH  ${profile.tech}`, {
+          fontFamily: FONT, fontSize: '26px', color: COLORS.uiText, lineSpacing: 8,
+        }),
+        new MetalButton(this, -480, 290, 'EXIT TO MENU', () => this.comm.say('MAIN MENU ARRIVES IN THE NEXT BUILD', false), { width: 300, fontSize: 22, accent: 0x44556a }),
+        new MetalButton(this, -160, 290, 'FLEET', () => this.comm.say('FLEET SCREEN ARRIVES IN THE NEXT BUILD', false), { width: 300, fontSize: 22, accent: 0x44556a }),
+        new MetalButton(this, 160, 290, wrecked.length ? `QUICK REPAIR ${repairCost} EXP` : 'FLEET READY', () => {
+          if (!wrecked.length || profile.exp < repairCost) return;
+          profile.exp -= repairCost;
+          for (const s of wrecked) {
+            s.status = 'docked';
+            s.hull = s.maxHull;
+          }
+          this.session.store.save(profile);
+          this.hideOverlay();
+          this.overlayKind = null;
+          this.showResultsPanelOnly();
+        }, { width: 300, fontSize: 20, accent: 0x3dffc5 }),
+        new MetalButton(this, 480, 290, 'ADVANCE', () => this.advanceFromResults(), { width: 300, accent: 0xffc21a }),
+      ];
+      this.showOverlay('results', items, false);
+    });
+  }
+
+  /** Re-show results without the doors (after a repair). */
+  private showResultsPanelOnly(): void {
+    this.doors?.destroy();
+    this.doors = null;
+    this.showResults();
+  }
+
+  private advanceFromResults(): void {
+    this.hideOverlay();
+    this.doors?.destroy();
+    this.doors = null;
+    this.session.world.advance();
+  }
+
+  private showFailed(): void {
+    if (this.overlay) this.hideOverlay();
+    this.overlayKind = 'failed';
+    this.closeWithDoors(() => {
+      const { profile } = this.session;
+      const ships = availableShips(profile);
+      const items: Phaser.GameObjects.GameObject[] = [
+        this.add.text(0, -300, 'MISSION FAILED', { fontFamily: FONT, fontSize: '72px', color: '#ff5466' }).setOrigin(0.5),
+        this.add.text(0, -190, this.statLines(), { fontFamily: FONT, fontSize: '26px', color: COLORS.uiText, align: 'center', lineSpacing: 8 }).setOrigin(0.5, 0),
+        new MetalButton(this, -220, 290, 'RETRY', () => this.session.restart(), { width: 360, accent: 0xff7a3c }),
+      ];
+      if (ships.length === 0) {
+        items.push(new MetalButton(this, 220, 290, 'RESTORE FLEET', () => {
+          profile.scrapped = [];
+          this.session.store.save(profile);
+          this.session.restart('falcon');
+        }, { width: 360, accent: 0x3dffc5 }));
+      }
+      this.showOverlay('failed', items, false);
+    });
+  }
+
+  // ---------------------------------------------------------------- overlay plumbing
+
+  private closeWithDoors(then: () => void): void {
+    this.doors?.destroy();
+    this.doors = new Doors(this, HUD_DEPTH.overlay - 1);
+    this.doors.close(420, then);
+  }
+
+  private showOverlay(kind: OverlayKind, items: Phaser.GameObjects.GameObject[], dim = true): void {
     const { width, height } = this.scale;
-    const dim = this.add.rectangle(0, 0, width * 2, height * 2, 0x02040a, 0.72).setInteractive();
-    this.overlay = this.add.container(width / 2, height / 2, [dim, ...items]).setDepth(HUD_DEPTH.overlay).setAlpha(0);
-    this.tweens.add({ targets: this.overlay, alpha: 1, duration: 260 });
+    const children: Phaser.GameObjects.GameObject[] = [];
+    if (dim) children.push(this.add.rectangle(0, 0, width * 2, height * 2, 0x02040a, 0.72).setInteractive());
+    else {
+      // Behind the doors: a console panel so text never sits on the door seam.
+      children.push(this.add.rectangle(0, 0, width * 2, height * 2, 0x000000, 0.001).setInteractive());
+      const panel = this.add.graphics();
+      panel.fillStyle(0x060b14, 0.94).fillRoundedRect(-640, -400, 1280, 790, 18);
+      panel.lineStyle(3, kind === 'failed' ? 0xff5466 : 0x3dffc5, 0.8).strokeRoundedRect(-640, -400, 1280, 790, 18);
+      panel.lineStyle(1, 0xffffff, 0.05);
+      for (let y = -392; y < 390; y += 5) panel.lineBetween(-632, y, 632, y);
+      children.push(panel);
+    }
+    this.overlay = this.add.container(width / 2, height / 2, [...children, ...items]).setDepth(HUD_DEPTH.overlay).setAlpha(0);
+    this.overlayKind = kind;
+    this.tweens.add({ targets: this.overlay, alpha: 1, duration: 220 });
   }
 
   private hideOverlay(): void {
     this.overlay?.destroy();
     this.overlay = null;
+    if (this.overlayKind !== 'failed') this.overlayKind = null;
   }
 }

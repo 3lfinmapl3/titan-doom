@@ -9,15 +9,23 @@ runs each system once in order:
 
 | # | System | Why it's here in the order |
 |---|---|---|
-| 1 | PlayerControl | Apply this step's joystick input and pick the auto-aim target first |
-| 2 | HeroWeapons | Fire using the fresh aim |
-| 3 | AlienAI | Aliens react to where the player is now and may fire |
-| 4 | Projectiles | Move everything fired so far, including this step's shots |
-| 5 | Collision | Resolve hits against up-to-date positions |
-| 6 | Motion | Integrate alien velocity (steering plus knockback) and separate overlaps |
-| 7 | SpawnDirector | Pacing decisions see this step's kills |
-| 8 | CommsRange | Boundary check on the final player position |
-| 9 | Cleanup | Drop dead entities last, so every system saw them this step |
+| 1 | Squad | Apply call/send-back orders, fly ships in and out, emergency calls, revives |
+| 2 | PlayerControl | Apply this step's joystick input and pick the auto-aim target |
+| 3 | CompanionAI | Companions steer and pick targets around the player's new position |
+| 4 | AlienAI | Aliens pick targets, flee, attack, arm Juggernaut bombs |
+| 5 | Weapons | Every active ship fires; heavy shots charge and release |
+| 6 | Projectiles | Move shots, home, storm-orb zaps, expiry blasts (napalm, bombs) |
+| 7 | Collision | Resolve hits (Breaker ricochets, arc chains) and contact attacks |
+| 8 | Status | Burn and spread, EMP, napalm pools, power-up timers |
+| 9 | Motion | Integrate alien velocity (steering plus knockback) and separate overlaps |
+| 10 | Drops | Magnet and pickup of power-ups and Alien Tech; mercy drops |
+| 11 | Level | Wave pacing (75% rule), boss break, victory, director judging |
+| 12 | CommsRange | Boundary check on the final player position |
+| 13 | Director | Threat Director 10 s pressure loop and flee/kite tracking |
+| 14 | Cleanup | Drop dead entities last, so every system saw them this step |
+
+Related module docs: [SQUAD.md](SQUAD.md), [WEAPONS.md](WEAPONS.md),
+[SPAWNING.md](SPAWNING.md), [../THREAT_DIRECTOR.md](../THREAT_DIRECTOR.md).
 
 ## Combat rules (`combat.ts`)
 - `damageAlien` applies shields, knockback (scaled by mass), spin and stagger,

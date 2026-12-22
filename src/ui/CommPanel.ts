@@ -7,8 +7,8 @@ import { COLORS, FONT } from '../config/display';
 
 const CHARS_PER_SECOND = 38;
 const IDLE_HIDE = 5;
-const WIDTH = 760;
-const HEIGHT = 74;
+const WIDTH = 980;
+const HEIGHT = 84;
 
 export class CommPanel {
   private readonly root: Phaser.GameObjects.Container;
@@ -25,7 +25,7 @@ export class CommPanel {
   constructor(private readonly scene: Phaser.Scene, depth: number) {
     this.frame = scene.add.graphics();
     this.label = scene.add.text(-WIDTH / 2 + 64, 0, '', {
-      fontFamily: FONT, fontSize: '26px', color: COLORS.comm,
+      fontFamily: FONT, fontSize: '22px', color: COLORS.comm, wordWrap: { width: WIDTH - 100 }, lineSpacing: 4,
     }).setOrigin(0, 0.5);
     const tag = scene.add.text(-WIDTH / 2 + 18, 0, '◉', { fontFamily: FONT, fontSize: '24px', color: COLORS.comm }).setOrigin(0, 0.5);
     this.root = scene.add.container(0, -HEIGHT, [this.frame, tag, this.label]).setDepth(depth);
@@ -34,7 +34,7 @@ export class CommPanel {
 
   layout(width: number): void {
     this.x = width / 2;
-    this.y = 70;
+    this.y = 74;
     this.root.setPosition(this.x, this.visible ? this.y : -HEIGHT);
   }
 

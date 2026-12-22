@@ -1,5 +1,6 @@
 /**
- * Removes dead aliens, spent projectiles and closed portals, in place.
+ * Removes dead aliens, spent projectiles, closed portals, burnt-out pools and
+ * expired drops, in place.
  */
 import type { StepContext, System, World } from '../World';
 
@@ -17,5 +18,7 @@ export class CleanupSystem implements System {
     removeWhere(world.aliens, (a) => !a.alive);
     removeWhere(world.projectiles, (p) => p.life <= 0);
     removeWhere(world.portals, (p) => p.age >= p.duration);
+    removeWhere(world.pools, (p) => p.life <= 0);
+    removeWhere(world.drops, (d) => d.life <= 0);
   }
 }

@@ -109,8 +109,8 @@ up and down.
   - Letter-by-letter radio text, with static and beeps.
   - Shows wave inbound/cleared, emergency calls, help calls and signal-lost alerts.
   - Slides out of view after 5 s idle.
-- Between waves the player can open Fleet. The next wave waits for a **SCRAMBLE**
-  press (working name, Q6).
+- Between waves the player can open Fleet. The next wave waits for an **ADVANCE**
+  press.
 
 ## 8. Squad command (decided)
 
@@ -129,7 +129,7 @@ up and down.
 | Mode | Emergency auto-call |
 |---|---|
 | Learner | always on, unlimited |
-| Lieutenant | on by default (see Q2) |
+| Lieutenant | on by default, once per level |
 | Adaptive | governed by the Threat Director |
 | Commander | disabled, can't be turned on |
 
@@ -185,12 +185,12 @@ up and down.
 - Each ship has its own engine hum and weapon sounds.
 - Every license is recorded in `CREDITS.md`.
 
-## 13. Open questions
+## 13. Round-3 decisions (2026-12-23)
 
-1. Pilot Rank names avoid "Lieutenant" and "Commander", since those are now difficulty modes. OK?
-2. Which mode gets the once-per-level emergency call? Lieutenant was named both "on by default" and the medium mode. Proposed: Lieutenant = once per level, on by default.
-3. Breaker round vs bosses: 20% of max HP × 5 ricochets would delete a boss. Proposed: bosses take 4% per hit.
-4. Losing your last ship out of comms range: spend a revive (respawn at the station) if you have one, otherwise mission failed?
-5. Juggernaut killed *before* its proximity trigger: normal big death blast that hurts aliens only?
-6. Name for the "next wave" button: SCRAMBLE, ENGAGE or SORTIE?
-7. Comm panel also carries wave inbound/cleared messages, as well as emergencies and help calls?
+1. Pilot Rank names: Cadet, Ensign, Flight Officer, Wing Leader, Squadron Leader, Commodore, Admiral, Titan Slayer.
+2. Lieutenant mode: emergency auto-call once per level, on by default.
+3. Breaker round does 4% of max hull per hit to bosses.
+4. A ship lost out of comms range is **scrapped**: gone for good, not revivable. Unused revives stay available for normal deaths.
+5. Juggernaut at 10% hull or less detonates only when a hero gets close; that blast hurts heroes and aliens. Killed before that, its death blast hurts aliens only.
+6. The button that starts the next wave after a break is **ADVANCE**.
+7. The comm panel carries: wave inbound, wave cleared, emergency calls, help calls (plus signal-lost alerts).

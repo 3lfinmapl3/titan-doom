@@ -1,0 +1,231 @@
+/**
+ * Squad command: calling companions in, sending them back, the Command
+ * meter, emergency auto-calls, docked repairs and revive timing.
+ *
+ * Rules (docs/GAME_DESIGN.md §8):
+ * - Calls come from the radial menu and cost Command meter; emergency calls are free.
+ * - Called ships fly in over ARRIVAL_SECONDS; sent-back ships fly out and dock.
+ * - Docked ships repair slowly; wrecked ships don't.
+ * - Emergency: at 15% hull one companion is called, at 5% all of them.
+ *   Availability depends on difficulty mode and the player's setting.
+ * - After an emergency call, Send back stays locked until the player is above 50% hull.
+ */
+import { MODES } from '../../config/difficulty';
+import {
+  ARRIVAL_SECONDS, COMMAND_CALL_COST, DEPART_SECONDS, DOCK_REPAIR_PER_SECOND, EMERGENCY_ALL, EMERGENCY_ONE,
+  FORMATION_RADIUS, MAX_COMPANIONS, SEND_BACK_UNLOCK,
+} from '../../config/squad';
+import { shipPower } from '../../config/ships';
+import type { Ship } from '../types';
+import type { StepContext, System, World } from '../World';
+
+const INBOUND_DISTANCE = 1400;
+
+/** Where companion `slot` should sit around the player. */
+export function formationPoint(world: World, slot: number): { x: number; y: number } {
+  const p = world.player;
+  const a = (slot / 4) * Math.PI * 2 + Math.PI / 4;
+  return { x: p.x + Math.cos(a) * FORMATION_RADIUS, y: p.y + Math.sin(a) * FORMATION_RADIUS };
+}
+
+/** Direction "toward base" from a point: toward the station, or away from the threat if at the station. */
+function homeDirection(world: World, x: number, y: number): number {
+  if (Math.hypot(x, y) > 300) return Math.atan2(-y, -x);
+  return world.rng.range(0, Math.PI * 2);
+}
+
+/** Start a ship flying in from off-screen. */
+export function flyIn(world: World, ship: Ship, emergency: boolean): void {
+  const anchor = ship === world.player ? deathPoint(world, ship) : world.player;
+  const dir = homeDirection(world, anchor.x, anchor.y);
+  const fromX = anchor.x + Math.cos(dir) * INBOUND_DISTANCE;
+  const fromY = anchor.y + Math.sin(dir) * INBOUND_DISTANCE;
+  ship.x = fromX;
+  ship.y = fromY;
+  ship.vx = 0;
+  ship.vy = 0;
+  ship.angle = dir + Math.PI;
+  ship.status = 'inbound';
+  ship.alive = true;
+  ship.emergency = emergency;
+  ship.travel = { fromX, fromY, toX: anchor.x, toY: anchor.y, t: 0, seconds: ARRIVAL_SECONDS };
+}
+
+/** Where the player's ship went down (or where it is). */
+function deathPoint(_world: World, ship: Ship): { x: number; y: number } {
+  return { x: ship.x, y: ship.y };
+}
+
+function flyOut(world: World, ship: Ship): void {
+  const dir = homeDirection(world, ship.x, ship.y);
+  ship.status = 'returning';
+  ship.firing = false;
+  ship.travel = {
+    fromX: ship.x, fromY: ship.y,
+    toX: ship.x + Math.cos(dir) * INBOUND_DISTANCE, toY: ship.y + Math.sin(dir) * INBOUND_DISTANCE,
+    t: 0, seconds: DEPART_SECONDS,
+  };
+}
+
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+
+export class SquadSystem implements System {
+  update(world: World, { dt }: StepContext): void {
+    const sq = world.squad;
+    this.travel(world, dt);
+    this.repairDocked(world, dt);
+    this.handleRevive(world, dt);
+
+    // Player orders.
+    for (const id of sq.callRequests) {
+      const ship = world.ships.find((s) => s.id === id);
+      if (ship) this.call(world, ship, false);
+    }
+    sq.callRequests.length = 0;
+
+    if (!sq.sendBackLocked) {
+      for (const id of sq.sendBackRequests) {
+        const ship = world.ships.find((s) => s.id === id);
+        if (ship && ship !== world.player && (ship.status === 'active' || ship.status === 'inbound')) flyOut(world, ship);
+      }
+      if (sq.sendBackAll) {
+        for (const s of world.ships) if (s !== world.player && (s.status === 'active' || s.status === 'inbound')) flyOut(world, s);
+      }
+    }
+    sq.sendBackRequests.length = 0;
+    sq.sendBackAll = false;
+
+    this.emergency(world);
+
+    // Companion time feeds the director's self-reliance score.
+    const out = world.ships.filter((s) => s !== world.player && s.status === 'active').length;
+    world.director.current.companionSeconds += out * dt;
+  }
+
+  /** Call a docked ship in. Returns false if not allowed. */
+  private call(world: World, ship: Ship, emergency: boolean): boolean {
+    const sq = world.squad;
+    if (ship === world.player || ship.status !== 'docked') return false;
+    const fielded = world.ships.filter((s) => s !== world.player && (s.status === 'active' || s.status === 'inbound')).length;
+    if (fielded >= MAX_COMPANIONS) return false;
+    if (!emergency) {
+      if (sq.meter < COMMAND_CALL_COST) {
+        world.bus.emit('comm', { text: 'COMMAND LINK LOW. KEEP FIGHTING.', priority: 'info' });
+        return false;
+      }
+      sq.meter -= COMMAND_CALL_COST;
+    }
+    // Slot: first free formation slot.
+    const used = new Set(world.ships.filter((s) => s !== world.player && s.status !== 'docked').map((s) => s.slot));
+    for (let i = 0; i < 4; i++) if (!used.has(i)) {
+      ship.slot = i;
+      break;
+    }
+    flyIn(world, ship, emergency);
+    world.bus.emit('shipCalled', { id: ship.id, ship: ship.def.id, emergency });
+    world.bus.emit('comm', {
+      text: emergency ? `MAYDAY ANSWERED: ${ship.def.name.toUpperCase()} INBOUND` : `${ship.def.name.toUpperCase()} INBOUND. ETA 3 SECONDS`,
+      priority: emergency ? 'alert' : 'info',
+    });
+    return true;
+  }
+
+  private emergency(world: World): void {
+    const sq = world.squad;
+    const p = world.player;
+    if (p.status !== 'active') return;
+    const frac = p.hull / p.maxHull;
+
+    // Recovering above 50% unlocks Send back and re-arms the trigger.
+    if (frac > SEND_BACK_UNLOCK) {
+      sq.sendBackLocked = false;
+      sq.emergencyArmed = true;
+      sq.emergencyEscalated = false;
+    }
+    if (frac > EMERGENCY_ONE) return;
+
+    const available = world.callable().sort((a, b) => shipPower(b.def.id) * b.hull - shipPower(a.def.id) * a.hull);
+    if (available.length === 0) return;
+
+    if (sq.emergencyArmed) {
+      // A new emergency: one ship at 15%, everyone at 5%.
+      if (!this.emergencyAllowed(world)) return;
+      const all = frac <= EMERGENCY_ALL;
+      let called = 0;
+      for (const s of available.slice(0, all ? available.length : 1)) if (this.call(world, s, true)) called++;
+      if (called === 0) return;
+      sq.emergencyArmed = false;
+      sq.emergencyEscalated = all;
+      sq.sendBackLocked = true;
+      sq.emergenciesThisLevel++;
+      world.director.current.emergencies++;
+    } else if (!sq.emergencyEscalated && frac <= EMERGENCY_ALL) {
+      // Same emergency got worse: send everyone (doesn't count as a second emergency).
+      for (const s of available) this.call(world, s, true);
+      sq.emergencyEscalated = true;
+    }
+  }
+
+  private emergencyAllowed(world: World): boolean {
+    const mode = MODES[world.director.currentMode];
+    switch (mode.emergency) {
+      case 'never':
+        return false;
+      case 'always':
+        return true;
+      case 'oncePerLevel':
+        return world.emergencyCalls && world.squad.emergenciesThisLevel < 1;
+      case 'director':
+        return world.emergencyCalls && world.director.allowEmergency(world.squad.emergenciesThisLevel);
+    }
+  }
+
+  private travel(world: World, dt: number): void {
+    for (const s of world.ships) {
+      if (!s.travel) continue;
+      const tr = s.travel;
+      tr.t = Math.min(1, tr.t + dt / tr.seconds);
+      // Inbound ships home in on their moving destination.
+      if (s.status === 'inbound') {
+        const dest = s === world.player ? { x: tr.toX, y: tr.toY } : formationPoint(world, s.slot);
+        tr.toX = dest.x;
+        tr.toY = dest.y;
+      }
+      const k = ease(tr.t);
+      const nx = tr.fromX + (tr.toX - tr.fromX) * k;
+      const ny = tr.fromY + (tr.toY - tr.fromY) * k;
+      s.vx = (nx - s.x) / dt;
+      s.vy = (ny - s.y) / dt;
+      s.x = nx;
+      s.y = ny;
+      if (Math.hypot(s.vx, s.vy) > 20) s.angle = Math.atan2(s.vy, s.vx);
+      if (tr.t < 1) continue;
+
+      s.travel = null;
+      if (s.status === 'inbound') {
+        s.status = 'active';
+        s.vx = 0;
+        s.vy = 0;
+        world.bus.emit('shipArrived', { id: s.id });
+      } else if (s.status === 'returning') {
+        s.status = 'docked';
+        s.alive = false;
+        s.emergency = false;
+        world.bus.emit('shipDocked', { id: s.id });
+      }
+    }
+  }
+
+  private repairDocked(world: World, dt: number): void {
+    for (const s of world.ships) {
+      if (s.status === 'docked' && s !== world.player) s.hull = Math.min(s.maxHull, s.hull + s.maxHull * DOCK_REPAIR_PER_SECOND * dt);
+    }
+  }
+
+  private handleRevive(world: World, dt: number): void {
+    const r = world.revive;
+    if (r.pending <= 0) return;
+    r.pending -= dt;
+    if (r.pending <= 0) world.completeRevive();
+  }
+}

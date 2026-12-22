@@ -1,12 +1,14 @@
 /**
- * Draws the simulation every frame: ships, aliens, projectiles and portals.
- * Read-only toward the World; one-shot effects live in EffectsRenderer.
+ * Draws the simulation every frame: ships, aliens, projectiles, portals,
+ * fire pools and drops. Read-only toward the World; one-shot effects live in
+ * EffectsRenderer.
  */
 import Phaser from 'phaser';
 import { COMMS_RANGE } from '../config/arena';
 import { DEPTH } from '../config/display';
+import { POWERUPS } from '../config/powerups';
 import { shieldStrength } from '../sim/combat';
-import type { Projectile } from '../sim/types';
+import type { ProjectileKind } from '../sim/types';
 import type { World } from '../sim/World';
 import { SpritePool } from './SpritePool';
 import { TEX } from './textures';
@@ -21,15 +23,20 @@ interface ProjectileLook {
   scale: number;
 }
 
-const PROJECTILE_LOOK: Record<Projectile['kind'], ProjectileLook> = {
+const PROJECTILE_LOOK: Record<ProjectileKind, ProjectileLook> = {
   pulse: { tex: TEX.streak, color: 0x6ff3ff, stretch: 0.9, scale: 1 },
   shotgun: { tex: TEX.streak, color: 0xffb35c, stretch: 0.6, scale: 1 },
   flame: { tex: TEX.glow, color: 0x7dff6a, stretch: 1, scale: 1 },
   rail: { tex: TEX.streak, color: 0xcfe0ff, stretch: 4, scale: 1.4 },
   missile: { tex: TEX.streak, color: 0xffe066, stretch: 0.7, scale: 1.3 },
-  arc: { tex: TEX.glow, color: 0xc89bff, stretch: 1, scale: 1 },
+  arc: { tex: TEX.glow, color: 0xc89bff, stretch: 1, scale: 1.2 },
   spore: { tex: TEX.glow, color: 0xff4a5e, stretch: 1, scale: 1 },
   laser: { tex: TEX.streak, color: 0xff5ce1, stretch: 2.2, scale: 1.2 },
+  hellfire: { tex: TEX.streak, color: 0xff7a3c, stretch: 1, scale: 1.6 },
+  breaker: { tex: TEX.glow, color: 0xffa040, stretch: 1, scale: 1.6 },
+  napalm: { tex: TEX.glow, color: 0x9dff5a, stretch: 1, scale: 1.6 },
+  bomb: { tex: TEX.glow, color: 0xffd23c, stretch: 1, scale: 0 },
+  stormOrb: { tex: TEX.glow, color: 0xb47dff, stretch: 1, scale: 2.6 },
 };
 
 export class WorldRenderer {
@@ -39,6 +46,8 @@ export class WorldRenderer {
   private readonly alienGlows: SpritePool;
   private readonly shots: SpritePool;
   private readonly portals: SpritePool;
+  private readonly pools: SpritePool;
+  private readonly drops: SpritePool;
   private readonly overlay: Phaser.GameObjects.Graphics;
   private readonly boundary: Phaser.GameObjects.Graphics;
 
@@ -47,7 +56,9 @@ export class WorldRenderer {
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: World) {
     const ADD = Phaser.BlendModes.ADD;
+    this.pools = new SpritePool(scene, DEPTH.pools, ADD);
     this.portals = new SpritePool(scene, DEPTH.portals, ADD);
+    this.drops = new SpritePool(scene, DEPTH.portals + 1);
     this.alienGlows = new SpritePool(scene, DEPTH.aliens - 1, ADD);
     this.alienBodies = new SpritePool(scene, DEPTH.aliens);
     this.shipGlows = new SpritePool(scene, DEPTH.ships - 1, ADD);
@@ -61,9 +72,11 @@ export class WorldRenderer {
   render(): void {
     const t = this.world.time;
     this.overlay.clear();
+    this.drawPools(t);
+    this.drawDrops(t);
     this.drawShips(t);
     this.drawAliens(t);
-    this.drawProjectiles();
+    this.drawProjectiles(t);
     this.drawPortals(t);
     this.drawBoundary(t);
   }
@@ -71,21 +84,38 @@ export class WorldRenderer {
   private drawShips(t: number): void {
     this.shipBodies.begin();
     this.shipGlows.begin();
+    const player = this.world.player;
     for (const s of this.world.ships) {
       if (!s.alive) continue;
-      const size = s.def.radius * s.def.drawScale;
+      const size = s.def.radius * s.def.drawScale * (s === player ? 1 : 0.9);
+      const travelling = s.status !== 'active';
       const glow = this.shipGlows.get(s.id, TEX.glow).img;
-      glow.setPosition(s.x, s.y).setTint(s.def.color).setDisplaySize(size * 1.25, size * 1.25).setAlpha(0.32 + 0.06 * Math.sin(t * 9));
+      glow.setPosition(s.x, s.y).setTint(s.def.color).setDisplaySize(size * 1.3, size * 1.3)
+        .setAlpha((travelling ? 0.55 : 0.32) + 0.06 * Math.sin(t * 9));
 
       const body = this.shipBodies.get(s.id, TEX.ship(s.def.id, 0)).img;
-      body.setPosition(s.x, s.y).setRotation(s.angle + UP_OFFSET).setDisplaySize(size, size);
+      body.setPosition(s.x, s.y).setRotation(s.angle + UP_OFFSET).setDisplaySize(size, size).setAlpha(1);
       this.flash(body, s.flash > 0);
+
+      if (s.status !== 'active') continue;
+      // Heavy-shot charge ring.
+      if (s.charge > 0.02) {
+        const full = s.charge >= 1;
+        this.overlay.lineStyle(full ? 5 : 3, full ? 0xffffff : s.def.color, full ? 0.6 + 0.4 * Math.sin(t * 20) : 0.8);
+        this.overlay.beginPath();
+        this.overlay.arc(s.x, s.y, size * 0.62, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * s.charge);
+        this.overlay.strokePath();
+      }
+      // Companion hull bar.
+      if (s !== player && s.hull < s.maxHull) {
+        const w = 60;
+        this.overlay.fillStyle(0x000000, 0.5).fillRect(s.x - w / 2, s.y + size * 0.55, w, 5);
+        this.overlay.fillStyle(s.def.color, 0.9).fillRect(s.x - w / 2, s.y + size * 0.55, (w * s.hull) / s.maxHull, 5);
+      }
     }
     this.shipBodies.end();
     this.shipGlows.end();
-
-    const p = this.world.player;
-    this.playerAnchor.setPosition(p.x, p.y);
+    this.playerAnchor.setPosition(player.x, player.y);
   }
 
   private drawAliens(t: number): void {
@@ -104,55 +134,71 @@ export class WorldRenderer {
         alpha = 0.25 + 0.75 * k;
       }
 
-      const glow = this.alienGlows.get(a.id, TEX.glow).img;
       const charging = a.actionState === 'windup';
-      glow.setPosition(a.x, a.y)
-        .setTint(charging ? 0xffffff : a.def.color)
-        .setDisplaySize(base * 1.1 * scale, base * 1.1 * scale)
-        .setAlpha((charging ? 0.7 : 0.28) * alpha);
+      const glowColor = a.armed ? 0xff3020 : charging ? 0xffffff : a.burn > 0 ? 0xff8a2a : a.emp > 0 ? 0x7fb8ff : a.def.color;
+      const glowAlpha = a.armed ? 0.5 + 0.4 * Math.sin(t * 18) : charging ? 0.7 : a.def.boss ? 0.45 : 0.28;
+      const glow = this.alienGlows.get(a.id, TEX.glow).img;
+      glow.setPosition(a.x, a.y).setTint(glowColor)
+        .setDisplaySize(base * (a.def.boss ? 1.4 : 1.1) * scale, base * (a.def.boss ? 1.4 : 1.1) * scale)
+        .setAlpha(glowAlpha * alpha);
 
       const body = this.alienBodies.get(a.id, TEX.alien(a.def.id)).img;
-      body.setPosition(a.x, a.y).setRotation(a.angle + UP_OFFSET).setDisplaySize(base * scale, base * scale).setAlpha(alpha);
-      if (a.phase === 'warping') {
-        body.setTint(0xb48cff).setTintMode(Phaser.TintModes.ADD);
-      } else {
-        this.flash(body, a.flash > 0);
-      }
+      body.setTexture(TEX.alien(a.def.id)).setPosition(a.x, a.y).setRotation(a.angle + UP_OFFSET)
+        .setDisplaySize(base * scale, base * scale).setAlpha(alpha);
+      if (a.phase === 'warping') body.setTint(0xb48cff).setTintMode(Phaser.TintModes.ADD);
+      else if (a.flash > 0) this.flash(body, true);
+      else if (a.burn > 0 && Math.sin(t * 25 + a.id) > 0) body.setTint(0xff9a50).setTintMode(Phaser.TintModes.ADD);
+      else if (a.emp > 0 && Math.sin(t * 30 + a.id) > 0.3) body.setTint(0x6aa8ff).setTintMode(Phaser.TintModes.ADD);
+      else this.flash(body, false);
 
       if (a.phase !== 'active') continue;
-
-      // Juggernaut: shield arc that fades as the shield weakens.
-      if (a.def.shield) {
-        const s = shieldStrength(a);
-        if (s > 0) {
-          this.overlay.lineStyle(6, 0xffb070, 0.25 + 0.6 * s);
-          this.overlay.beginPath();
-          this.overlay.arc(a.x, a.y, a.def.radius * 1.35, a.angle - a.def.shield.halfAngle, a.angle + a.def.shield.halfAngle);
-          this.overlay.strokePath();
-        }
-      }
-      // Lancer drone telegraph line.
-      if (a.def.behaviour === 'sniper' && a.actionState === 'windup') {
-        this.overlay.lineStyle(2, 0xff3355, 0.4 + 0.4 * Math.sin(t * 30));
-        this.overlay.lineBetween(a.x, a.y, a.x + Math.cos(a.angle) * 1400, a.y + Math.sin(a.angle) * 1400);
-      }
-      // Health tick for damaged tough aliens.
-      if (a.hull < a.maxHull && a.maxHull >= 150) {
-        const w = a.def.radius * 2;
-        const y = a.y - a.def.radius * 1.6;
-        this.overlay.fillStyle(0x000000, 0.5).fillRect(a.x - w / 2, y, w, 6);
-        this.overlay.fillStyle(0xff5466, 0.9).fillRect(a.x - w / 2, y, (w * Math.max(0, a.hull)) / a.maxHull, 6);
-      }
+      this.alienOverlays(a, t);
     }
     this.alienBodies.end();
     this.alienGlows.end();
   }
 
-  private drawProjectiles(): void {
+  private alienOverlays(a: World['aliens'][number], t: number): void {
+    const g = this.overlay;
+    if (a.def.shield) {
+      const s = shieldStrength(a);
+      if (s > 0) {
+        g.lineStyle(6, 0xffb070, 0.25 + 0.6 * s);
+        g.beginPath();
+        g.arc(a.x, a.y, a.def.radius * 1.35, a.angle - a.def.shield.halfAngle, a.angle + a.def.shield.halfAngle);
+        g.strokePath();
+      }
+    }
+    if (a.armed && a.def.proximityBomb) {
+      g.lineStyle(3, 0xff3020, 0.35 + 0.3 * Math.sin(t * 12));
+      g.strokeCircle(a.x, a.y, a.def.proximityBomb.trigger);
+    }
+    if (a.def.behaviour === 'sniper' && a.actionState === 'windup') {
+      g.lineStyle(2, 0xff3355, 0.4 + 0.4 * Math.sin(t * 30));
+      g.lineBetween(a.x, a.y, a.x + Math.cos(a.angle) * 1400, a.y + Math.sin(a.angle) * 1400);
+    }
+    if (a.def.behaviour === 'warlord' && a.actionState === 'windup') {
+      g.lineStyle(5, 0xff7a2f, 0.7);
+      g.strokeCircle(a.x, a.y, 300 * (1 - a.actionTimer / 0.8));
+    }
+    if (a.def.heal && a.emp <= 0) {
+      g.lineStyle(2, 0x3dffc5, 0.12 + 0.06 * Math.sin(t * 3));
+      g.strokeCircle(a.x, a.y, a.def.heal.radius);
+    }
+    if (a.hull < a.maxHull && a.maxHull >= 150 && !a.def.boss) {
+      const w = a.def.radius * 2;
+      const y = a.y - a.def.radius * 1.6;
+      g.fillStyle(0x000000, 0.5).fillRect(a.x - w / 2, y, w, 6);
+      g.fillStyle(0xff5466, 0.9).fillRect(a.x - w / 2, y, (w * Math.max(0, a.hull)) / a.maxHull, 6);
+    }
+  }
+
+  private drawProjectiles(t: number): void {
     this.shots.begin();
     for (const p of this.world.projectiles) {
       if (p.life <= 0) continue;
       const look = PROJECTILE_LOOK[p.kind];
+      if (look.scale === 0) continue; // carpet bombs are invisible fuses
       const img = this.shots.get(p.id, look.tex).img;
       const d = p.radius * 2 * look.scale;
       img.setTexture(look.tex).setPosition(p.x, p.y).setRotation(Math.atan2(p.vy, p.vx));
@@ -160,11 +206,44 @@ export class WorldRenderer {
         // Hot core turning to fading green smoke.
         const k = 1 - p.life / p.maxLife;
         img.setTint(k < 0.3 ? 0xeaff9a : 0x4dff88).setDisplaySize(d * 1.6, d * 1.6).setAlpha(0.85 * (1 - k));
+      } else if (look.tex === TEX.glow) {
+        const pulse = p.kind === 'stormOrb' || p.kind === 'breaker' ? 1 + 0.15 * Math.sin(t * 30) : 1;
+        img.setTint(look.color).setDisplaySize(d * pulse, d * pulse).setAlpha(1);
       } else {
         img.setTint(look.color).setDisplaySize(d * 2.4 * look.stretch, d).setAlpha(1);
       }
     }
     this.shots.end();
+  }
+
+  private drawPools(t: number): void {
+    this.pools.begin();
+    for (const p of this.world.pools) {
+      const k = p.life / p.maxLife;
+      const img = this.pools.get(p.id, TEX.glow).img;
+      const flicker = 1 + 0.06 * Math.sin(t * 14 + p.id);
+      img.setPosition(p.x, p.y).setTint(k > 0.5 ? 0x9dff5a : 0x4dff88)
+        .setDisplaySize(p.radius * 2.3 * flicker, p.radius * 2.3 * flicker).setAlpha(0.55 * Math.min(1, k * 3));
+    }
+    this.pools.end();
+  }
+
+  private drawDrops(t: number): void {
+    this.drops.begin();
+    for (const d of this.world.drops) {
+      const tex = d.kind === 'tech' ? TEX.tech : TEX.capsule;
+      const img = this.drops.get(d.id, tex).img;
+      const bob = Math.sin(t * 4 + d.id) * 6;
+      const blink = d.life < 3 && Math.sin(t * 20) > 0 ? 0.4 : 1;
+      img.setTexture(tex).setPosition(d.x, d.y + bob).setDisplaySize(64, 64).setAlpha(blink).setRotation(Math.sin(t * 2 + d.id) * 0.2);
+      if (d.kind !== 'tech') {
+        img.setTint(POWERUPS[d.kind].color);
+        this.overlay.lineStyle(3, POWERUPS[d.kind].color, 0.5 * blink).strokeCircle(d.x, d.y + bob, 42 + 4 * Math.sin(t * 6));
+      } else {
+        img.clearTint();
+      }
+    }
+    this.drops.end();
   }
 
   private drawPortals(t: number): void {
@@ -173,8 +252,8 @@ export class WorldRenderer {
       const k = p.age / p.duration;
       const open = k < 0.2 ? k / 0.2 : k > 0.75 ? (1 - k) / 0.25 : 1;
       const img = this.portals.get(p.id, TEX.ring).img;
-      img.setPosition(p.x, p.y).setTint(0xa070ff).setDisplaySize(220 * open, 220 * open).setRotation(t * 3).setAlpha(open);
-      this.overlay.fillStyle(0x6a3cff, 0.25 * open).fillCircle(p.x, p.y, 90 * open);
+      img.setPosition(p.x, p.y).setTint(0xa070ff).setDisplaySize(240 * open, 240 * open).setRotation(t * 3).setAlpha(open);
+      this.overlay.fillStyle(0x6a3cff, 0.25 * open).fillCircle(p.x, p.y, 100 * open);
     }
     this.portals.end();
   }
