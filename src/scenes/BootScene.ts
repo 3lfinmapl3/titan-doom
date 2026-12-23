@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/AudioEngine';
 import { music } from '../audio/Music';
+import { saveStorages } from '../platform/host';
 import { createProfileStore } from '../platform/profile';
 import { TEX } from '../render/textures';
 
@@ -18,8 +19,9 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    const store = createProfileStore(window.localStorage);
+    const store = createProfileStore(...saveStorages());
     const profile = store.load();
+    store.save(profile); // a new pilot's ID, or an older save in today's format
     audio.setVolumes(profile.settings.sfxVolume, profile.settings.musicVolume);
     music.setMenuSong(profile.settings.menuSong);
     // WebViews may allow audio straight away; browsers wait for the first tap.

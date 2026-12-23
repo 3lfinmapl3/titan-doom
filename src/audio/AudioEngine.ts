@@ -1,12 +1,14 @@
 /**
  * The audio device: volumes, voice budget and a small synthesiser (oscillators
  * and noise). Recorded clips and songs play through the same buses; see
- * Samples.ts, MenuSongs.ts and docs/modules/AUDIO.md.
+ * Samples.ts, SongPlayer.ts and docs/modules/AUDIO.md.
  *
  * - Browsers only allow audio after a user gesture: `unlock()` is called on
  *   the first tap.
- * - Two buses (effects and music) with their own volume, under a master gain
- *   that a compressor keeps from clipping when many sounds overlap.
+ * - Two buses (effects and music) with their own volume. Effects have their
+ *   own compressor: however wild a fight gets, its noise stays within a set
+ *   distance of the music and can't push the music down. A limiter on the
+ *   master only catches the peaks of both together.
  * - `voice()` budgets: at most MAX_VOICES sounds at once, and each named
  *   sound has a minimum gap so rapid-fire weapons don't stack into noise.
  */
@@ -62,14 +64,23 @@ export class AudioEngine {
     const ctx = new Ctx();
     this.ctx = ctx;
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
+    comp.threshold.value = -20;
     comp.ratio.value = 6;
+    // The compressor adds its own make-up gain. This is the one number that sets effects against music.
+    const trim = ctx.createGain();
+    trim.gain.value = 1.25;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -4;
+    limiter.knee.value = 2;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
     this.master = ctx.createGain();
     this.master.gain.value = 0.9;
-    this.master.connect(comp).connect(ctx.destination);
+    this.master.connect(limiter).connect(ctx.destination);
     this.sfx = ctx.createGain();
     this.music = ctx.createGain();
-    this.sfx.connect(this.master);
+    this.sfx.connect(comp).connect(trim).connect(this.master);
     this.music.connect(this.master);
     this.applyVolumes();
 
@@ -90,10 +101,13 @@ export class AudioEngine {
     else this.unlockListeners.push(fn);
   }
 
-  /** Volumes 0..10 from settings; perceived loudness is roughly quadratic. */
+  /**
+   * Volumes 0..10 from settings; perceived loudness is roughly quadratic. The
+   * music curve is flatter, so its middle settings still carry over a battle.
+   */
   setVolumes(sfx: number, music: number): void {
     this.sfxLevel = (sfx / 10) ** 2;
-    this.musicLevel = (music / 10) ** 2 * 0.7;
+    this.musicLevel = (music / 10) ** 1.3;
     this.applyVolumes();
   }
 

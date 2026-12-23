@@ -32,7 +32,7 @@ export class RankCeremony {
   private readonly root: Phaser.GameObjects.Container;
   private readonly typer: Typewriter;
 
-  constructor(private readonly scene: Phaser.Scene, depth: number, private readonly change: RankChange, private readonly onDone: () => void) {
+  constructor(private readonly scene: Phaser.Scene, depth: number, private readonly change: RankChange, private readonly pilot: string, private readonly onDone: () => void) {
     this.typer = new Typewriter(scene);
     const { width, height } = scene.scale;
     const down = change.kind === 'demoted';
@@ -105,7 +105,7 @@ export class RankCeremony {
     head.setShadow(0, 0, down ? '#ff2010' : '#ffae2a', 18, true, true);
     const tier = rankInfo(this.change.to).tier;
     const message = down ? DEMOTION : major ? CITATIONS[tier]! : STEP_CITATION;
-    const lead = down ? 'NOTICE OF DEMOTION' : 'CONGRATULATIONS, PILOT';
+    const lead = down ? 'NOTICE OF DEMOTION' : `CONGRATULATIONS, ${this.pilot}`;
     const kicker = text(scene, width / 2, height * 0.632, lead, 24, down ? '#c98a84' : COLORS.uiText).setOrigin(0.5).setAlpha(0);
     const wrap = Math.min(1200, width * 0.7);
     const body = text(scene, width / 2, height * 0.74, '', 25, down ? '#d8b4b0' : COLORS.uiText).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(wrap).setLineSpacing(8);

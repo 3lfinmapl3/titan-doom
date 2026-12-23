@@ -6,8 +6,8 @@ in when the fight turns, and survive.
 
 ## Status
 
-v0.11: ship drift and thruster levels, 48 ship specials, Hammer's thunder cannon,
-a real sense of speed. See `docs/` for the design and module notes.
+v0.12: pilot profiles with automatic saves, a new battle soundtrack, a new title
+sequence and credits. See `docs/` for the design and module notes.
 The v0.4 portrait prototype is in [`legacy/`](legacy/).
 
 ## Running it

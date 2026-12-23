@@ -2,13 +2,13 @@
 
 | Scene | Purpose |
 |---|---|
-| `TitleScene` | Elfinmaple Entertainment card while the game loads. In a browser it ends on TAP TO CONTINUE, because sound needs a tap. |
-| `TitleRevealScene` | Once per start: the Alien Tech crystal lights up on black, TITAN DOOM appears over it, both fade and the menu rises out of black with its music. Tap skips. |
+| `TitleScene` | The studio logo, which stays until the game has loaded and then fades out slowly. In a browser it ends on TAP TO CONTINUE, because sound needs a tap. |
+| `TitleRevealScene` | Once per start (and after a reset): the Alien Tech crystal lights up on black, tears over into TITAN DOOM, and the menu rises out of black with its music. Tap skips. |
 | `MenuScene` | Animated hangar main menu: Campaign, Endless, Store, How to Play, Settings, Credits, Exit (Exit only inside the Android app). |
 | `FleetScene` | Lineup before every run: card carousel (swipe or arrows; tap to flip to upgrades), set lead / squad, repair, rename, sell, slots, supply pack, specials of the selected ship, advisor, LAUNCH. |
 | `StoreScene` | Tabs: Ships, Power-ups. Each ship card opens that ship's specials hologram. |
-| `SettingsScene` | Difficulty, emergency calls, kill cam, hit-stop, shake, battle view, effects and music volume, menu song. |
-| `InfoScene` | How to Play (4 pages) and Credits. |
+| `SettingsScene` | Three columns: gameplay (difficulty, emergency calls, kill cam, hit-stop, shake, battle view), audio (volumes, menu song), pilot (name, ID, service record, change name, replay tutorial, reset). |
+| `InfoScene` | How to Play and Credits (`ui/creditsRoll.ts`). |
 
 ## Shared pieces
 - `ui/MetalButton.ts`: the standard button, painted plate plus a coloured light
@@ -19,8 +19,10 @@
 - `ui/SpecialsPanel.ts`: see [SPECIALS.md](SPECIALS.md).
 - `ui/CommPanel.ts`: carries only squad arrivals and departures, incoming waves
   and bosses, and RECONNECTING while out of comms range (`hold`).
-- `ui/GlitchTitle.ts`: the menu title. Dips now and then; a touch turns it into
-  the crystal for a moment.
+- `ui/GlitchTitle.ts`: the neon title (menu, credits). Dips now and then; a
+  touch turns it into the crystal and back, never changing colour.
+- `ui/GlitchMorph.ts`: that change, in torn bands. Also used by the title reveal.
+- `ui/ResetPanel.ts`: the question before a profile is erased.
 - `ui/HangarBackdrop.ts`: the four painted menu layers with pointer parallax,
   a slowly rocking station, ships flying past the bay door and blinking lamps.
   `calm` mode dims it behind panels.
@@ -36,7 +38,7 @@
   close, scene switches, doors open) and `restartOnResize()`.
 - `ui/Doors.ts`: the painted blast doors, used between screens and for the
   battle results.
-- `ui/RenameOverlay.ts`: an in-game keyboard (A-Z, 0-9, space, dash), so names
+- `ui/RenameOverlay.ts`: names ships and the pilot. An in-game keyboard (A-Z, 0-9, space, dash), so names
   never come from a browser prompt.
 
 ## Back button

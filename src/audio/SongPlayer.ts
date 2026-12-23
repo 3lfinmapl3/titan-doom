@@ -1,17 +1,14 @@
 /**
- * Plays the recorded menu songs. Songs are streamed through media elements
+ * Plays recordings from a playlist. Songs are streamed through media elements
  * (decoding whole songs would cost a phone ~80 MB each) and always blend: into
- * the next song of the mix, into their own beginning, or into silence.
+ * the next one, into their own beginning, or into silence.
  */
-import { BLEND_SECONDS, type MenuSong, type Song } from '../config/music';
+import { BLEND_SECONDS, RECORDINGS, type Song } from '../config/music';
 import { audio } from './AudioEngine';
-import { Playlist, type Turn } from './playlist';
+import type { Playlist, Turn } from './playlist';
 
-const FILE: Record<Song, string> = {
-  song1: 'assets/v1/sfx/menu_song_1.mp3', song2: 'assets/v1/sfx/menu_song_2.mp3', song3: 'assets/v1/sfx/menu_song_3.mp3',
-};
 const TICK_MS = 200;
-/** Blend when the player picks another song in Settings. */
+/** Blend when something other than the end of a song calls for a change. */
 const SWITCH_SECONDS = 1.5;
 
 interface Deck {
@@ -21,12 +18,26 @@ interface Deck {
   turn: Turn;
 }
 
-export class MenuSongs {
-  private choice: MenuSong = 'mix';
-  private list = new Playlist('mix');
-  private readonly urls = new Map<Song, Promise<string>>();
+/** Songs are kept as blobs, which can seek even where the host can't serve ranges (Android). */
+const urls = new Map<Song, Promise<string>>();
+function urlOf(song: Song): Promise<string> {
+  let p = urls.get(song);
+  if (!p) {
+    const file = `assets/v1/sfx/${RECORDINGS[song].file}`;
+    p = fetch(file).then(async (r) => {
+      if (!r.ok) throw new Error(`${file}: ${r.status}`);
+      return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }));
+    });
+    p.catch(() => urls.delete(song));
+    urls.set(song, p);
+  }
+  return p;
+}
+
+export class SongPlayer {
   private deck: Deck | null = null;
-  private readonly fading = new Set<Deck>();
+  /** What plays after the current deck, chosen early so it is downloaded in time. */
+  private upcoming: Turn | null = null;
   private timer: number | null = null;
   /** Fade-in length for the next deck to start. */
   private fadeIn = 1.2;
@@ -34,17 +45,28 @@ export class MenuSongs {
   private run = 0;
   private starting = false;
 
-  /** Fetches the songs for `choice` early, so the menu never waits for them. */
-  preload(choice: MenuSong): void {
-    if (choice === 'mix') (Object.keys(FILE) as Song[]).forEach((s) => void this.url(s).catch(() => undefined));
-    else void this.url(choice).catch(() => undefined);
+  /** `level`: loudness of this player's songs on the music bus. */
+  constructor(private list: Playlist, private readonly level: number) {}
+
+  /** The song playing now. */
+  get song(): Song | null {
+    return this.deck?.turn.song ?? null;
   }
 
-  /** Picks the song; if the menu is playing it blends over straight away. */
-  choose(choice: MenuSong): void {
-    if (choice === this.choice) return;
-    this.choice = choice;
-    this.list = new Playlist(choice);
+  /** Picks the next song and fetches it, so starting never waits for it. */
+  preload(): void {
+    this.upcoming ??= this.list.next();
+    void urlOf(this.upcoming.song).catch(() => undefined);
+  }
+
+  setList(list: Playlist): void {
+    this.list = list;
+    this.skip();
+  }
+
+  /** Forgets what was coming up; if playing, blends over to the playlist's next song now. */
+  skip(): void {
+    this.upcoming = null;
     if (this.timer === null) return;
     this.release(SWITCH_SECONDS);
     this.fadeIn = SWITCH_SECONDS;
@@ -88,10 +110,10 @@ export class MenuSongs {
   /** Starts the next stretch of the playlist. */
   private async cue(fadeIn: number): Promise<void> {
     const run = this.run;
-    const turn = this.list.next();
+    const turn = (this.upcoming ??= this.list.next());
     this.starting = true;
     try {
-      const url = await this.url(turn.song);
+      const url = await urlOf(turn.song);
       const ctx = audio.ctx;
       if (run !== this.run || !ctx || this.timer === null) return;
       const el = new Audio(url);
@@ -101,7 +123,9 @@ export class MenuSongs {
       gain.gain.value = 0;
       src.connect(gain).connect(audio.music);
       this.deck = { el, src, gain, turn };
-      ramp(ctx, gain.gain, 1, fadeIn);
+      this.upcoming = null;
+      this.preload();
+      ramp(ctx, gain.gain, this.level, fadeIn);
       await el.play();
     } catch {
       // Not playable right now (missing file, no tap yet): tick() tries again.
@@ -117,10 +141,8 @@ export class MenuSongs {
     const d = this.deck;
     this.deck = null;
     if (!d || !audio.ctx) return;
-    this.fading.add(d);
     ramp(audio.ctx, d.gain.gain, 0, seconds);
     window.setTimeout(() => {
-      this.fading.delete(d);
       d.el.pause();
       d.src.disconnect();
       d.gain.disconnect();
@@ -128,28 +150,14 @@ export class MenuSongs {
       d.el.load();
     }, seconds * 1000 + 100);
   }
-
-  /** Songs are kept as blobs, which can seek even where the host can't serve ranges (Android). */
-  private url(song: Song): Promise<string> {
-    let p = this.urls.get(song);
-    if (!p) {
-      p = fetch(FILE[song]).then(async (r) => {
-        if (!r.ok) throw new Error(`${FILE[song]}: ${r.status}`);
-        return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }));
-      });
-      p.catch(() => this.urls.delete(song));
-      this.urls.set(song, p);
-    }
-    return p;
-  }
 }
 
 /** Equal-power fade from wherever the gain is now, so blends keep their loudness. */
-function ramp(ctx: AudioContext, param: AudioParam, to: 0 | 1, seconds: number): void {
+function ramp(ctx: AudioContext, param: AudioParam, to: number, seconds: number): void {
   const from = param.value;
   const curve = Float32Array.from({ length: 32 }, (_, i) => {
     const a = (i / 31) * (Math.PI / 2);
-    return to === 1 ? from + (1 - from) * Math.sin(a) : from * Math.cos(a);
+    return to > from ? from + (to - from) * Math.sin(a) : to + (from - to) * Math.cos(a);
   });
   param.cancelScheduledValues(ctx.currentTime);
   param.setValueCurveAtTime(curve, ctx.currentTime, Math.max(0.05, seconds));

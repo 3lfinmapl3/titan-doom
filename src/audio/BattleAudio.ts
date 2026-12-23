@@ -70,9 +70,9 @@ export class BattleAudio {
       // The boss's own sound waits until the player can see it (update()).
       bus.on('bossArrived', () => music.play('boss')),
       bus.on('waveStarted', () => sfx.waveIncoming()),
-      bus.on('levelStarted', () => music.play(world.endless ? 'endless' : 'battle')),
+      bus.on('levelStarted', () => music.play('battle')),
     );
-    music.play(world.endless ? 'endless' : 'battle');
+    music.play('battle');
   }
 
   /** Call every frame: hull alarm, boss sightings, charge-ready ping, and the engine hum that follows the player's speed. */

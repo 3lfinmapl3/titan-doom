@@ -26,7 +26,7 @@ runs in a browser and inside the Android WebView wrapper.
   core/     EventBus · Rng · math                    (no dependencies)
   config/   ships · aliens · arena · display          (pure data)
   meta/     fleet rules: store, upgrades, lineup, advisor (pure TypeScript)
-  audio/    AudioEngine · Samples · sounds · Music · MenuSongs · BattleAudio (Web Audio)
+  audio/    AudioEngine · Samples · sounds · Music · SongPlayer · BattleAudio (Web Audio)
   platform/ SaveStore · profile · lifecycle           (browser/OS glue)
 ```
 
@@ -84,7 +84,7 @@ tampered or corrupted data.
 | `src/input` | Joystick, fire button, keyboard, InputHub |
 | `src/ui` | HUD widgets, hangar backdrop, doors, screen helpers, rename keyboard |
 | `src/meta` | Fleet and Store rules |
-| `src/audio` | Synthesiser, recorded clips, sound recipes, menu songs, music sequencer, battle sound director |
+| `src/audio` | Synthesiser, recorded clips, sound recipes, streamed music, battle sound director |
 | `tools` | Art processing script |
 | `src/scenes` | Phaser scenes |
 | `src/platform` | Saves, profile, app lifecycle |

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/EventBus';
 import { checksum } from '../src/platform/SaveStore';
-import { createProfileStore, defaultProfile, isProfile, migrate } from '../src/platform/profile';
+import { createProfileStore, defaultProfile, isProfile, migrate, repairProfile } from '../src/platform/profile';
+import { addressed, addToRecord, callsign, cleanName, newPilot, newRecord } from '../src/platform/pilot';
 import { newSkillRecord } from '../src/sim/director/SkillRecord';
 import type { KeyValueStorage } from '../src/platform/SaveStore';
+
+/** A new pilot, whatever their random ID. */
+const fresh = () => ({ ...defaultProfile(), pilot: { id: expect.stringMatching(/^TD-/), name: null } });
 
 class MemoryStorage implements KeyValueStorage {
   data = new Map<string, string>();
@@ -43,9 +47,9 @@ describe('profile save', () => {
     const storage = new MemoryStorage();
     const store = createProfileStore(storage);
     storage.setItem('titandoom.profile', '{not json');
-    expect(store.load()).toEqual(defaultProfile());
+    expect(store.load()).toEqual(fresh());
     storage.setItem('titandoom.profile', JSON.stringify({ v: 1, data: { lastShip: '<script>' }, sum: 'x' }));
-    expect(store.load()).toEqual(defaultProfile());
+    expect(store.load()).toEqual(fresh());
   });
 });
 
@@ -122,6 +126,117 @@ describe('profile validation and migration', () => {
     const p = createProfileStore(storage).load();
     expect(p.level).toBe(4);
     expect(p.fleet).toHaveLength(6);
+  });
+});
+
+describe('progress is never thrown away', () => {
+  const KEY = 'titandoom.profile';
+  const veteran = () => {
+    const p = defaultProfile();
+    p.pilot.name = 'MAPLE';
+    p.level = p.bestLevel = 14;
+    p.exp = 4321;
+    p.fleet.push({ uid: 3, type: 'viper', name: 'NIGHT OWL', tier: 2, wrecked: false, spent: 900 });
+    p.nextUid = 4;
+    p.lineup.lead = 3;
+    p.skill.rank = { ...p.skill.rank, index: 7, peak: 8 };
+    p.tutorial = { step: 'done', squadLesson: true };
+    return p;
+  };
+  const envelope = (v: number, data: unknown) => JSON.stringify({ v, n: 5, data, sum: checksum('titan-doom/save' + v + JSON.stringify(data)) });
+
+  it('v7 -> v8: keeps everything and issues an ID', () => {
+    const { pilot: _p, record: _r, ...v7 } = veteran();
+    const s = new MemoryStorage();
+    s.setItem(KEY, envelope(7, v7));
+    const p = createProfileStore(s).load();
+    expect(p).toMatchObject(v7);
+    expect(p.pilot.id).toMatch(/^TD-/);
+  });
+
+  it('one bad value costs that value, not the save', () => {
+    const p = veteran();
+    const bad = { ...p, exp: null, settings: { ...p.settings, menuSong: 'gone', sfxVolume: 3 }, lineup: { lead: 99, squad: [3, 3] },
+      fleet: [...p.fleet, { uid: 9, type: 'retired', name: 'X', tier: 0, wrecked: false, spent: 0 }], tutorial: { step: 'cut-step' },
+      skill: { ...p.skill, history: 'oops', rank: { ...p.skill.rank, form: [{ score: 1.2 }] } } };
+    const s = new MemoryStorage();
+    s.setItem(KEY, envelope(8, bad));
+    const got = createProfileStore(s).load();
+    expect(isProfile(got)).toBe(true);
+    expect([got.level, got.exp, got.pilot.name, got.skill.rank.index, got.skill.rank.peak]).toEqual([14, 0, 'MAPLE', 7, 8]);
+    expect([got.settings.menuSong, got.settings.sfxVolume]).toEqual(['mix', 3]);
+    expect([got.fleet.length, got.lineup.lead, got.tutorial.step]).toEqual([1, 3, 'done']);
+    expect(s.getItem(KEY + '.old')).toBe(envelope(8, bad));
+  });
+
+  it('repairing a sound profile changes nothing', () => {
+    const p = veteran();
+    expect(repairProfile(p)).toEqual(p);
+  });
+
+  it('reads a save from a newer version as far as it can', () => {
+    const s = new MemoryStorage();
+    s.setItem(KEY, envelope(99, { ...veteran(), newThing: { a: 1 } }));
+    expect(createProfileStore(s).load()).toEqual({ ...veteran(), pilot: { id: expect.any(String), name: 'MAPLE' } });
+  });
+
+  it('never writes a broken save', () => {
+    const s = new MemoryStorage();
+    const store = createProfileStore(s);
+    const p = veteran();
+    p.exp = NaN;
+    p.tech = 4.5;
+    store.save(p);
+    const got = store.load();
+    expect([got.level, got.exp, got.tech]).toEqual([14, 0, 5]);
+  });
+
+  it('falls back to the last session when the live save is damaged', () => {
+    const s = new MemoryStorage();
+    createProfileStore(s).save(veteran());
+    const store = createProfileStore(s);
+    store.save({ ...store.load(), level: 15, bestLevel: 15 });
+    s.setItem(KEY, s.getItem(KEY)!.slice(0, 200));
+    expect(createProfileStore(s).load().level).toBe(14);
+  });
+
+  it('takes the newest copy of two storages, survives losing one, and erases both', () => {
+    const [web, app] = [new MemoryStorage(), new MemoryStorage()];
+    const store = createProfileStore(web, app);
+    store.save(veteran());
+    const stale = web.getItem(KEY)!;
+    store.save({ ...veteran(), level: 20, bestLevel: 20 });
+    web.setItem(KEY, stale);
+    expect(createProfileStore(web, app).load().level).toBe(20);
+    web.data.clear();
+    const again = createProfileStore(web, app);
+    expect(again.load().level).toBe(20);
+    again.clear();
+    expect(web.data.size + app.data.size).toBe(0);
+    expect(createProfileStore(web, app).load().level).toBe(1);
+  });
+});
+
+describe('pilot', () => {
+  it('has a random ID and a callsign until named', () => {
+    const [a, b] = [newPilot(), newPilot()];
+    expect(a.id).not.toBe(b.id);
+    expect(callsign(a)).toBe(`PILOT-${a.id.slice(-4)}`);
+    expect(addressed('Well flown, {pilot}.', { ...a, name: 'MAPLE' })).toBe('Well flown, MAPLE.');
+  });
+
+  it('cleans typed names', () => {
+    expect(cleanName('  night   owl ')).toBe('NIGHT OWL');
+    expect(cleanName('ABCDEFGHIJK LMN')).toBe('ABCDEFGHIJK');
+    expect(cleanName('   ')).toBeNull();
+    expect(cleanName('<b>')).toBeNull();
+  });
+
+  it('adds battles to the service record', () => {
+    const r = newRecord();
+    addToRecord(r, { outcome: 'cleared', kills: 30, bestChain: 9, shipsLost: 1, seconds: 100.4 });
+    addToRecord(r, { outcome: 'failed', kills: 5, bestChain: 2, shipsLost: 0, seconds: 20 });
+    expect(r).toEqual({ cleared: 1, failed: 1, kills: 35, bestChain: 9, shipsLost: 1, seconds: 120 });
   });
 });
 

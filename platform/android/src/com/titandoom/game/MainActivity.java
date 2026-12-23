@@ -1,6 +1,7 @@
 package com.titandoom.game;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -32,13 +33,17 @@ import java.util.Map;
  * file:// access. Any request outside that origin is refused, and navigation
  * away from it is blocked.
  *
- * The page gets exactly one native call, TitanDoomHost.exit(), for the
- * main menu's Exit button. Only the game's own origin is ever loaded, so
+ * The page gets four native calls on TitanDoomHost: exit(), for the main
+ * menu's Exit button, and saveGet/savePut/saveRemove, a second copy of the
+ * save in the app's private preferences (localStorage is flushed lazily and
+ * can lose the last seconds when the app is swiped away). Only the game's own origin is ever loaded, so
  * nothing else can reach it.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/index.html";
+    /** Largest save the page may store, in characters. */
+    private static final int MAX_SAVE = 1_000_000;
     private static final Map<String, String> MIME = new HashMap<>();
 
     static {
@@ -93,6 +98,29 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void exit() {
             runOnUiThread(MainActivity.this::finish);
+        }
+
+        @JavascriptInterface
+        public String saveGet(String key) {
+            return validKey(key) ? saves().getString(key, null) : null;
+        }
+
+        @JavascriptInterface
+        public void savePut(String key, String value) {
+            if (validKey(key) && value != null && value.length() <= MAX_SAVE) saves().edit().putString(key, value).commit();
+        }
+
+        @JavascriptInterface
+        public void saveRemove(String key) {
+            if (validKey(key)) saves().edit().remove(key).commit();
+        }
+
+        private SharedPreferences saves() {
+            return getSharedPreferences("saves", MODE_PRIVATE);
+        }
+
+        private boolean validKey(String key) {
+            return key != null && key.matches("titandoom\\.[a-z.]{1,32}");
         }
     }
 

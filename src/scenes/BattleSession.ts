@@ -24,6 +24,8 @@ export interface BattleSession {
   leave(to: 'menu' | 'fleet'): void;
   /** Pre-boss break: open the Fleet without ending the level. */
   openFleet(): void;
+  /** Save the state of the fleet mid-battle, in case the app never comes back. */
+  checkpoint(): void;
   /** Save battle results into the profile now. */
   commit(): void;
 }

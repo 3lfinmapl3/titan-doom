@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { COLORS } from '../config/display';
 import { music } from '../audio/Music';
+import { drawCredits } from '../ui/creditsRoll';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
 import { MenuTutor } from '../tutorial/MenuTutor';
@@ -48,20 +49,6 @@ const HOW_TO: [string, string][] = [
   ].join('\n\n')],
 ];
 
-const CREDITS = [
-  'TITAN DOOM',
-  'An Elfinmaple Entertainment game',
-  '',
-  'GAME DESIGN AND ART DIRECTION  ·  Elfinmaple Entertainment',
-  'SHIP, ALIEN, BOSS, HANGAR AND DOOR ART  ·  Elfinmaple Entertainment',
-  'SOUND AND MUSIC  ·  Recordings chosen by Elfinmaple Entertainment, battle score synthesised live',
-  '',
-  'FONT  ·  Audiowide by Astigmatic (SIL Open Font License 1.1)',
-  'ENGINE  ·  Phaser (MIT License)',
-  '',
-  'Thanks for playing, pilot.',
-].join('\n');
-
 export class InfoScene extends Phaser.Scene {
   private data_!: InfoData;
   private backdrop!: HangarBackdrop;
@@ -83,7 +70,7 @@ export class InfoScene extends Phaser.Scene {
     const { width, height } = this.scale;
     panel(this, width / 2 - 720, 160, 1440, 760);
     if (data.page === 'credits') {
-      text(this, width / 2, 540, CREDITS, 28).setOrigin(0.5).setAlign('center').setLineSpacing(10);
+      drawCredits(this, width / 2, 160);
     } else {
       new MetalButton(this, width / 2 - 200, height - 90, '< PREV', () => this.show(this.page - 1), { width: 300, height: 70, fontSize: 24 });
       new MetalButton(this, width / 2 + 200, height - 90, 'NEXT >', () => this.show(this.page + 1), { width: 300, height: 70, fontSize: 24 });

@@ -184,7 +184,7 @@ up and down; see [RANKS.md](modules/RANKS.md).
 
 - Free licensed libraries first (Kenney, OpenGameArt and other CC0/CC-BY sources).
   Gemini only for gaps.
-- Music: menu, campaign battle, Endless, a theme per boss type, plus victory and
+- Music: recorded menu songs and battle tracks (v0.12), plus synthesised victory and
   defeat stings.
 - Each ship has its own engine hum and weapon sounds.
 - Every license is recorded in `CREDITS.md`.

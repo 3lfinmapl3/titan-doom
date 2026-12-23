@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BossSighting, CriticalCue, shareInView } from '../src/audio/cues';
-import { Playlist } from '../src/audio/playlist';
-import { SONG_END } from '../src/config/music';
+import { menuPlaylist, Rotation } from '../src/audio/playlist';
+import { BATTLE_SONGS, RECORDINGS, SONGS } from '../src/config/music';
 
 describe('critical hull alarm', () => {
   it('sounds once, reminds now and then, and stops when repaired', () => {
@@ -42,22 +42,35 @@ describe('boss sighting', () => {
   });
 });
 
-describe('menu playlist', () => {
+describe('playlists', () => {
   it('repeats a single song', () => {
-    const p = new Playlist('song2');
-    expect(p.next()).toEqual({ song: 'song2', from: 0, to: SONG_END.song2 });
-    expect(p.next()).toEqual({ song: 'song2', from: 0, to: SONG_END.song2 });
+    const p = menuPlaylist('song2');
+    const whole = { song: 'song2', from: 0, to: RECORDINGS.song2.to };
+    expect([p.next(), p.next()]).toEqual([whole, whole]);
   });
 
-  it('mixes all three in turn, picking each up where it left off', () => {
-    const p = new Playlist('mix');
-    const turns = Array.from({ length: 12 }, () => p.next());
-    expect(turns.slice(0, 4).map((t) => t.song)).toEqual(['song1', 'song2', 'song3', 'song1']);
+  it('mixes all five, picking each up where it left off', () => {
+    const p = menuPlaylist('mix');
+    const turns = Array.from({ length: 25 }, () => p.next());
+    expect(new Set(turns.slice(0, 5).map((t) => t.song)).size).toBe(SONGS.length);
     const second = turns.filter((t) => t.song === 'song2');
     expect(second[1]!.from).toBe(second[0]!.to);
     for (const t of turns) {
-      expect(t.to).toBeLessThanOrEqual(SONG_END[t.song]);
+      expect(t.to).toBeLessThanOrEqual(RECORDINGS[t.song].to);
       expect(t.to - t.from).toBeGreaterThan(20);
     }
+  });
+
+  it('opens with a different song from one start to the next', () => {
+    const first = new Set(Array.from({ length: 200 }, () => menuPlaylist('mix').next().song));
+    expect(first.size).toBe(SONGS.length);
+  });
+
+  it('alternates the battle tracks and lets a boss jump the queue', () => {
+    const r = new Rotation(BATTLE_SONGS, () => 0.99);
+    expect([r.next().song, r.next().song, r.next().song]).toEqual(['evilVsGood', 'titanHullBreak', 'evilVsGood']);
+    r.cue('titanHullBreak');
+    expect(r.next().song).toBe('titanHullBreak');
+    expect(r.next().song).toBe('evilVsGood');
   });
 });

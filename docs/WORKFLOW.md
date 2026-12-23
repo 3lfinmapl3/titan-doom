@@ -8,7 +8,7 @@
    pause, Android back button).
 3. **BootScene** loads only the studio logo, reads the profile and audio
    settings, and starts **TitleScene**, which shows the logo and PRESENTS and
-   loads all other art under them with a loading bar, then generates the glow
+   loads all other art while they stay on screen, then generates the glow
    and star textures, decodes the sound clips and waits for the Audiowide font.
 4. **TitleScene** → **TitleRevealScene** (crystal and game title) → **MenuScene** (animated hangar). Every menu screen gets
    `{ store, profile }`; screens switch through `goTo()` in `ui/screen.ts`,

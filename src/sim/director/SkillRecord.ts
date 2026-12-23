@@ -3,7 +3,7 @@
  * Stored inside the checksummed profile save.
  */
 import { DIRECTOR } from '../../config/difficulty';
-import { isRankRecord, newRankRecord, type RankRecord } from './rank';
+import { isRankRecord, newRankRecord, repairRankRecord, type RankRecord } from './rank';
 
 export interface SkillRecord {
   rating: number;
@@ -67,6 +67,18 @@ export function isSkillRecord(v: unknown): v is SkillRecord {
     isNum(r.lastPlayed, 0) && isNum(r.lastFailureAt, 0) && isNum(r.rustWavesLeft, 0) &&
     isCountMap(r.shipLevels) && isCountMap(r.bossBeats) && isNum(r.lastBossLevel, 0)
   );
+}
+
+/** Keeps every field that is still valid (the rank above all); defaults for the rest. */
+export function repairSkillRecord(v: unknown): SkillRecord {
+  let r = newSkillRecord();
+  if (typeof v !== 'object' || v === null) return r;
+  const old = v as Record<string, unknown>;
+  for (const k of Object.keys(r)) {
+    const candidate: unknown = { ...r, [k]: k === 'rank' ? repairRankRecord(old.rank) : old[k] };
+    if (isSkillRecord(candidate)) r = candidate;
+  }
+  return r;
 }
 
 /**

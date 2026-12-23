@@ -1,5 +1,6 @@
 /**
- * Settings: difficulty mode, emergency calls, game feel toggles and volumes.
+ * Settings: difficulty mode, emergency calls, game feel toggles, volumes, and
+ * the pilot: name, service record and starting over.
  * The pause menu in battle offers the same toggles.
  */
 import Phaser from 'phaser';
@@ -13,6 +14,11 @@ import { MetalButton } from '../ui/MetalButton';
 import { MenuTutor } from '../tutorial/MenuTutor';
 import { FIRST_STEP } from '../tutorial/steps';
 import { MENU_SONG_LABEL, MENU_SONGS } from '../config/music';
+import { callsign, cleanName, flightTime } from '../platform/pilot';
+import { defaultProfile } from '../platform/profile';
+import { rankInfo } from '../sim/director/rank';
+import { RenameOverlay } from '../ui/RenameOverlay';
+import { showReset } from '../ui/ResetPanel';
 import { goTo, openDoors, panel, restartOnResize, text, title, type MenuData } from '../ui/screen';
 
 export class SettingsScene extends Phaser.Scene {
@@ -63,9 +69,10 @@ export class SettingsScene extends Phaser.Scene {
       uiConfirm();
       this.build();
     };
-    const items: Phaser.GameObjects.GameObject[] = [panel(this, width / 2 - 620, 170, 1240, 800)];
-    const left = width / 2 - 300;
-    const right = width / 2 + 300;
+    const items: Phaser.GameObjects.GameObject[] = [panel(this, width / 2 - 890, 170, 1780, 800)];
+    const left = width / 2 - 590;
+    const right = width / 2;
+    const pilotX = width / 2 + 590;
     const btn = (x: number, y: number, label: string, fn: () => void, accent = 0x38e8ff) =>
       items.push(new MetalButton(this, x, y, label, fn, { width: 520, height: 76, fontSize: 22, accent }));
 
@@ -95,18 +102,70 @@ export class SettingsScene extends Phaser.Scene {
     };
     volume(320, 'EFFECTS', () => s.sfxVolume, (v) => (s.sfxVolume = v));
     volume(460, 'MUSIC', () => s.musicVolume, (v) => (s.musicVolume = v));
-    items.push(new MetalButton(this, right, 760, 'REPLAY TUTORIAL', () => {
+    items.push(new MetalButton(this, pilotX, 795, 'REPLAY TUTORIAL', () => {
       const p = this.data_.profile;
       p.tutorial = { step: FIRST_STEP, squadLesson: false };
       this.data_.store.save(p);
       goTo(this, 'menu', this.data_);
-    }, { width: 520, height: 76, fontSize: 22, accent: 0xd63a3a }));
+    }, { width: 520, height: 70, fontSize: 22 }));
     btn(right, 585, `MENU MUSIC: ${MENU_SONG_LABEL[s.menuSong]}`, change(() => {
       s.menuSong = MENU_SONGS[(MENU_SONGS.indexOf(s.menuSong) + 1) % MENU_SONGS.length]!;
       music.setMenuSong(s.menuSong);
     }), 0xffc21a);
-    const songNote = s.menuSong === 'mix' ? 'Blends through all three songs, about 45 seconds each.' : 'Plays this song on repeat.';
+    const songNote = s.menuSong === 'mix' ? 'All five songs in a random order, about 45 seconds each.' : 'Plays this song on repeat.';
     items.push(text(this, right, 635, songNote, 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
+    this.buildPilot(pilotX, items);
     this.ui = this.add.container(0, 0, items);
+  }
+
+  /** Name, ID, lifetime totals, and the way to start over. */
+  private buildPilot(x: number, items: Phaser.GameObjects.GameObject[]): void {
+    const { profile: p, store } = this.data_;
+    const r = p.record;
+    const name = callsign(p.pilot);
+    items.push(text(this, x, 215, 'PILOT', 26, COLORS.comm).setOrigin(0.5));
+    items.push(text(this, x, 272, name, 40, '#7dffb0').setOrigin(0.5));
+    items.push(text(this, x, 312, `ID  ${p.pilot.id}`, 17, COLORS.uiDim).setOrigin(0.5));
+    const lines: [string, string][] = [
+      ['RANK', rankInfo(p.skill.rank.index).label.toUpperCase()],
+      ['CAMPAIGN LEVEL', `${p.level}`],
+      ['LEVELS CLEARED', r.cleared.toLocaleString('en-US')],
+      ['ALIENS DESTROYED', r.kills.toLocaleString('en-US')],
+      ['BEST CHAIN', `${r.bestChain}`],
+      ['SHIPS LOST', r.shipsLost.toLocaleString('en-US')],
+      ['FLIGHT TIME', flightTime(r.seconds)],
+    ];
+    lines.forEach(([label, value], i) => {
+      const y = 366 + i * 36;
+      items.push(text(this, x - 250, y, label, 20, COLORS.uiDim).setOrigin(0, 0.5), text(this, x + 250, y, value, 20).setOrigin(1, 0.5));
+    });
+    items.push(text(this, x, 634, 'Your progress saves by itself.', 17, COLORS.uiDim).setOrigin(0.5));
+    items.push(new MetalButton(this, x, 712, 'CHANGE NAME', () => {
+      new RenameOverlay(this, name, (typed) => {
+        const next = typed === null ? null : cleanName(typed);
+        if (!next) return;
+        p.pilot.name = next;
+        store.save(p);
+        uiConfirm();
+        this.build();
+      }, { title: 'YOUR NAME, PILOT' });
+    }, { width: 520, height: 70, fontSize: 22 }));
+    items.push(new MetalButton(this, x, 878, 'RESET PROGRESS', () => showReset(this, name, () => this.startOver()), {
+      width: 520, height: 70, fontSize: 22, accent: 0xd63a3a,
+    }));
+  }
+
+  /** Erases every save and plays the opening again, as on the first start. */
+  private startOver(): void {
+    const { store } = this.data_;
+    store.clear();
+    const profile = defaultProfile();
+    store.save(profile);
+    audio.setVolumes(profile.settings.sfxVolume, profile.settings.musicVolume);
+    music.setMenuSong(profile.settings.menuSong);
+    music.play(null);
+    this.input.enabled = false;
+    this.cameras.main.fadeOut(900, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('reveal', { store, profile }));
   }
 }

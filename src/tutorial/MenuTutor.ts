@@ -9,6 +9,7 @@
  */
 import Phaser from 'phaser';
 import { MetalButton } from '../ui/MetalButton';
+import { addressed } from '../platform/pilot';
 import type { MenuData } from '../ui/screen';
 import { CommanderPanel } from './CommanderPanel';
 import { DONE, nextStep, stepById, type TutorScene } from './steps';
@@ -58,7 +59,7 @@ export class MenuTutor {
     if (!step || step.scene !== this.key) return;
     const { width, height } = this.scene.scale;
     const target = this.arm();
-    const text = step.target && !target && step.fallback ? step.fallback : step.text;
+    const text = addressed(step.target && !target && step.fallback ? step.fallback : step.text, this.data.profile.pilot);
     const needsNext = !target;
 
     // Dim and block everything except the target.

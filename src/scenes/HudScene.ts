@@ -16,6 +16,7 @@ import { COLORS, FONT, HUD_DEPTH } from '../config/display';
 import { repairCost } from '../config/economy';
 import { POWERUPS } from '../config/powerups';
 import { music } from '../audio/Music';
+import { callsign } from '../platform/pilot';
 import { samples } from '../audio/Samples';
 import * as sfx from '../audio/sounds';
 import { FireButton } from '../input/FireButton';
@@ -168,6 +169,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Called by the platform layer when the app is backgrounded. */
   pauseFromSystem(): void {
+    this.session.checkpoint();
     this.openPause();
   }
 
@@ -444,7 +446,7 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     this.throughDoors(change.kind === 'demoted' ? 'failed' : 'results', () => {
-      const c = (this.ceremony = new RankCeremony(this, HUD_DEPTH.overlay, change, next));
+      const c = (this.ceremony = new RankCeremony(this, HUD_DEPTH.overlay, change, callsign(this.session.profile.pilot), next));
       return () => c.play();
     });
   }

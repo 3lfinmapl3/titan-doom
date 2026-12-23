@@ -7,12 +7,13 @@
  * See docs/modules/FLEET.md.
  */
 import {
-  MAX_SLOTS, MAX_STOCK, MAX_TIER, NAME_MAX, NAME_PATTERN, POWERUP_PRICE, repairCost, SCRAP_REFUND, SELL_REFUND, slotCost,
+  MAX_SLOTS, MAX_STOCK, MAX_TIER, POWERUP_PRICE, repairCost, SCRAP_REFUND, SELL_REFUND, slotCost,
   SUPPLY_SLOTS, TIER_DAMAGE_BONUS, TIER_HULL_BONUS, TIER_SPEED_BONUS, upgradeCost,
 } from '../config/economy';
 import type { PowerUpKind } from '../config/powerups';
 import { SHIPS, type ShipDef, type ShipId } from '../config/ships';
 import { LOADOUT_SIZE, type SpecialDef } from '../config/specials';
+import { callsign, cleanName } from '../platform/pilot';
 import { addShip, MAX_SQUAD, type FleetShip, type Profile } from '../platform/profile';
 
 export type Result = { ok: true } | { ok: false; reason: string };
@@ -154,8 +155,8 @@ export function buySlot(p: Profile): Result {
 }
 
 export function rename(s: FleetShip, name: string): Result {
-  const clean = name.toUpperCase().replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
-  if (!NAME_PATTERN.test(clean)) return no('LETTERS, DIGITS, SPACE AND - ONLY');
+  const clean = cleanName(name);
+  if (!clean) return no('LETTERS, DIGITS, SPACE AND - ONLY');
   s.name = clean;
   return ok;
 }
@@ -257,6 +258,6 @@ export function advise(p: Profile, level: number): string[] {
     tips.push(`FLEET IS FULL. A NEW SLOT COSTS ${slotCost(p.slots + 1)} EXP.`);
   }
   if (p.supply.length === 0 && Object.values(p.stock).some((n) => n > 0)) tips.push('PACK POWER-UPS FOR THE NEXT LEVEL.');
-  if (tips.length === 0) tips.push('FLEET LOOKS READY. GOOD HUNTING, PILOT.');
+  if (tips.length === 0) tips.push(`FLEET LOOKS READY. GOOD HUNTING, ${callsign(p.pilot)}.`);
   return tips.slice(0, 3);
 }

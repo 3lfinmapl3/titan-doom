@@ -227,6 +227,23 @@ function isFormEntry(v: unknown): v is FormEntry {
     (f.teamwork === null || isNum(f.teamwork, 0, 1)) && isInt(f.revives, 0, 1000) && isInt(f.maydays, 0, 1000);
 }
 
+/** Keeps the rank itself and every readable part of the record around it. */
+export function repairRankRecord(v: unknown): RankRecord {
+  const r = newRankRecord();
+  if (typeof v !== 'object' || v === null) return r;
+  const old = v as Record<string, unknown>;
+  const int = (n: unknown, lo: number, hi: number, otherwise: number): number => (isNum(n, -1e9, 1e9) ? clamp(Math.round(n), lo, hi) : otherwise);
+  r.index = int(old.index, UNRANKED, RANK_COUNT - 1, UNRANKED);
+  r.peak = int(old.peak, r.index, RANK_COUNT - 1, r.index);
+  r.form = Array.isArray(old.form) ? old.form.filter(isFormEntry).slice(-FORM_WINDOW) : [];
+  r.levels = int(old.levels, 0, 1e6, 0);
+  r.protect = int(old.protect, 0, PROTECT_LEVELS, 0);
+  r.review = int(old.review, 0, REVIEW_LEVELS, 0);
+  const tasks = Array.isArray(old.tasks) ? old.tasks : [];
+  r.tasks = [0, 1, 2].map((i) => int(tasks[i], 0, 1e6, 0));
+  return r;
+}
+
 export function isRankRecord(v: unknown): v is RankRecord {
   if (typeof v !== 'object' || v === null) return false;
   const r = v as Record<string, unknown>;

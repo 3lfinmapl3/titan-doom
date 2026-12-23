@@ -15,6 +15,7 @@ import { BattleAudio } from '../audio/BattleAudio';
 import { InputHub } from '../input/InputHub';
 import { KeyboardControls } from '../input/KeyboardControls';
 import { launchLineup, removeShip, shipDefFor } from '../meta/fleet';
+import { addToRecord } from '../platform/pilot';
 import type { Profile } from '../platform/profile';
 import type { SaveStore } from '../platform/SaveStore';
 import { Backdrop } from '../render/Backdrop';
@@ -112,6 +113,7 @@ export class BattleScene extends Phaser.Scene {
       restart: () => this.restartBattle(),
       leave: (to) => this.leave(to),
       openFleet: () => this.openFleet(),
+      checkpoint: () => this.checkpoint(),
       commit: () => this.commitProgress(),
     };
 
@@ -128,7 +130,7 @@ export class BattleScene extends Phaser.Scene {
     // Back from a mid-level Fleet visit: pick up repairs, upgrades and new wingmen.
     this.events.on('wake', () => {
       this.refreshFromProfile();
-      music.play(this.world.endless ? 'endless' : 'battle');
+      music.play('battle');
     });
     this.events.on('fleetDone', (advance: boolean) => {
       this.scene.wake();
@@ -194,7 +196,13 @@ export class BattleScene extends Phaser.Scene {
       this.data_.store.save(p);
       return;
     }
-    p.exp += Math.max(0, w.stats.expEarned);
+    p.exp += Math.max(0, Math.round(w.stats.expEarned));
+    if (!w.training) {
+      addToRecord(p.record, {
+        outcome: cleared ? 'cleared' : 'failed', kills: w.stats.kills, bestChain: w.stats.bestMultiKill,
+        shipsLost: w.stats.shipsLost, seconds: w.time - w.stats.startTime,
+      });
+    }
     p.tech = Math.max(0, Math.round(w.tech));
     if (w.endless) {
       p.endlessBest = Math.max(p.endlessBest, cleared ? w.level.number : w.level.number - 1);
@@ -203,6 +211,16 @@ export class BattleScene extends Phaser.Scene {
       p.bestLevel = Math.max(p.bestLevel, p.level);
     }
     this.syncFleet();
+    this.data_.store.save(p);
+  }
+
+  /** The app is going to the background and may be closed there: keep supplies, wrecks and Alien Tech spent so far. */
+  private checkpoint(): void {
+    const p = this.data_.profile;
+    // Once the level's result is saved, the profile is already ahead of the battle.
+    if (this.committedFor === this.world.level.number) return;
+    this.syncFleet();
+    p.tech = Math.max(0, Math.min(p.tech, Math.round(this.world.tech)));
     this.data_.store.save(p);
   }
 

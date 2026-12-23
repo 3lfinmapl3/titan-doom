@@ -12,6 +12,10 @@
  * - v5 (v0.9): new rank ladder (everyone starts Unranked), close-up battle view.
  * - v6 (v0.10): menu song choice.
  * - v7 (v0.11): specials per ship type. Berserk rounds are gone; owners get their Alien Tech back.
+ * - v8 (v0.12): pilot ID and name, service record.
+ *
+ * A new field with a sensible default needs no migration: repairProfile()
+ * fills it in. Only a changed meaning does.
  */
 import { MODE_ORDER, type DifficultyMode } from '../config/difficulty';
 import { MAX_SLOTS, MAX_STOCK, MAX_TIER, NAME_PATTERN, START_SLOTS, SUPPLY_SLOTS } from '../config/economy';
@@ -19,8 +23,9 @@ import { MENU_SONGS, type MenuSong } from '../config/music';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIP_ORDER, SHIPS, type ShipId } from '../config/ships';
 import { LOADOUT_SIZE, SHIP_SPECIALS } from '../config/specials';
-import { isSkillRecord, newSkillRecord, upgradeSkillRecord, type SkillRecord } from '../sim/director/SkillRecord';
-import { FIRST_STEP, STEP_IDS } from '../tutorial/steps';
+import { isSkillRecord, newSkillRecord, repairSkillRecord, upgradeSkillRecord, type SkillRecord } from '../sim/director/SkillRecord';
+import { DONE, FIRST_STEP, STEP_IDS } from '../tutorial/steps';
+import { isPilotId, isPilotName, newPilot, newRecord, type Pilot, type ServiceRecord } from './pilot';
 import { SaveStore, type KeyValueStorage } from './SaveStore';
 
 export interface Settings {
@@ -64,6 +69,8 @@ export interface SpecialKit {
 }
 
 export interface Profile {
+  pilot: Pilot;
+  record: ServiceRecord;
   settings: Settings;
   level: number;
   bestLevel: number;
@@ -85,7 +92,7 @@ export interface Profile {
   tutorial: { step: string; squadLesson: boolean };
 }
 
-export const PROFILE_VERSION = 7;
+export const PROFILE_VERSION = 8;
 /** What Berserk rounds cost before v7, paid back on upgrade. */
 const BERSERK_REFUND = 12;
 export const MAX_SQUAD = 4;
@@ -103,6 +110,8 @@ export const defaultSettings = (): Settings => ({
 
 /** A brand-new pilot: no ships yet (the Falcon is free in the Store), 3 Alien Tech. */
 export const defaultProfile = (): Profile => ({
+  pilot: newPilot(),
+  record: newRecord(),
   settings: defaultSettings(),
   level: 1,
   bestLevel: 1,
@@ -155,8 +164,13 @@ function isSpecials(v: unknown): v is Record<ShipId, SpecialKit> {
   });
 }
 
+function isRecord(v: unknown): v is ServiceRecord {
+  return isObject(v) && Object.keys(newRecord()).every((k) => isInt(v[k], 0, 1e12));
+}
+
 export function isProfile(data: unknown): data is Profile {
   if (!isObject(data) || !isSettings(data.settings)) return false;
+  if (!isObject(data.pilot) || !isPilotId(data.pilot.id) || !isPilotName(data.pilot.name) || !isRecord(data.record)) return false;
   if (!Array.isArray(data.fleet) || data.fleet.length > MAX_SLOTS || !data.fleet.every(isFleetShip)) return false;
   const uids = new Set(data.fleet.map((s: FleetShip) => s.uid));
   if (uids.size !== data.fleet.length) return false;
@@ -192,11 +206,12 @@ export function migrate(from: number, data: unknown): unknown {
     if (berserkOwned === true && typeof rest.tech === 'number') rest.tech += BERSERK_REFUND;
     data = { ...rest, specials: emptySpecials() };
   }
-  return migrateOlder(from, data as Record<string, unknown>);
+  const old = migrateOlder(from, data as Record<string, unknown>);
+  return isObject(old) ? { pilot: newPilot(), record: newRecord(), ...old } : old;
 }
 
 function migrateOlder(from: number, data: Record<string, unknown>): unknown {
-  if (from === 6) return data;
+  if (from === 6 || from === 7) return data;
   if (from === 5) return { ...data, settings: isObject(data.settings) ? { ...data.settings, menuSong: 'mix' } : null };
   if (from === 3 || from === 4) {
     const settings = isObject(data.settings) ? { ...data.settings, closeView: false, menuSong: 'mix' } : null;
@@ -237,6 +252,74 @@ function migrateOlder(from: number, data: Record<string, unknown>): unknown {
   return p;
 }
 
+/**
+ * Keeps everything in `data` that is still valid and fills the rest with
+ * defaults. This is what lets a save survive a game update (or one damaged
+ * value) without the player losing their rank, ships or progress.
+ */
+export function repairProfile(data: unknown): Profile {
+  const p = defaultProfile();
+  if (!isObject(data)) return p;
+  const int = (v: unknown, lo: number, hi: number, otherwise: number): number =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : otherwise;
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+  if (isObject(data.pilot)) {
+    if (isPilotId(data.pilot.id)) p.pilot.id = data.pilot.id;
+    if (isPilotName(data.pilot.name)) p.pilot.name = data.pilot.name;
+  }
+  if (isObject(data.record)) {
+    for (const k of Object.keys(p.record) as (keyof ServiceRecord)[]) p.record[k] = int(data.record[k], 0, 1e12, 0);
+  }
+  if (isObject(data.settings)) {
+    for (const k of Object.keys(p.settings)) {
+      const candidate = { ...p.settings, [k]: data.settings[k] };
+      if (isSettings(candidate)) p.settings = candidate;
+    }
+  }
+
+  p.level = int(data.level, 1, 10_000, p.level);
+  p.bestLevel = Math.max(p.level, int(data.bestLevel, 1, 10_000, p.bestLevel));
+  p.endlessBest = int(data.endlessBest, 0, 10_000, p.endlessBest);
+  p.exp = int(data.exp, 0, 1e9, p.exp);
+  p.tech = int(data.tech, 0, 1e7, p.tech);
+
+  const seen = new Set<number>();
+  for (const s of list(data.fleet)) {
+    if (!isObject(s) || !isShip(s.type) || !isInt(s.uid, 1, 1e9 - 1) || seen.has(s.uid) || p.fleet.length >= MAX_SLOTS) continue;
+    seen.add(s.uid);
+    p.fleet.push({
+      uid: s.uid, type: s.type, name: typeof s.name === 'string' && NAME_PATTERN.test(s.name) ? s.name : SHIPS[s.type].name.toUpperCase(),
+      tier: int(s.tier, 0, MAX_TIER, 0), wrecked: s.wrecked === true, spent: int(s.spent, 0, 1e9, SHIPS[s.type].price),
+    });
+  }
+  p.nextUid = Math.max(int(data.nextUid, 1, 1e9, 1), ...p.fleet.map((s) => s.uid + 1));
+  p.slots = Math.max(p.fleet.length, int(data.slots, START_SLOTS, MAX_SLOTS, START_SLOTS));
+
+  const lineup = isObject(data.lineup) ? data.lineup : {};
+  const owned = (u: unknown): u is number => typeof u === 'number' && seen.has(u);
+  p.lineup.squad = [...new Set(list(lineup.squad).filter(owned))].filter((u) => u !== lineup.lead).slice(0, MAX_SQUAD);
+  p.lineup.lead = owned(lineup.lead) ? lineup.lead : p.lineup.squad.shift() ?? p.fleet[0]?.uid ?? null;
+
+  if (isObject(data.stock)) for (const k of POWERUP_KINDS) p.stock[k] = int(data.stock[k], 0, MAX_STOCK, 0);
+  p.supply = list(data.supply).filter(isPowerUp).slice(0, SUPPLY_SLOTS);
+  for (const ship of SHIP_ORDER) {
+    const kit = isObject(data.specials) ? data.specials[ship] : null;
+    if (!isObject(kit)) continue;
+    const ids = SHIP_SPECIALS[ship].map((d) => d.id);
+    const has = list(kit.owned);
+    const mine = ids.filter((id) => has.includes(id));
+    const equipped = [...new Set(list(kit.loadout))].filter((id): id is string => typeof id === 'string' && mine.includes(id));
+    p.specials[ship] = { owned: mine, loadout: equipped.slice(0, LOADOUT_SIZE) };
+  }
+  p.skill = repairSkillRecord(data.skill);
+  const t = isObject(data.tutorial) ? data.tutorial : {};
+  // A step that no longer exists: whoever owns a ship has been through it.
+  const step = typeof t.step === 'string' && STEP_IDS.includes(t.step) ? t.step : p.fleet.length > 0 ? DONE : FIRST_STEP;
+  p.tutorial = { step, squadLesson: t.squadLesson === true };
+  return p;
+}
+
 /** Adds a ship to the fleet (no checks; see meta/fleet.ts for the rules). */
 export function addShip(p: Profile, type: ShipId): FleetShip {
   const ship: FleetShip = { uid: p.nextUid++, type, name: SHIPS[type].name.toUpperCase(), tier: 0, wrecked: false, spent: SHIPS[type].price };
@@ -244,6 +327,8 @@ export function addShip(p: Profile, type: ShipId): FleetShip {
   return ship;
 }
 
-export function createProfileStore(storage: KeyValueStorage): SaveStore<Profile> {
-  return new SaveStore(storage, 'titandoom.profile', PROFILE_VERSION, isProfile, defaultProfile, migrate);
+export function createProfileStore(...storages: KeyValueStorage[]): SaveStore<Profile> {
+  return new SaveStore(storages, 'titandoom.profile', {
+    version: PROFILE_VERSION, validate: isProfile, makeDefault: defaultProfile, migrate, repair: repairProfile,
+  });
 }

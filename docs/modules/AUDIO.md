@@ -1,16 +1,16 @@
 # Audio (`src/audio`)
 
-Weapons, deaths, small UI ticks and battle music are synthesised at runtime.
-The big moments and the menu songs are recordings in `public/assets/v1/sfx`.
-Everything goes through the same two buses, so the volume settings cover both.
+Weapons, deaths and small UI ticks are synthesised at runtime. The big moments
+and all music are recordings in `public/assets/v1/sfx`. Everything goes through
+the same two buses, so the volume settings cover both.
 
 | File | Job |
 |---|---|
-| `AudioEngine.ts` | The device: master → compressor → speakers, an effects bus and a music bus (volumes 0-10, roughly quadratic), the voice budget, and the synth primitives `tone()` and `noise()`. |
+| `AudioEngine.ts` | The device: an effects bus with its own compressor and a music bus, into a master limiter; the voice budget; the synth primitives `tone()` and `noise()`. |
 | `Samples.ts` | Recorded clips: the list with file, level and minimum gap, loading, playing, fading out. |
 | `sounds.ts` | One function per thing that can happen (`waveIncoming()`, `doorClose(ms)`, `uiDeny()`...). Callers never know whether it is a recording or a synth recipe. Recordings have a synth fallback. |
-| `MenuSongs.ts`, `playlist.ts` | The three menu songs and the mix. |
-| `Music.ts` | `music.play(track)`: menu goes to MenuSongs; battle, endless and boss are a step sequencer. Track changes cross-fade. |
+| `SongPlayer.ts`, `playlist.ts` | Streams recordings from a playlist and blends between them. |
+| `Music.ts` | `music.play(track)`: `menu`, `battle` or `boss`. Changes cross-fade. |
 | `BattleAudio.ts`, `cues.ts` | Turns World events into sounds, runs the engine hum, and decides when the hull alarm and the boss sounds fire. |
 
 ## Which recording plays when
@@ -37,12 +37,24 @@ Clips marked `stage` in `Samples.ts` belong to the screen they started on.
 `BattleAudio.silence/destroy`), so a six-second landing swell never follows the
 player into the next level.
 
-## Menu songs
-Chosen in Settings (`menuSong`). Songs are streamed through media elements,
-because three decoded songs would take about 140 MB of memory. A single song blends into
-its own beginning just before its recorded fade-out (`SONG_END` in
-`config/music.ts`). MIX plays about 45 seconds of each and blends into the
-next; each song carries on where it was left.
+## Music
+`config/music.ts` lists every recording with where it starts and where it hands
+over. Songs are streamed through media elements, because decoded they would
+take about 60 MB of memory each, and the next one is fetched while the current
+one plays.
+
+- **Menu:** the choice in Settings (`menuSong`). RANDOM MIX shuffles the five
+  songs on every start, plays about 45 seconds of each and picks each up where
+  it was left. A single song blends into its own beginning.
+- **Battle:** the two battle tracks in turn, starting with a random one, without
+  their quiet openings.
+- **Boss:** blends over to *Titan Hull Break* when the boss arrives.
+
+## Balance
+Effects have their own compressor, so a wild fight can't bury the music or push
+it down. `BATTLE_LEVEL` and `MENU_LEVEL` (`config/music.ts`) and `trim`
+(`AudioEngine.ts`) set the ratio. At the default volumes, battle music sits
+about level with the loudest moments of a normal fight (around -23 dB RMS).
 
 ## Preparing recordings
 `node tools/process-sfx.mjs` reads `ClaudeAssets/art_v1/sfx`, trims silence,

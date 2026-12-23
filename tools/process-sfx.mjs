@@ -45,6 +45,10 @@ const MP3S = {
   menu_song_1: 'Menu_Song_1.mp3',
   menu_song_2: 'Menu_Song_2.mp3',
   menu_song_3: 'Menu_Song_3.mp3',
+  menu_song_4: 'Menu_Song_4.mp3',
+  menu_song_5: 'Menu_Song_5.mp3',
+  battle_evil_vs_good: 'Game_Play_SOUND_TRACK_EVIL_VS_GOOD.mp3',
+  battle_titan_hull_break: 'Game_Play_Titan_Hull_Break.mp3',
 };
 /** Anything quieter than this share of the peak counts as silence. */
 const SILENCE = 0.012;

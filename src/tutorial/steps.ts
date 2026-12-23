@@ -1,6 +1,6 @@
 /**
  * The recruit tutorial, step by step. Pure data: which screen a step lives on,
- * what the Commander says, and what moves it on.
+ * what the Commander says ({pilot} is the player's name), and what moves it on.
  *
  * - `target`: the button the recruit must press (everything else is blocked).
  *   Pressing it does what the button always does, and moves to the next step.
@@ -24,10 +24,10 @@ export interface TutorialStep {
 export const COMMANDER_NAME = 'COMMANDER VANCE';
 
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
-  { id: 'm1', scene: 'menu', text: "Pilot. I'm Commander Vance. This station is all that stands between the colonies and the swarm. Before you fly, you learn the deck. Every screen here matters out there." },
+  { id: 'm1', scene: 'menu', text: "{pilot}. I'm Commander Vance. This station is all that stands between the colonies and the swarm. Before you fly, you learn the deck. Every screen here matters out there." },
   { id: 'm2', scene: 'menu', target: 'SETTINGS', text: 'Start with your cockpit. Open SETTINGS.' },
   { id: 's1', scene: 'settings', text: 'DIFFICULTY sets how hard the swarm pushes. Adaptive is standard issue: a Threat Director watches how you fly and leans on you harder the better you get.' },
-  { id: 's2', scene: 'settings', text: "Kill cam, hit-stop and screen shake are the feel of the fight. Leave them on until you're sure you don't want them. Sound levels are on the right." },
+  { id: 's2', scene: 'settings', text: "Kill cam, hit-stop and screen shake are the feel of the fight. Leave them on until you're sure you don't want them. Sound levels are in the middle; your name and service record are on the right." },
   { id: 's3', scene: 'settings', target: 'BACK', text: "That's your cockpit. Back to the deck." },
   { id: 'm3', scene: 'menu', target: 'HOW TO PLAY', text: "HOW TO PLAY is the field manual. When a rule slips your mind mid-campaign, that's where it lives. Open it." },
   { id: 'i1', scene: 'info', target: 'BACK', text: 'Flight, squad, fleet, enemy. Read it properly later; I will cover the essentials now. Back out.' },
@@ -51,7 +51,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'f3', scene: 'fleet', text: 'LINEUP, left: the lead ship you fly and up to four wingmen you can call in mid-battle. Right: your SUPPLY PACK and the ADVISOR. The advisor is usually right.' },
   { id: 'f4', scene: 'fleet', target: 'LAUNCH', text: "One ship, one pilot. Enough for a training run. LAUNCH." },
   // After the training level (BattleTutor sets this step).
-  { id: 'f5', scene: 'fleet', text: 'Training complete. When you can afford a second ship, buy it: a wingman changes how you fight, and I will show you how. The campaign is yours, pilot. LAUNCH when ready.' },
+  { id: 'f5', scene: 'fleet', text: 'Training complete. When you can afford a second ship, buy it: a wingman changes how you fight, and I will show you how. The campaign is yours, {pilot}. LAUNCH when ready.' },
 ];
 
 /** Step ids, plus the two battle phases and the end. */
