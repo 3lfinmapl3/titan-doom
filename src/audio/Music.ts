@@ -1,13 +1,17 @@
 /**
- * Generated soundtrack: a tiny step sequencer that plays a pad, a bass line,
+ * Soundtrack. The menu plays the recorded songs (MenuSongs); battle music is
+ * generated: a tiny step sequencer that plays a pad, a bass line,
  * an arpeggio and drums from per-track patterns. Notes are scheduled a little
  * ahead on the audio clock, so timing stays tight even if a frame drops.
  *
- * Tracks: menu (calm), battle, endless (faster), boss (darker, heavier).
+ * Generated tracks: battle, endless (faster), boss (darker, heavier).
  */
+import type { MenuSong } from '../config/music';
 import { audio } from './AudioEngine';
+import { MenuSongs } from './MenuSongs';
 
-export type TrackId = 'menu' | 'battle' | 'endless' | 'boss';
+type SynthTrack = 'battle' | 'endless' | 'boss';
+export type TrackId = 'menu' | SynthTrack;
 
 interface Track {
   bpm: number;
@@ -40,15 +44,8 @@ const MIN = [0, 3, 7];
 const MAJ = [0, 4, 7];
 
 // Battle tracks are deliberately dark: low minor ostinatos, filtered saw pulses,
-// a sub drone and heavy drums. Only the menu theme keeps a lighter arpeggio.
-const TRACKS: Record<TrackId, Track> = {
-  menu: {
-    bpm: 76, roots: [0, -4, 3, -2], chords: [MIN, MAJ, MAJ, MAJ],
-    bass: [0, null, null, null, null, null, null, null, 7, null, null, null, null, null, null, null],
-    arp: [0, null, 1, null, 2, null, 3, null, 2, null, 1, null, 0, null, 1, null],
-    kick: [], snare: [], hat: [], pad: 0.05, bassType: 'triangle', bassCut: 500,
-    arpOctave: 24, arpType: 'triangle', arpCut: 6000, arpGain: 0.05, drone: 0, padCut: 1400,
-  },
+// a sub drone and heavy drums.
+const TRACKS: Record<SynthTrack, Track> = {
   battle: {
     // D minor, i - VI - VII - i, a relentless low eighth-note pulse.
     bpm: 112, roots: [5, 1, 3, 5], chords: [MIN, MAJ, MAJ, MIN],
@@ -83,9 +80,20 @@ export class Music {
   private step = 0;
   private nextTime = 0;
   private bus: GainNode | null = null;
+  private readonly songs = new MenuSongs();
 
-  /** Switches to `id` (with a short fade), or stops with null. */
-  play(id: TrackId | null): void {
+  /** Which recording plays in the menus. */
+  setMenuSong(choice: MenuSong): void {
+    this.songs.choose(choice);
+  }
+
+  /** Downloads the menu songs ahead of time. */
+  preloadMenu(choice: MenuSong): void {
+    this.songs.preload(choice);
+  }
+
+  /** Switches to `id` (with a short fade), or stops with null. `menuFadeIn`: seconds for the menu song to swell in. */
+  play(id: TrackId | null, menuFadeIn = 1.5): void {
     if (id === this.track) return;
     this.track = id;
     this.fadeOutBus();
@@ -93,6 +101,11 @@ export class Music {
       window.clearInterval(this.timer);
       this.timer = null;
     }
+    if (id === 'menu') {
+      this.songs.start(menuFadeIn);
+      return;
+    }
+    this.songs.stop(0.9);
     if (!id) return;
     audio.onUnlock(() => {
       if (this.track !== id || this.timer !== null || !audio.ctx) return;
@@ -124,7 +137,7 @@ export class Music {
 
   private schedule(): void {
     const ctx = audio.ctx;
-    if (!ctx || !this.track || !this.bus) return;
+    if (!ctx || !this.track || this.track === 'menu' || !this.bus) return;
     if (ctx.state !== 'running') {
       this.nextTime = ctx.currentTime + 0.1;
       return;
@@ -173,7 +186,7 @@ export class Music {
       audio.noise(t, { filter: 'bandpass', freq: 900, q: 0.7, dur: 0.22, gain: 0.18 }, bus);
       audio.tone(t, { type: 'triangle', freq: 180, to: 120, dur: 0.12, gain: 0.12 }, bus);
     }
-    if (tr.hat.includes(s)) audio.noise(t, { filter: 'highpass', freq: 8000, dur: 0.03, gain: tr === TRACKS.menu ? 0.06 : 0.025 }, bus);
+    if (tr.hat.includes(s)) audio.noise(t, { filter: 'highpass', freq: 8000, dur: 0.03, gain: 0.025 }, bus);
   }
 }
 

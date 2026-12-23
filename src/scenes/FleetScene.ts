@@ -15,7 +15,8 @@ import { MAX_SLOTS, MAX_TIER, repairCost, slotCost, SUPPLY_SLOTS, TIER_NAMES, up
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIPS } from '../config/ships';
 import { music } from '../audio/Music';
-import { doorSlam, purchase } from '../audio/sounds';
+import { launch as launchSound, purchase, shipSurf, shipUpgrade } from '../audio/sounds';
+import { samples } from '../audio/Samples';
 import {
   advise, buySlot, canLaunch, canUpgrade, findShip, packSupply, rename, repair, sell, sellValue, setLead, shipDefFor,
   toggleSquad, unpackSupply, upgrade, type Result,
@@ -43,6 +44,8 @@ const CARD_W = 500;
 const CARD_H = 600;
 /** The selected card is drawn larger than its neighbours. */
 const CARD_SCALE = 1.18;
+/** For buttons whose action makes its own sound. */
+const quiet = (): void => undefined;
 
 export class FleetScene extends Phaser.Scene {
   private data_!: FleetData;
@@ -113,8 +116,8 @@ export class FleetScene extends Phaser.Scene {
   private resumeBattle(advance: boolean): void {
     this.data_.store.save(this.profile);
     this.input.enabled = false;
+    samples.fadeStage();
     new Doors(this, 1000).close(360, () => {
-      doorSlam();
       this.scene.stop();
       this.scene.get('battle').events.emit('fleetDone', advance);
     });
@@ -128,14 +131,14 @@ export class FleetScene extends Phaser.Scene {
     return this.profile.fleet[this.index];
   }
 
-  /** Applies a rule result: save + refresh on success, explain on failure. */
-  private act(r: Result, okMsg: string, money = false): void {
+  /** Applies a rule result: save + refresh on success, explain on failure. `sound` replaces the confirm tone. */
+  private act(r: Result, okMsg: string, sound?: () => void): void {
     if (!r.ok) {
       this.toast.show(r.reason, false);
       return;
     }
-    if (money) purchase();
-    this.toast.show(okMsg);
+    sound?.();
+    this.toast.show(okMsg, true, !!sound);
     this.data_.store.save(this.profile);
     this.stats.refresh();
     this.build();
@@ -144,6 +147,7 @@ export class FleetScene extends Phaser.Scene {
   private turn(dir: number): void {
     const n = this.profile.fleet.length;
     if (n < 2) return;
+    shipSurf();
     this.index = (this.index + dir + n) % n;
     this.flipped = false;
     this.build();
@@ -181,7 +185,8 @@ export class FleetScene extends Phaser.Scene {
 
     const launch = canLaunch(p);
     add(new MetalButton(this, width - 250, height - 70, this.data_.resume ? 'ADVANCE' : 'LAUNCH', () => this.launch(), {
-      width: 400, height: 90, fontSize: 38, accent: launch.ok ? 0xffc21a : 0x44556a,
+      width: 400, height: 90, fontSize: 34, accent: launch.ok ? 0xffc21a : 0x44556a,
+      sound: launch.ok || this.data_.resume ? launchSound : quiet,
     }));
     add(new MetalButton(this, 250, height - 70, 'STORE', () => goTo(this, 'store', { ...this.data_, returnTo: 'fleet' }), {
       width: 300, height: 70, fontSize: 26, accent: 0x3dffc5,
@@ -201,8 +206,8 @@ export class FleetScene extends Phaser.Scene {
         card.on('pointerup', () => this.turn(dir));
       }
       const ax = (CARD_W * CARD_SCALE) / 2 + 55;
-      add(new MetalButton(this, cx - ax, cy, '<', () => this.turn(-1), { width: 80, height: 110, fontSize: 44 }));
-      add(new MetalButton(this, cx + ax, cy, '>', () => this.turn(1), { width: 80, height: 110, fontSize: 44 }));
+      add(new MetalButton(this, cx - ax, cy, '<', () => this.turn(-1), { width: 80, height: 110, fontSize: 40, sound: quiet }));
+      add(new MetalButton(this, cx + ax, cy, '>', () => this.turn(1), { width: 80, height: 110, fontSize: 40, sound: quiet }));
     }
     const sel = this.selected!;
     const card = add(this.card(sel, this.flipped));
@@ -287,13 +292,13 @@ export class FleetScene extends Phaser.Scene {
         const c = upgradeCost(s.type, s.tier);
         const can = canUpgrade(p, s);
         parts.push(new MetalButton(this, 0, 150, `UPGRADE: ${c.exp} EXP + ${c.tech} ◆`, () => {
-          this.act(upgrade(p, s), `${s.name} UPGRADED TO ${TIER_NAMES[s.tier]}`, true);
+          this.act(upgrade(p, s), `${s.name} UPGRADED TO ${TIER_NAMES[s.tier]}`, shipUpgrade);
         }, { width: 440, height: 76, fontSize: 22, accent: can.ok ? 0xffc21a : 0x44556a }));
       } else {
         t(0, 150, 'FULLY UPGRADED', 26, COLORS.warn).setOrigin(0.5);
       }
       parts.push(new MetalButton(this, 0, 240, `${s.wrecked ? 'SCRAP' : 'SELL'} FOR ${sellValue(s)} EXP`, () => {
-        this.act(sell(p, s), `${s.name} ${s.wrecked ? 'SCRAPPED' : 'SOLD'}`, true);
+        this.act(sell(p, s), `${s.name} ${s.wrecked ? 'SCRAPPED' : 'SOLD'}`, purchase);
       }, { width: 440, height: 64, fontSize: 20, accent: 0xff5466 }));
     }
     return this.add.container(0, 0, parts);
@@ -306,7 +311,7 @@ export class FleetScene extends Phaser.Scene {
     const inSquad = p.lineup.squad.includes(s.uid);
     const buttons: [string, () => void, number][] = [];
     if (s.wrecked) {
-      buttons.push([`REPAIR ${repairCost(s.type)} EXP`, () => this.act(repair(p, s), `${s.name} REPAIRED`, true), 0x3dffc5]);
+      buttons.push([`REPAIR ${repairCost(s.type)} EXP`, () => this.act(repair(p, s), `${s.name} REPAIRED`, purchase), 0x3dffc5]);
     } else {
       if (!isLead) buttons.push(['SET AS LEAD', () => this.act(setLead(p, s), `${s.name} WILL LEAD`), 0xffc21a]);
       if (!isLead) buttons.push([inSquad ? 'REMOVE FROM SQUAD' : 'ADD TO SQUAD', () => this.act(toggleSquad(p, s), inSquad ? `${s.name} IN RESERVE` : `${s.name} JOINS THE SQUAD`), 0x38e8ff]);
@@ -336,7 +341,7 @@ export class FleetScene extends Phaser.Scene {
     for (let i = 0; i < MAX_SQUAD; i++) row(y + 124 + i * 50, `WING ${i + 1}`, findShip(p, p.lineup.squad[i] ?? null), COLORS.uiText);
     add(text(this, x + 24, y + 350, `FLEET SLOTS  ${p.fleet.length} / ${p.slots}`, 20));
     if (p.slots < MAX_SLOTS) {
-      add(new MetalButton(this, x + w / 2, y + 420, `BUY SLOT: ${slotCost(p.slots + 1)} EXP`, () => this.act(buySlot(p), 'FLEET SLOT ADDED', true), {
+      add(new MetalButton(this, x + w / 2, y + 420, `BUY SLOT: ${slotCost(p.slots + 1)} EXP`, () => this.act(buySlot(p), 'FLEET SLOT ADDED', purchase), {
         width: w - 40, height: 64, fontSize: 20, accent: 0x3dffc5,
       }));
     }

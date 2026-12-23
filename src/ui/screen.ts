@@ -3,6 +3,7 @@
  */
 import Phaser from 'phaser';
 import { COLORS, FONT } from '../config/display';
+import { samples } from '../audio/Samples';
 import * as sfx from '../audio/sounds';
 import type { Profile } from '../platform/profile';
 import type { SaveStore } from '../platform/SaveStore';
@@ -47,9 +48,10 @@ export class Toast {
     this.label = text(scene, scene.scale.width / 2, y, '', 26, COLORS.comm).setOrigin(0.5).setDepth(depth).setAlpha(0);
   }
 
-  show(msg: string, good = true): void {
-    if (good) sfx.uiConfirm();
-    else sfx.uiDeny();
+  /** `silent` skips the confirm tone when the action has a sound of its own. */
+  show(msg: string, good = true, silent = false): void {
+    if (!good) sfx.uiDeny();
+    else if (!silent) sfx.uiConfirm();
     this.label.setText(msg).setColor(good ? COLORS.comm : '#ff7a7a').setAlpha(1);
     this.scene.tweens.killTweensOf(this.label);
     this.scene.tweens.add({ targets: this.label, alpha: 0, delay: 1600, duration: 500 });
@@ -59,16 +61,13 @@ export class Toast {
 /** Opens blast doors over a freshly started screen. */
 export function openDoors(scene: Phaser.Scene): void {
   new Doors(scene, 1000).open(520, 80);
-  sfx.doorOpen();
 }
 
 /** Slams the doors shut, then starts `key` (which opens them again). */
 export function goTo(scene: Phaser.Scene, key: string, data: object): void {
   scene.input.enabled = false;
-  new Doors(scene, 1000).close(360, () => {
-    sfx.doorSlam();
-    scene.scene.start(key, data);
-  });
+  samples.fadeStage();
+  new Doors(scene, 1000).close(360, () => scene.scene.start(key, data));
 }
 
 /** Restart the scene on resize so absolute layouts stay correct (menus only). */

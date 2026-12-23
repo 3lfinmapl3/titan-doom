@@ -7,6 +7,7 @@
  * - The Command meter ring around the COMMAND button shows what calls cost.
  */
 import Phaser from 'phaser';
+import { uiDeny } from '../audio/sounds';
 import { COLORS, FONT } from '../config/display';
 import { COMMAND_CALL_COST, COMMAND_MAX } from '../config/squad';
 import type { Ship } from '../sim/types';
@@ -34,7 +35,10 @@ export class CommandMenu {
     this.sendBackLabel = scene.add.text(0, 0, 'SEND\nBACK', { fontFamily: FONT, fontSize: '18px', color: COLORS.uiText, align: 'center' }).setOrigin(0.5);
     this.sendBack = scene.add.container(0, 0, [this.sendBackG, this.sendBackLabel]).setDepth(depth);
     this.sendBack.setInteractive(new Phaser.Geom.Circle(0, 0, 58), Phaser.Geom.Circle.Contains);
-    this.sendBack.on('pointerup', () => this.world.sendBackAllCompanions());
+    this.sendBack.on('pointerup', () => {
+      if (this.world.squad.sendBackLocked) uiDeny();
+      else this.world.sendBackAllCompanions();
+    });
   }
 
   layout(width: number, height: number): void {
@@ -87,6 +91,7 @@ export class CommandMenu {
       node.add([g, label, sub]);
       node.setInteractive(new Phaser.Geom.Circle(0, 0, 56), Phaser.Geom.Circle.Contains);
       node.on('pointerup', () => {
+        if (!this.nodeState(s).enabled) uiDeny();
         if (s.status === 'docked') {
           this.world.callIn(s.id);
           this.closeRadial();

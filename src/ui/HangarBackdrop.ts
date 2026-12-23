@@ -10,6 +10,7 @@
  */
 import Phaser from 'phaser';
 import { SHIP_ORDER } from '../config/ships';
+import { flyby } from '../audio/sounds';
 import { TEX } from '../render/textures';
 
 interface Layer {
@@ -28,6 +29,8 @@ export class HangarBackdrop {
   private px = 0;
   private py = 0;
   private flyTimer = 1.5;
+  /** Seconds before another fly-by may be heard. */
+  private hush = 6;
 
   constructor(private readonly scene: Phaser.Scene, private readonly calm = false) {
     const { width, height } = scene.scale;
@@ -73,6 +76,7 @@ export class HangarBackdrop {
     }
     const f = this.frame;
     for (const l of this.lights) l.img.setPosition(f.x + (l.fx - 0.5) * f.displayWidth, f.y + (l.fy - 0.5) * f.displayHeight);
+    this.hush -= dt;
     this.flyTimer -= dt;
     if (this.flyTimer <= 0) {
       this.flyTimer = 2.5 + Math.random() * 3.5;
@@ -98,9 +102,15 @@ export class HangarBackdrop {
     const heading = Math.atan2(toY - fromY, toX - fromX) + Math.PI / 2;
     img.setTexture(TEX.ship(id, Math.floor(Math.random() * 4))).setDisplaySize(size * 0.45, size * 0.45).setVisible(true)
       .setPosition(fromX, fromY).setRotation(heading).setAlpha(this.calm ? 0.55 : 0.95);
+    // Now and then one is heard passing (main menu only), at the middle of its run.
+    const duration = 3600 + Math.random() * 2200;
+    if (!this.calm && this.hush <= 0) {
+      this.hush = 14 + Math.random() * 16;
+      this.scene.time.delayedCall(duration * 0.3, flyby);
+    }
     const grow = { k: 0.45 };
     this.scene.tweens.add({
-      targets: img, x: toX, y: toY, duration: 3600 + Math.random() * 2200, ease: 'Linear',
+      targets: img, x: toX, y: toY, duration, ease: 'Linear',
       onUpdate: (tw) => {
         grow.k = 0.45 + 0.9 * tw.progress;
         img.setDisplaySize(size * grow.k, size * grow.k);

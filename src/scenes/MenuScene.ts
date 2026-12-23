@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { COLORS } from '../config/display';
 import { music } from '../audio/Music';
+import { GlitchTitle } from '../ui/GlitchTitle';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
 import { MenuTutor } from '../tutorial/MenuTutor';
@@ -17,6 +18,10 @@ interface HostBridge {
 }
 const host = (): HostBridge | undefined => (window as unknown as { TitanDoomHost?: HostBridge }).TitanDoomHost;
 
+/** First arrival after the title reveal: the menu rises slowly out of black. */
+const FADE_IN = 3000;
+const SONG_SWELL_SECONDS = 4;
+
 export class MenuScene extends Phaser.Scene {
   private backdrop!: HangarBackdrop;
 
@@ -24,16 +29,15 @@ export class MenuScene extends Phaser.Scene {
     super('menu');
   }
 
-  create(data: MenuData): void {
+  create({ reveal, ...data }: MenuData & { reveal?: boolean }): void {
     const { width, height } = this.scale;
     const p = data.profile;
     this.backdrop = new HangarBackdrop(this);
-    music.play('menu');
+    music.play('menu', reveal ? SONG_SWELL_SECONDS : undefined);
 
-    const logo = text(this, width * 0.07, height * 0.1, 'TITAN DOOM', 96, '#e8f4ff');
-    logo.setShadow(0, 0, '#38e8ff', 26, true, true);
+    const logo = new GlitchTitle(this, width * 0.07, height * 0.1, 96);
     new StatsPanel(this, {
-      x: width - 460, width: 800, delay: 900,
+      x: width - 460, width: 800, delay: reveal ? FADE_IN + 900 : 900,
       rank: () => p.skill.rank,
       lines: () => [
         rankLine(p.skill.rank),
@@ -58,10 +62,25 @@ export class MenuScene extends Phaser.Scene {
     item('CREDITS', () => goTo(this, 'info', { ...data, page: 'credits' }));
     if (host()) item('EXIT', () => host()?.exit(), 0x44556a);
 
-    text(this, 40, height - 50, 'v0.9 TEST  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
+    text(this, 40, height - 50, 'v0.10 TEST  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
 
-    MenuTutor.attach(this, 'menu', data);
-    openDoors(this);
+    if (reveal) {
+      this.input.enabled = false;
+      const black = this.add.rectangle(0, 0, width, height, 0x000000).setOrigin(0).setDepth(2000);
+      this.tweens.add({
+        targets: black, alpha: 0, duration: FADE_IN, ease: 'Sine.easeInOut',
+        onComplete: () => {
+          black.destroy();
+          this.input.enabled = true;
+          logo.powerOn(150);
+          MenuTutor.attach(this, 'menu', data);
+        },
+      });
+    } else {
+      openDoors(this);
+      logo.powerOn(650);
+      MenuTutor.attach(this, 'menu', data);
+    }
     restartOnResize(this, data);
   }
 

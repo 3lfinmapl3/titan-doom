@@ -4,6 +4,7 @@
  */
 import Phaser from 'phaser';
 import { audio } from '../audio/AudioEngine';
+import { music } from '../audio/Music';
 import { createProfileStore } from '../platform/profile';
 import { TEX } from '../render/textures';
 
@@ -20,6 +21,7 @@ export class BootScene extends Phaser.Scene {
     const store = createProfileStore(window.localStorage);
     const profile = store.load();
     audio.setVolumes(profile.settings.sfxVolume, profile.settings.musicVolume);
+    music.setMenuSong(profile.settings.menuSong);
     // WebViews may allow audio straight away; browsers wait for the first tap.
     audio.unlock();
     window.addEventListener('pointerdown', () => audio.unlock());

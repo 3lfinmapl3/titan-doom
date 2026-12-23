@@ -173,8 +173,8 @@ up and down; see [RANKS.md](modules/RANKS.md).
 - Studio title card: "Elfinmaple Entertainment" (details still to discuss).
 - Main menu over an animated space-station hangar: Campaign, Endless, Store,
   How to Play, Settings, Credits, and Exit (Exit is hidden on iOS).
-- Font: **Audiowide** (SIL Open Font License). Buttons are brushed-metal plates
-  with hazard stripes and glowing edges, with click and confirm sounds.
+- Font: **Audiowide** (SIL Open Font License). Buttons are painted gunmetal plates
+  with a coloured light strip (glowing text on holograms), with click and confirm sounds.
 - Every screen has Back; PLAY confirms.
 
 ## 12. Audio (decided)
@@ -198,7 +198,7 @@ up and down; see [RANKS.md](modules/RANKS.md).
 ## 14. Milestone 3 notes (v0.7)
 
 - **Audio:** instead of downloading CC0 packs, every sound and track is
-  synthesised in code (no files, no licences, nothing fetched). A sampled
+  synthesised in code (changed in v0.10: big moments and menu songs are now recordings, see modules/AUDIO.md). A sampled
   library can still replace individual recipes later.
 - **New bosses** from the P2 art: **Hive Queen** (hangs back, sprays acid, hatches
   Spawnling broods, bursts into a swarm on death) and **Leviathan** (a serpent:

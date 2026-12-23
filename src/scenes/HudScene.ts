@@ -16,6 +16,7 @@ import { COLORS, FONT, HUD_DEPTH } from '../config/display';
 import { repairCost } from '../config/economy';
 import { POWERUPS } from '../config/powerups';
 import { music } from '../audio/Music';
+import { samples } from '../audio/Samples';
 import * as sfx from '../audio/sounds';
 import { FireButton } from '../input/FireButton';
 import { VirtualJoystick } from '../input/VirtualJoystick';
@@ -276,7 +277,7 @@ export class HudScene extends Phaser.Scene {
     }
     if (show && !this.advanceBtn) {
       const { width, height } = this.scale;
-      this.advanceBtn = new MetalButton(this, width / 2 + 210, height - 120, 'ADVANCE', () => this.session.world.advance(), { accent: 0xffc21a, width: 380 });
+      this.advanceBtn = new MetalButton(this, width / 2 + 210, height - 120, 'ADVANCE', () => this.session.world.advance(), { accent: 0xffc21a, width: 380, sound: sfx.launch });
       this.advanceBtn.setDepth(HUD_DEPTH.controls + 1);
       this.tweens.add({ targets: this.advanceBtn, scale: { from: 0.94, to: 1.04 }, yoyo: true, repeat: -1, duration: 700 });
       this.fleetBtn = new MetalButton(this, width / 2 - 210, height - 120, 'FLEET', () => this.session.openFleet(), { accent: 0x38e8ff, width: 380 });
@@ -408,11 +409,9 @@ export class HudScene extends Phaser.Scene {
     this.input.enabled = false;
     const doors = new Doors(this, DOOR_DEPTH);
     doors.close(420, () => {
-      sfx.doorSlam();
       this.clearStage();
       this.overlayKind = kind;
       const onOpen = build();
-      sfx.doorOpen();
       doors.open(640, 220, () => {
         this.input.enabled = true;
         onOpen?.();
@@ -446,10 +445,8 @@ export class HudScene extends Phaser.Scene {
   /** Leaves the battle: close the doors here, then let the next screen open them. */
   private closeAndRun(then: () => void): void {
     this.input.enabled = false;
-    new Doors(this, DOOR_DEPTH).close(360, () => {
-      sfx.doorSlam();
-      then();
-    });
+    samples.fadeStage();
+    new Doors(this, DOOR_DEPTH).close(360, then);
   }
 
   /** Exit or restart. Doing it mid-level gives the level up, which counts as a loss. */
@@ -510,7 +507,7 @@ export class HudScene extends Phaser.Scene {
     }
     this.overlayKind = 'results';
     music.play(null);
-    if (!this.session.world.result?.verdict.change) sfx.victorySting();
+    sfx.levelCleared();
     this.withCeremony(() => this.openResults());
   }
 
@@ -524,7 +521,7 @@ export class HudScene extends Phaser.Scene {
         { label: 'EXIT TO MENU', accent: 0x44556a, onClick: () => this.exitTo('menu') },
         { label: 'FLEET', accent: 0x38e8ff, onClick: () => this.exitTo('fleet') },
         this.repairButton(() => this.openResults()),
-        { label: 'ADVANCE', accent: 0xffc21a, onClick: () => this.advanceFromResults() },
+        { label: 'ADVANCE', accent: 0xffc21a, sound: sfx.launch, onClick: () => this.advanceFromResults() },
       ],
     });
   }
@@ -547,7 +544,6 @@ export class HudScene extends Phaser.Scene {
       onClick: () => {
         if (!wrecked.length) return;
         if (this.quickRepair() === 0) {
-          sfx.uiDeny();
           this.toast.show('NOT ENOUGH EXP FOR REPAIRS', false);
           return;
         }
@@ -560,7 +556,7 @@ export class HudScene extends Phaser.Scene {
   /** End of the training range: straight back to the Fleet with the Commander's debrief. */
   private showTrainingDone(): void {
     music.play(null);
-    sfx.victorySting();
+    sfx.levelCleared();
     this.tutor?.destroy();
     this.tutor = null;
     const { profile, store } = this.session;
@@ -584,15 +580,19 @@ export class HudScene extends Phaser.Scene {
   private endlessCleared(): void {
     const { width, height } = this.scale;
     const w = this.session.world;
-    sfx.victorySting();
+    sfx.levelCleared();
     const banner = this.add.text(width / 2, height * 0.32, `SECTOR ${w.level.number} CLEARED\n+${w.stats.expEarned} EXP`, {
       fontFamily: FONT, fontSize: '64px', color: '#7dffb0', align: 'center',
     }).setOrigin(0.5).setDepth(HUD_DEPTH.overlay).setAlpha(0);
     this.tweens.add({ targets: banner, alpha: 1, duration: 300, yoyo: true, hold: 1600, onComplete: () => banner.destroy() });
-    this.time.delayedCall(2300, () => w.advance());
+    this.time.delayedCall(2300, () => {
+      samples.fadeStage(1.5);
+      w.advance();
+    });
   }
 
   private advanceFromResults(): void {
+    samples.fadeStage();
     this.throughDoors(null, () => {
       this.session.world.advance();
     });
@@ -617,6 +617,7 @@ export class HudScene extends Phaser.Scene {
         this.repairButton(() => this.openFailed()),
         {
           label: 'RETRY',
+          sound: sfx.launch,
           accent: 0xff7a3c,
           onClick: () => {
             const lead = findShip(profile, profile.lineup.lead);

@@ -6,7 +6,7 @@
  * - demotion: the medal cracks and dims under a red light, with a stern notice
  */
 import Phaser from 'phaser';
-import { medalSlam, defeatSting, uiDeny, victorySting } from '../audio/sounds';
+import { medalSlam, defeatSting, fanfare } from '../audio/sounds';
 import { COLORS } from '../config/display';
 import { TEX } from '../render/textures';
 import { rankInfo, type RankChange } from '../sim/director/rank';
@@ -69,7 +69,6 @@ export class RankCeremony {
       scene.time.delayedCall(1000, () => {
         if (!medal.active) return;
         land();
-        uiDeny();
         const broken = makeMedal(scene, change.from, size, { broken: true }).setPosition(cx, cy);
         this.root.add(broken);
         medal.destroy();
@@ -79,7 +78,7 @@ export class RankCeremony {
       });
       return;
     }
-    victorySting();
+    fanfare();
     medal.setScale(3.2);
     scene.tweens.add({ targets: medal, alpha: 1, duration: 420 * pace, delay: 500 * pace });
     scene.tweens.add({

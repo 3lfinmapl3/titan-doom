@@ -13,6 +13,7 @@ import { InfoScene } from './scenes/InfoScene';
 import { MenuScene } from './scenes/MenuScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { StoreScene } from './scenes/StoreScene';
+import { TitleRevealScene } from './scenes/TitleRevealScene';
 import { TitleScene } from './scenes/TitleScene';
 import './style.css';
 
@@ -30,10 +31,10 @@ const game = new Phaser.Game({
   },
   input: { activePointers: 4 },
   render: { antialias: true, powerPreference: 'high-performance' },
-  // Sound comes from our own synthesiser (src/audio), not Phaser's sound manager.
+  // Sound goes through our own audio engine (src/audio), not Phaser's sound manager.
   audio: { noAudio: true },
   fps: { target: 60 },
-  scene: [BootScene, TitleScene, MenuScene, FleetScene, StoreScene, SettingsScene, InfoScene, BattleScene, HudScene],
+  scene: [BootScene, TitleScene, TitleRevealScene, MenuScene, FleetScene, StoreScene, SettingsScene, InfoScene, BattleScene, HudScene],
 });
 
 // Dev builds only: expose the game for debugging from the console. Stripped from production builds.

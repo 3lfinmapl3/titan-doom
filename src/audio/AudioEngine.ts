@@ -1,7 +1,7 @@
 /**
- * Small Web Audio synthesiser. Every sound in the game is generated here from
- * oscillators and noise, so the game ships no audio files and needs no
- * downloads (docs/modules/AUDIO.md).
+ * The audio device: volumes, voice budget and a small synthesiser (oscillators
+ * and noise). Recorded clips and songs play through the same buses; see
+ * Samples.ts, MenuSongs.ts and docs/modules/AUDIO.md.
  *
  * - Browsers only allow audio after a user gesture: `unlock()` is called on
  *   the first tap.
@@ -80,6 +80,11 @@ export class AudioEngine {
     this.unlockListeners.forEach((fn) => fn());
   }
 
+  /** False until the browser has seen the first tap. */
+  get running(): boolean {
+    return this.ctx?.state === 'running';
+  }
+
   onUnlock(fn: () => void): void {
     if (this.ctx) fn();
     else this.unlockListeners.push(fn);
@@ -106,13 +111,14 @@ export class AudioEngine {
 
   /**
    * Reserves a voice for sound `name`. Returns the start time, or null if the
-   * sound played too recently or too many sounds are playing.
+   * sound played too recently or too many sounds are playing (`vital` sounds
+   * ignore that second limit).
    */
-  voice(name: string, minGap: number, dur: number): number | null {
+  voice(name: string, minGap: number, dur: number, vital = false): number | null {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || this.sfxLevel <= 0) return null;
     const t = ctx.currentTime;
-    if (t - (this.lastPlayed.get(name) ?? -1) < minGap || this.active >= MAX_VOICES) return null;
+    if (t - (this.lastPlayed.get(name) ?? -1) < minGap || (!vital && this.active >= MAX_VOICES)) return null;
     this.lastPlayed.set(name, t);
     this.active++;
     window.setTimeout(() => this.active--, (dur + 0.05) * 1000);

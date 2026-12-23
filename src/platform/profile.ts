@@ -10,9 +10,11 @@
  *   power-up stock and supply pack, specials, audio volumes, Endless best.
  * - v4 (v0.8): recruit tutorial progress.
  * - v5 (v0.9): new rank ladder (everyone starts Unranked), close-up battle view.
+ * - v6 (v0.10): menu song choice.
  */
 import { MODE_ORDER, type DifficultyMode } from '../config/difficulty';
 import { MAX_SLOTS, MAX_STOCK, MAX_TIER, NAME_PATTERN, START_SLOTS, SUPPLY_SLOTS } from '../config/economy';
+import { MENU_SONGS, type MenuSong } from '../config/music';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIP_ORDER, SHIPS, type ShipId } from '../config/ships';
 import { isSkillRecord, newSkillRecord, upgradeSkillRecord, type SkillRecord } from '../sim/director/SkillRecord';
@@ -29,6 +31,7 @@ export interface Settings {
   /** 0..10 */
   sfxVolume: number;
   musicVolume: number;
+  menuSong: MenuSong;
   /** Battle camera: true = the zoomed-in view. */
   closeView: boolean;
 }
@@ -76,7 +79,7 @@ export interface Profile {
   tutorial: { step: string; squadLesson: boolean };
 }
 
-export const PROFILE_VERSION = 5;
+export const PROFILE_VERSION = 6;
 export const MAX_SQUAD = 4;
 
 const POWERUP_KINDS = Object.keys(POWERUPS) as PowerUpKind[];
@@ -84,7 +87,7 @@ const emptyStock = (): Record<PowerUpKind, number> =>
   Object.fromEntries(POWERUP_KINDS.map((k) => [k, 0])) as Record<PowerUpKind, number>;
 
 export const defaultSettings = (): Settings => ({
-  screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true, sfxVolume: 8, musicVolume: 6, closeView: false,
+  screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true, sfxVolume: 8, musicVolume: 6, menuSong: 'mix', closeView: false,
 });
 
 /** A brand-new pilot: no ships yet (the Falcon is free in the Store), 3 Alien Tech. */
@@ -119,7 +122,8 @@ function isSettings(s: unknown): s is Settings {
     isObject(s) &&
     typeof s.screenShake === 'boolean' && typeof s.hitStop === 'boolean' && typeof s.killCam === 'boolean' &&
     typeof s.emergencyCalls === 'boolean' && typeof s.closeView === 'boolean' && typeof s.mode === 'string' && (MODE_ORDER as readonly string[]).includes(s.mode) &&
-    isInt(s.sfxVolume, 0, 10) && isInt(s.musicVolume, 0, 10)
+    isInt(s.sfxVolume, 0, 10) && isInt(s.musicVolume, 0, 10) &&
+    typeof s.menuSong === 'string' && (MENU_SONGS as readonly string[]).includes(s.menuSong)
   );
 }
 
@@ -162,8 +166,9 @@ export function isProfile(data: unknown): data is Profile {
  */
 export function migrate(from: number, data: unknown): unknown {
   if (!isObject(data)) return null;
+  if (from === 5) return { ...data, settings: isObject(data.settings) ? { ...data.settings, menuSong: 'mix' } : null };
   if (from === 3 || from === 4) {
-    const settings = isObject(data.settings) ? { ...data.settings, closeView: false } : null;
+    const settings = isObject(data.settings) ? { ...data.settings, closeView: false, menuSong: 'mix' } : null;
     // v3 -> v4: everyone goes through the new recruit tutorial once.
     const tutorial = from === 3 ? { step: FIRST_STEP, squadLesson: false } : data.tutorial;
     return { ...data, settings, tutorial, skill: upgradeSkillRecord(data.skill) ?? newSkillRecord() };

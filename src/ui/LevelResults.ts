@@ -18,6 +18,8 @@ export interface ResultsButton {
   label: string;
   accent: number;
   onClick: () => void;
+  /** Sound for the press, in place of the normal click. */
+  sound?: () => void;
 }
 
 export interface ResultsOptions {
@@ -71,7 +73,7 @@ export function fillResults(scene: Phaser.Scene, screen: ConsoleDisplay, world: 
   const n = o.buttons.length;
   const bw = Math.min(360, (right - left - 24 * (n - 1)) / n);
   o.buttons.forEach((b, i) => {
-    screen.add(new MetalButton(scene, (i - (n - 1) / 2) * (bw + 24), 330, b.label, b.onClick, { width: bw, height: 76, fontSize: 23, accent: b.accent }));
+    screen.add(new MetalButton(scene, (i - (n - 1) / 2) * (bw + 24), 330, b.label, b.onClick, { width: bw, height: 76, fontSize: 23, accent: b.accent, sound: b.sound }));
   });
 }
 

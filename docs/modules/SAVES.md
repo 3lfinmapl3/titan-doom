@@ -23,6 +23,8 @@ the device. When a real-money purchase exists, its entitlement must come from
 Google Play's purchase records, not from this save.
 
 ## Versions
+v6 (v0.10): adds the `menuSong` setting; everything else is kept.
+
 v5 (v0.9): rank record replaces the old rank fields, so everyone starts over as
 Unranked and the inflated rating is pulled halfway back; ships, EXP and Alien
 Tech are kept. Adds the `closeView` setting.

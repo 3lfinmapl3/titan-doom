@@ -96,7 +96,7 @@ export class BattleScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setBackgroundColor('#05060f');
     this.feel = new CameraDirector(cam, this.world, p.settings);
-    this.sound_ = new BattleAudio(this.world, () => cam.midPoint);
+    this.sound_ = new BattleAudio(this.world, () => cam.worldView);
 
     this.session = {
       world: this.world,
@@ -152,7 +152,7 @@ export class BattleScene extends Phaser.Scene {
     this.worldRenderer.render();
     this.effects.update(realDt);
     this.backdrop.update(this.cameras.main);
-    this.sound_.update(paused);
+    this.sound_.update(realDt, paused);
     if (this.world.outcome === 'lost') this.commitProgress();
   }
   /** Runs whole 60 Hz steps for the real time that passed, each scaled for slow motion. */

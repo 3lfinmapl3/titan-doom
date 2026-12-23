@@ -3,6 +3,7 @@
  * (before the results panel) or slide open (revealing a new screen).
  */
 import Phaser from 'phaser';
+import { doorClose, doorOpen } from '../audio/sounds';
 import { TEX } from '../render/textures';
 
 export class Doors {
@@ -19,6 +20,7 @@ export class Doors {
   close(duration: number, done: () => void): void {
     const { width } = this.fit();
     const half = width / 2;
+    doorClose(duration);
     this.left.x = 0;
     this.right.x = width;
     this.scene.tweens.add({ targets: this.left, x: half, duration, ease: 'Cubic.easeIn' });
@@ -37,6 +39,7 @@ export class Doors {
     const half = width / 2;
     this.left.x = half;
     this.right.x = half;
+    doorOpen();
     this.scene.tweens.add({ targets: this.left, x: 0, duration, delay, ease: 'Cubic.easeInOut' });
     this.scene.tweens.add({
       targets: this.right, x: width, duration, delay, ease: 'Cubic.easeInOut',

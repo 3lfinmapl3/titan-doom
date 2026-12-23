@@ -6,7 +6,9 @@
  */
 import type { World } from '../sim/World';
 import { audio } from './AudioEngine';
+import { BossSighting, CriticalCue, type Rect } from './cues';
 import { music } from './Music';
+import { samples } from './Samples';
 import * as sfx from './sounds';
 
 const HEAR_RANGE = 1500;
@@ -18,12 +20,15 @@ export class BattleAudio {
   private gain: GainNode | null = null;
   private engineShip = '';
   private chargeWasFull = false;
+  private readonly leaving = new Set<number>();
+  private readonly critical = new CriticalCue();
+  private readonly sighting = new BossSighting();
 
-  constructor(private readonly world: World, private readonly listener: () => { x: number; y: number }) {
+  constructor(private readonly world: World, private readonly view: () => Rect) {
     const bus = world.bus;
     const near = (x: number, y: number): number => {
-      const l = this.listener();
-      const d = Math.hypot(x - l.x, y - l.y);
+      const v = this.view();
+      const d = Math.hypot(x - v.x - v.width / 2, y - v.y - v.height / 2);
       return d > HEAR_RANGE ? 0 : 1 - (d / HEAR_RANGE) * 0.7;
     };
     this.offs.push(
@@ -54,31 +59,47 @@ export class BattleAudio {
         if (e.priority === 'alert') sfx.radio();
       }),
       bus.on('killCam', () => sfx.killCamWhoosh()),
-      bus.on('bossArrived', () => {
-        sfx.bossArrival();
-        music.play('boss');
-      }),
+      // The boss's own sound waits until the player can see it (update()).
+      bus.on('bossArrived', () => music.play('boss')),
+      bus.on('waveStarted', () => sfx.waveIncoming()),
       bus.on('levelStarted', () => music.play(world.endless ? 'endless' : 'battle')),
     );
     music.play(world.endless ? 'endless' : 'battle');
   }
 
-  /** Call every frame: engine hum follows the player's ship and speed; charge-ready ping. */
-  update(paused: boolean): void {
+  /** Call every frame: hull alarm, boss sightings, charge-ready ping, and the engine hum that follows the player's speed. */
+  update(dt: number, paused: boolean): void {
     const p = this.world.player;
+    // Only while actually flying: silent when paused, between levels, behind the doors or away from battle.
+    const phase = this.world.level.phase;
+    const flying = !paused && p.status === 'active' && p.alive && this.world.outcome === 'running' && (phase === 'combat' || phase === 'break');
+
+    const alarm = this.critical.update(dt, p.hull / p.maxHull, flying);
+    if (alarm === 'stop') sfx.criticalOver();
+    else if (alarm) sfx.critical(alarm === 'remind');
+
+    const view = this.view();
+    for (const a of this.world.aliens) {
+      if (!a.alive || !a.def.boss) continue;
+      if (this.sighting.check(a.id, a.x, a.y, a.def.radius * a.def.drawScale, view)) sfx.bossSighted(a.def.boss.id === 'titan');
+    }
+
     if (p.charge >= 1 && !this.chargeWasFull) sfx.chargeReady();
     this.chargeWasFull = p.charge >= 1;
-    // Sent-back ships: whoosh when they light the afterburner.
-    for (const s of this.world.ships) if (s.status === 'returning' && s.depart && s.depart.age < 0.02) sfx.departing();
+    // Sent-back ships: one whoosh each as they light the afterburner.
+    for (const s of this.world.ships) {
+      if (!s.depart) this.leaving.delete(s.id);
+      else if (!this.leaving.has(s.id)) {
+        this.leaving.add(s.id);
+        sfx.departing();
+      }
+    }
 
     const ctx = audio.ctx;
     if (!ctx) return;
     if (!this.osc || this.engineShip !== p.def.id) this.startEngine();
     const spec = sfx.ENGINE[p.def.id];
     const speed = Math.min(1, Math.hypot(p.vx, p.vy) / p.def.speed);
-    // Only while actually flying: silent when paused, between levels, behind the doors or away from battle.
-    const phase = this.world.level.phase;
-    const flying = !paused && p.status === 'active' && this.world.outcome === 'running' && (phase === 'combat' || phase === 'break');
     const on = flying ? 1 : 0;
     const t = ctx.currentTime;
     this.osc!.frequency.setTargetAtTime(spec.freq * (1 + speed * 0.15), t, 0.2);
@@ -87,12 +108,14 @@ export class BattleAudio {
     this.gain!.gain.setTargetAtTime(on * (0.004 + speed * 0.005), t, on ? 0.25 : 0.05);
   }
 
-  /** Cuts the engine hum at once (scene asleep, doors closing). */
+  /** Cuts the engine hum and the battle's long clips (scene asleep, doors closing). */
   silence(): void {
+    samples.fadeStage();
     if (this.gain && audio.ctx) this.gain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.03);
   }
 
   destroy(): void {
+    samples.fadeStage();
     this.offs.forEach((off) => off());
     this.stopEngine();
   }

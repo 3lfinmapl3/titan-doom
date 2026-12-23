@@ -6,8 +6,8 @@ in when the fight turns, and survive.
 
 ## Status
 
-v0.8: recruit tutorial with Commander Vance, harder adaptive difficulty and
-longer levels, mid-level Fleet refits, darker battle audio, new backdrops.
+v0.10: game title reveal, recorded sounds and a choice of menu songs, painted
+buttons, hologram controls. See `docs/` for the design and module notes.
 The v0.4 portrait prototype is in [`legacy/`](legacy/).
 
 ## Running it
@@ -36,4 +36,4 @@ powershell -ExecutionPolicy Bypass -File tools/process-art.ps1
 ## Stack
 
 TypeScript, Phaser 4, Vite, and a small hand-written Android WebView wrapper
-(no Gradle). Runs offline; no network access; no audio files (all synthesised).
+(no Gradle). Runs offline; no network access; battle audio is synthesised, big moments and menu songs are recordings.

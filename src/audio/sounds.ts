@@ -1,11 +1,13 @@
 /**
- * Sound recipes. Each one is a few synth notes and noise bursts; see
- * AudioEngine. Ships and aliens each get their own voice so the player can
+ * Every sound the game can make, by what happened. Weapons, deaths and small
+ * UI ticks are synth recipes (see AudioEngine); the big moments are recordings
+ * (see Samples), each with a synth fallback in case its file didn't load. Ships and aliens each get their own voice so the player can
  * hear what's firing and what just died.
  */
 import type { AlienId } from '../config/aliens';
 import type { HeavyKind, ShipId, WeaponKind } from '../config/ships';
 import { audio } from './AudioEngine';
+import { samples, type PlayOptions, type SampleName } from './Samples';
 
 type Recipe = (t: number, k: number) => void;
 
@@ -13,6 +15,19 @@ type Recipe = (t: number, k: number) => void;
 function play(name: string, gap: number, dur: number, recipe: Recipe, k = 1): void {
   const t = audio.voice(name, gap, dur);
   if (t !== null) recipe(t, k);
+}
+
+/** Plays a recording, or `fallback` if it isn't loaded. */
+function cue(name: SampleName, fallback?: () => void, o?: PlayOptions): void {
+  if (samples.has(name)) samples.play(name, o);
+  else fallback?.();
+}
+
+const either = <T>(a: T, b: T): T => (Math.random() < 0.5 ? a : b);
+
+/** A ship rushing past: one of two recordings, never quite the same twice. */
+function whoosh(k: number, fallback?: () => void): void {
+  cue(either<SampleName>('whoosh1', 'whoosh2'), fallback, { k, rate: 0.9 + Math.random() * 0.2 });
 }
 
 // ---------------------------------------------------------------- hero weapons
@@ -170,12 +185,17 @@ export const berserk = (): void =>
     audio.tone(t, { type: 'square', freq: 240, to: 130, dur: 0.4, gain: 0.08, lowpass: 1500, detune: 20 });
   });
 
-export const bossArrival = (): void =>
+const bossHorn = (): void =>
   play('boss-horn', 2, 2.6, (t) => {
     audio.tone(t, { type: 'sawtooth', freq: 55, to: 48, dur: 2.4, gain: 0.35, attack: 0.3, lowpass: 600 });
     audio.tone(t, { type: 'sawtooth', freq: 82, to: 72, dur: 2.4, gain: 0.2, attack: 0.3, lowpass: 600, detune: 12 });
     audio.noise(t, { filter: 'lowpass', freq: 200, dur: 2.4, gain: 0.3, attack: 0.5 });
   });
+
+/** The boss comes into view: the TITAN has its own theme. */
+export const bossSighted = (titan: boolean): void => cue(titan ? 'superBoss' : 'bossSignal', bossHorn);
+
+export const waveIncoming = (): void => cue('waveIncoming');
 
 // ---------------------------------------------------------------- ships, squad, pickups
 
@@ -191,16 +211,28 @@ export const shipDestroyed = (): void =>
     audio.tone(t, { type: 'sawtooth', freq: 400, to: 40, dur: 1.1, gain: 0.2, lowpass: 1500 });
   });
 
-export const inbound = (): void =>
+const inboundSynth = (): void =>
   play('inbound', 0.3, 0.9, (t) => audio.noise(t, { filter: 'bandpass', freq: 2500, to: 300, q: 1.2, dur: 0.8, gain: 0.22, attack: 0.25 }));
 
-export const departing = (): void =>
+/** A wingman flying in, and one heading home. */
+export const inbound = (): void => whoosh(0.55, inboundSynth);
+export const departing = (): void => whoosh(0.4, departSynth);
+/** Traffic outside the hangar: well under the music. */
+export const flyby = (): void => whoosh(0.16);
+
+/** Hull critical; reminders are quieter than the first alarm. */
+export const critical = (reminder: boolean): void => cue('critical', alarm, { k: reminder ? 0.5 : 1 });
+export const criticalOver = (): void => samples.stop('critical', 0.4);
+
+const departSynth = (): void =>
   play('depart', 0.2, 1, (t) => {
     audio.noise(t, { filter: 'bandpass', freq: 250, to: 3000, q: 1.2, dur: 0.9, gain: 0.25, attack: 0.05 });
     audio.tone(t, { type: 'sawtooth', freq: 90, to: 260, dur: 0.8, gain: 0.08, lowpass: 900 });
   });
 
-export const pickup = (tech: boolean): void =>
+export const pickup = (tech: boolean): void => cue(tech ? 'techPickup' : 'powerUp', () => pickupSynth(tech));
+
+const pickupSynth = (tech: boolean): void =>
   play('pickup', 0.06, 0.35, (t) => {
     // A short, low confirmation (tech gets a faint shimmer on top).
     audio.tone(t, { type: 'sine', freq: 294, dur: 0.16, gain: 0.12 });
@@ -235,13 +267,23 @@ export const uiConfirm = (): void =>
     audio.tone(t, { type: 'triangle', freq: 990, dur: 0.12, gain: 0.1, at: 0.07 });
   });
 
-export const uiDeny = (): void =>
+/** The player tried something that isn't possible right now. */
+export const uiDeny = (): void => cue('error', denySynth);
+
+const denySynth = (): void =>
   play('ui-deny', 0.1, 0.25, (t) => {
     audio.tone(t, { type: 'square', freq: 300, dur: 0.1, gain: 0.06, lowpass: 1500 });
     audio.tone(t, { type: 'square', freq: 220, dur: 0.14, gain: 0.06, lowpass: 1500, at: 0.1 });
   });
 
-export const purchase = (): void =>
+/** LAUNCH and ADVANCE. */
+export const launch = (): void => cue('launch', uiClick);
+export const shipSurf = (): void => cue('shipSurf', uiClick);
+export const shipZoom = (): void => cue('shipZoom');
+export const shipUpgrade = (): void => cue('shipUpgrade', purchaseSynth);
+export const purchase = (): void => cue('buyPowerUp', purchaseSynth);
+
+const purchaseSynth = (): void =>
   play('purchase', 0.1, 0.4, (t) => [988, 1319, 1568, 1976].forEach((f, i) => audio.tone(t, { type: 'triangle', freq: f, dur: 0.12, gain: 0.08, at: i * 0.06 })));
 
 /** A display powering up, and the same display losing the plot when tapped. */
@@ -267,20 +309,45 @@ export const medalSlam = (): void =>
     [523, 784, 1047].forEach((f, i) => audio.tone(t, { type: 'triangle', freq: f, dur: 1.1, gain: 0.05, at: 0.03 + i * 0.02 }));
   });
 
-export const doorSlam = (): void =>
+/** Seconds into each closing recording at which the doors meet. */
+const DOOR_HIT = { doorClose1: 0.42, doorClose2: 1.12 } as const;
+
+/** Doors closing over `ms`: starts the recording so that its slam lands as they meet. */
+export function doorClose(ms: number): void {
+  const name = either<keyof typeof DOOR_HIT>('doorClose1', 'doorClose2');
+  if (!samples.has(name)) {
+    window.setTimeout(slamSynth, ms);
+    return;
+  }
+  const lead = ms / 1000;
+  samples.play(name, { from: Math.max(0, DOOR_HIT[name] - lead), dur: lead + 0.75, fadeOut: 0.4 });
+}
+
+const slamSynth = (): void =>
   play('door', 0.3, 0.8, (t) => {
     audio.noise(t, { filter: 'lowpass', freq: 600, to: 80, dur: 0.7, gain: 0.6 });
     audio.tone(t, { type: 'sine', freq: 70, to: 30, dur: 0.5, gain: 0.6 });
     audio.noise(t, { filter: 'bandpass', freq: 2500, q: 6, dur: 0.25, gain: 0.08, at: 0.02 });
   });
 
-export const doorOpen = (): void =>
+export const doorOpen = (): void => cue(either<SampleName>('doorOpen1', 'doorOpen2'), openSynth, { dur: 1.3, fadeOut: 0.5 });
+
+const openSynth = (): void =>
   play('door-open', 0.3, 1, (t) => {
     audio.noise(t, { filter: 'bandpass', freq: 150, to: 600, q: 2, dur: 0.9, gain: 0.25, attack: 0.1 });
     audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.3, gain: 0.05 });
   });
 
-export const victorySting = (): void =>
+/** Level cleared. Takes over from whatever the battle was still playing. */
+export function levelCleared(): void {
+  samples.fadeStage(0.3);
+  cue('levelEnd', fanfare);
+}
+
+export const titleReveal = (): void => cue('titleReveal');
+
+/** Rank promotion. */
+export const fanfare = (): void =>
   play('victory', 2, 2, (t) => {
     // Solemn brass swell: D minor resolving to F major.
     [147, 175, 220].forEach((f) => audio.tone(t, { type: 'sawtooth', freq: f, dur: 1, gain: 0.06, attack: 0.3, lowpass: 1200 }));

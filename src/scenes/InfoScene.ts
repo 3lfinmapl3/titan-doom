@@ -53,7 +53,7 @@ const CREDITS = [
   '',
   'GAME DESIGN AND ART DIRECTION  ·  Elfinmaple Entertainment',
   'SHIP, ALIEN, BOSS, HANGAR AND DOOR ART  ·  Elfinmaple Entertainment',
-  'SOUND AND MUSIC  ·  Synthesised live by the game engine',
+  'SOUND AND MUSIC  ·  Recordings chosen by Elfinmaple Entertainment, battle score synthesised live',
   '',
   'FONT  ·  Audiowide by Astigmatic (SIL Open Font License 1.1)',
   'ENGINE  ·  Phaser (MIT License)',

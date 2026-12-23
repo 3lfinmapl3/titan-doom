@@ -7,12 +7,14 @@ import Phaser from 'phaser';
 import { COLORS, FONT } from '../config/display';
 import { TIER_NAMES } from '../config/economy';
 import { SHIPS, type ShipId } from '../config/ships';
+import { shipZoom } from '../audio/sounds';
 import { TEX } from '../render/textures';
 
 /** Nested bright strips, widest and faintest first, so the light has soft edges. */
 const SWEEP = [{ width: 0.2, alpha: 0.05 }, { width: 0.13, alpha: 0.07 }, { width: 0.06, alpha: 0.1 }];
 
 export function showShipViewer(scene: Phaser.Scene, type: ShipId, tier: number, name: string, onClose?: () => void): void {
+  shipZoom();
   const { width, height } = scene.scale;
   const def = SHIPS[type];
   const size = Math.min(height * 0.78, width * 0.5);

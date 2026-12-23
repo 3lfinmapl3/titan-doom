@@ -12,6 +12,7 @@ import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
 import { MenuTutor } from '../tutorial/MenuTutor';
 import { FIRST_STEP } from '../tutorial/steps';
+import { MENU_SONG_LABEL, MENU_SONGS } from '../config/music';
 import { goTo, openDoors, panel, restartOnResize, text, title, type MenuData } from '../ui/screen';
 
 export class SettingsScene extends Phaser.Scene {
@@ -92,15 +93,20 @@ export class SettingsScene extends Phaser.Scene {
       items.push(bar);
       items.push(new MetalButton(this, right + 200, y, '+', change(() => set(Math.min(10, get() + 1))), { width: 110, height: 70, fontSize: 36 }));
     };
-    volume(340, 'EFFECTS', () => s.sfxVolume, (v) => (s.sfxVolume = v));
-    volume(500, 'MUSIC', () => s.musicVolume, (v) => (s.musicVolume = v));
+    volume(320, 'EFFECTS', () => s.sfxVolume, (v) => (s.sfxVolume = v));
+    volume(460, 'MUSIC', () => s.musicVolume, (v) => (s.musicVolume = v));
     items.push(new MetalButton(this, right, 760, 'REPLAY TUTORIAL', () => {
       const p = this.data_.profile;
       p.tutorial = { step: FIRST_STEP, squadLesson: false };
       this.data_.store.save(p);
       goTo(this, 'menu', this.data_);
     }, { width: 520, height: 76, fontSize: 22, accent: 0xd63a3a }));
-    items.push(text(this, right, 600, 'Every sound and track is synthesised live by the game.', 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
+    btn(right, 585, `MENU MUSIC: ${MENU_SONG_LABEL[s.menuSong]}`, change(() => {
+      s.menuSong = MENU_SONGS[(MENU_SONGS.indexOf(s.menuSong) + 1) % MENU_SONGS.length]!;
+      music.setMenuSong(s.menuSong);
+    }), 0xffc21a);
+    const songNote = s.menuSong === 'mix' ? 'Blends through all three songs, about 45 seconds each.' : 'Plays this song on repeat.';
+    items.push(text(this, right, 635, songNote, 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
     this.ui = this.add.container(0, 0, items);
   }
 }

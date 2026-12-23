@@ -94,7 +94,7 @@ export class StoreScene extends Phaser.Scene {
       return;
     }
     purchase();
-    this.toast.show(msg);
+    this.toast.show(msg, true, true);
     this.data_.store.save(this.data_.profile);
     this.stats.refresh();
     this.build();

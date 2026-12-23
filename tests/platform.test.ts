@@ -92,7 +92,7 @@ describe('profile validation and migration', () => {
 
   it('v4 -> v5: ranks start over, ships and money stay', () => {
     const { rank: _r, ...oldSkill } = newSkillRecord();
-    const { closeView: _c, ...settings } = defaultProfile().settings;
+    const { closeView: _c, menuSong: _m, ...settings } = defaultProfile().settings;
     const v4 = { ...withShip(), exp: 500, tech: 9, settings, tutorial: { step: 'done', squadLesson: true },
       skill: { ...oldSkill, rating: 1400, rankIndex: 9, demoteCount: 0, promoProtectLevels: 1 } };
     const p = migrate(4, v4);
@@ -102,6 +102,16 @@ describe('profile validation and migration', () => {
     expect(prof.skill.rating).toBe(1200);
     expect(prof.tutorial.step).toBe('done');
     expect([prof.exp, prof.tech, prof.fleet.length]).toEqual([500, 9, 1]);
+  });
+
+  it('v5 -> v6: adds the menu song and keeps everything else', () => {
+    const { menuSong: _m, ...settings } = defaultProfile().settings;
+    const p = withShip();
+    p.exp = 777;
+    const next = migrate(5, { ...p, settings: { ...settings, closeView: true } });
+    expect(isProfile(next)).toBe(true);
+    expect(next).toEqual({ ...p, settings: { ...settings, closeView: true, menuSong: 'mix' } });
+    expect(isProfile({ ...p, settings: { ...p.settings, menuSong: 'song9' } })).toBe(false);
   });
 
   it('loads a v2 save through the store', () => {

@@ -25,7 +25,7 @@ runs in a browser and inside the Android WebView wrapper.
   core/     EventBus · Rng · math                    (no dependencies)
   config/   ships · aliens · arena · display          (pure data)
   meta/     fleet rules: store, upgrades, lineup, advisor (pure TypeScript)
-  audio/    AudioEngine · sounds · Music · BattleAudio (Web Audio synth)
+  audio/    AudioEngine · Samples · sounds · Music · MenuSongs · BattleAudio (Web Audio)
   platform/ SaveStore · profile · lifecycle           (browser/OS glue)
 ```
 
@@ -68,7 +68,7 @@ tampered or corrupted data.
   `TitanDoomHost.exit()` (the menu's Exit button).
 - **Player text input** (ship names) comes only from the in-game keyboard and
   is re-validated against `[A-Z0-9 -]{1,12}` on save and load.
-- **No downloads for audio:** every sound is generated in code.
+- **Audio:** synth recipes for frequent sounds, bundled recordings for the big moments. Nothing is fetched from the network.
 - **Dependencies are pinned** to exact versions and checked with `npm audit`.
 - **Dev-only debug handle** (`window.__titanDoom`) exists only in dev builds
   (`import.meta.env.DEV`) and is stripped from production.
@@ -83,7 +83,7 @@ tampered or corrupted data.
 | `src/input` | Joystick, fire button, keyboard, InputHub |
 | `src/ui` | HUD widgets, hangar backdrop, doors, screen helpers, rename keyboard |
 | `src/meta` | Fleet and Store rules |
-| `src/audio` | Synthesiser, sound recipes, music sequencer, battle sound director |
+| `src/audio` | Synthesiser, recorded clips, sound recipes, menu songs, music sequencer, battle sound director |
 | `tools` | Art processing script |
 | `src/scenes` | Phaser scenes |
 | `src/platform` | Saves, profile, app lifecycle |
