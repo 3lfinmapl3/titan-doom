@@ -10,8 +10,10 @@ import { POWERUPS } from '../config/powerups';
 import { shieldStrength } from '../sim/combat';
 import type { ProjectileKind, Ship } from '../sim/types';
 import type { World } from '../sim/World';
+import { ShipMotion } from './ShipMotion';
 import { SpritePool } from './SpritePool';
 import { alienTexture, TEX } from './textures';
+import { ZoneRenderer } from './ZoneRenderer';
 
 const UP_OFFSET = Math.PI / 2; // sprites are drawn nose-up; sim angle 0 = right
 
@@ -25,7 +27,7 @@ interface ProjectileLook {
 
 const PROJECTILE_LOOK: Record<ProjectileKind, ProjectileLook> = {
   pulse: { tex: TEX.streak, color: 0x6ff3ff, stretch: 0.9, scale: 1 },
-  shotgun: { tex: TEX.streak, color: 0xffb35c, stretch: 0.6, scale: 1 },
+  shotgun: { tex: TEX.streak, color: 0xffb35c, stretch: 0.8, scale: 1.2 },
   flame: { tex: TEX.glow, color: 0x7dff6a, stretch: 1, scale: 1 },
   rail: { tex: TEX.streak, color: 0xcfe0ff, stretch: 4, scale: 1.4 },
   missile: { tex: TEX.streak, color: 0xffe066, stretch: 0.7, scale: 1.3 },
@@ -37,6 +39,10 @@ const PROJECTILE_LOOK: Record<ProjectileKind, ProjectileLook> = {
   napalm: { tex: TEX.glow, color: 0x9dff5a, stretch: 1, scale: 1.6 },
   bomb: { tex: TEX.glow, color: 0xffd23c, stretch: 1, scale: 0 },
   stormOrb: { tex: TEX.glow, color: 0xb47dff, stretch: 1, scale: 2.6 },
+  slug: { tex: TEX.streak, color: 0xffa040, stretch: 1.2, scale: 1.15 },
+  shell: { tex: TEX.streak, color: 0xff5a2a, stretch: 0.9, scale: 1.9 },
+  seeker: { tex: TEX.streak, color: 0xffffff, stretch: 1.3, scale: 1.05 },
+  needle: { tex: TEX.streak, color: 0xffffff, stretch: 1.5, scale: 1.1 },
 };
 
 export class WorldRenderer {
@@ -49,6 +55,9 @@ export class WorldRenderer {
   private readonly portals: SpritePool;
   private readonly pools: SpritePool;
   private readonly drops: SpritePool;
+  private readonly zones: ZoneRenderer;
+  private readonly motion = new ShipMotion();
+  private readonly vapour: Phaser.GameObjects.Graphics;
   private readonly overlay: Phaser.GameObjects.Graphics;
   private readonly boundary: Phaser.GameObjects.Graphics;
 
@@ -63,6 +72,8 @@ export class WorldRenderer {
     this.flames = new SpritePool(scene, DEPTH.ships - 1, ADD);
     this.shipBodies = new SpritePool(scene, DEPTH.ships);
     this.shots = new SpritePool(scene, DEPTH.projectiles, ADD);
+    this.zones = new ZoneRenderer(scene, world);
+    this.vapour = scene.add.graphics().setDepth(DEPTH.ships - 1).setBlendMode(ADD);
     this.overlay = scene.add.graphics().setDepth(DEPTH.effects - 1);
     this.boundary = scene.add.graphics().setDepth(DEPTH.portals - 1);
   }
@@ -70,12 +81,15 @@ export class WorldRenderer {
   render(): void {
     const t = this.world.time;
     this.overlay.clear();
+    this.vapour.clear();
+    this.motion.begin(t);
     this.drawPools(t);
     this.drawDrops(t);
     this.drawShips(t);
     this.drawAliens(t);
     this.drawProjectiles(t);
     this.drawPortals(t);
+    this.zones.render(t);
     this.drawBoundary(t);
   }
 
@@ -85,20 +99,27 @@ export class WorldRenderer {
     this.flames.begin();
     const player = this.world.player;
     for (const s of this.world.ships) {
-      if (!s.alive) continue;
+      if (!s.alive) {
+        this.motion.forget(s.id);
+        continue;
+      }
       const size = s.def.radius * s.def.drawScale * (s === player ? 1 : 0.9);
       const travelling = s.status !== 'active';
+      const { width, burn } = this.motion.track(s, size);
       const glow = this.shipGlows.get(s.id, TEX.glow).img;
       glow.setPosition(s.x, s.y).setTint(s.def.color).setDisplaySize(size * 1.3, size * 1.3)
         .setAlpha((travelling ? 0.55 : 0.32) + 0.06 * Math.sin(t * 9));
 
       const body = this.shipBodies.get(s.id, TEX.ship(s.def.id, s.def.tier ?? 0)).img;
-      body.setTexture(TEX.ship(s.def.id, s.def.tier ?? 0)).setPosition(s.x, s.y).setRotation(s.angle + UP_OFFSET).setDisplaySize(size, size).setAlpha(1);
+      body.setTexture(TEX.ship(s.def.id, s.def.tier ?? 0)).setPosition(s.x, s.y).setRotation(s.angle + UP_OFFSET).setDisplaySize(size * width, size).setAlpha(1);
       this.flash(body, s.flash > 0);
 
       if (s.status === 'returning') this.drawAfterburner(s, size, t);
       if (s.status !== 'active') continue;
-      if (s.shield > 0) this.drawProtection(s, size, t);
+      this.drawThrusters(s, size, burn, t);
+      this.motion.drawVapour(this.vapour, s);
+      if (s.shield > 0) this.drawProtection(s, size, t, s.shield, 0x39ff6a);
+      else if (s.guard > 0) this.drawProtection(s, size, t, s.guard, s.def.color);
       // Heavy-shot charge ring.
       if (s.charge > 0.02) {
         const full = s.charge >= 1;
@@ -120,10 +141,10 @@ export class WorldRenderer {
   }
 
   /** Bubble around a ship that can't be hurt yet; it blinks out over the last second. */
-  private drawProtection(s: Ship, size: number, t: number): void {
-    const k = Math.min(1, s.shield) * (s.shield < 1 && Math.sin(t * 28) < 0 ? 0.35 : 1);
-    this.overlay.fillStyle(0x39ff6a, 0.08 * k).fillCircle(s.x, s.y, size * 0.72);
-    this.overlay.lineStyle(4, 0x39ff6a, 0.75 * k).strokeCircle(s.x, s.y, size * (0.72 + 0.03 * Math.sin(t * 7)));
+  private drawProtection(s: Ship, size: number, t: number, left: number, color: number): void {
+    const k = Math.min(1, left) * (left < 1 && Math.sin(t * 28) < 0 ? 0.35 : 1);
+    this.overlay.fillStyle(color, 0.08 * k).fillCircle(s.x, s.y, size * 0.72);
+    this.overlay.lineStyle(4, color, 0.75 * k).strokeCircle(s.x, s.y, size * (0.72 + 0.03 * Math.sin(t * 7)));
   }
 
   /**
@@ -133,16 +154,36 @@ export class WorldRenderer {
    */
   private drawAfterburner(s: Ship, size: number, t: number): void {
     const burn = Phaser.Math.Easing.Sine.InOut(Math.min(1, (s.depart?.age ?? 0) / 0.6));
+    this.drawFlame(s, size, burn, t);
+  }
+
+  /**
+   * Engines of a ship in the fight: the main flame follows the throttle, and
+   * small jets on the hull fire when the pilot pushes against the nose.
+   */
+  private drawThrusters(s: Ship, size: number, burn: number, t: number): void {
+    const boost = s.dash ? 1.5 : s.surge && s.surge.mul > 1 ? 1.2 : 1;
+    this.drawFlame(s, size, Math.max(0.16, burn) * 0.72 * boost, t);
+    const throttle = Math.hypot(s.thrustX, s.thrustY);
+    const push = throttle * (1 - burn);
+    if (push < 0.25) return;
+    const a = Math.atan2(s.thrustY, s.thrustX);
+    this.flames.get(s.id * 4 + 2, TEX.flame).img.setOrigin(1, 0.5)
+      .setPosition(s.x - Math.cos(a) * size * 0.3, s.y - Math.sin(a) * size * 0.3).setRotation(a).setTint(0xcfeaff)
+      .setDisplaySize(size * 0.26 * push * (1 + 0.2 * Math.sin(t * 40)), size * 0.13).setAlpha(0.75 * push);
+  }
+
+  private drawFlame(s: Ship, size: number, burn: number, t: number): void {
     if (burn <= 0) return;
     const breathe = 1 + 0.05 * Math.sin(t * 11 + s.id) + 0.03 * Math.sin(t * 17.3);
     const x = s.x - Math.cos(s.angle) * size * 0.3;
     const y = s.y - Math.sin(s.angle) * size * 0.3;
     const layer = (id: number, color: number, length: number, width: number, alpha: number) => {
       this.flames.get(id, TEX.flame).img.setOrigin(1, 0.5).setPosition(x, y).setRotation(s.angle).setTint(color)
-        .setDisplaySize(size * length * (0.4 + 0.6 * burn) * breathe, size * width).setAlpha(alpha * burn);
+        .setDisplaySize(size * length * (0.4 + 0.6 * burn) * breathe, size * width).setAlpha(Math.min(1, alpha * burn));
     };
-    layer(s.id * 2, s.def.color, 0.52, 0.34, 0.85);
-    layer(s.id * 2 + 1, 0xffffff, 0.34, 0.17, 0.9);
+    layer(s.id * 4, s.def.color, 0.52, 0.34, 0.85);
+    layer(s.id * 4 + 1, 0xffffff, 0.34, 0.17, 0.9);
   }
 
   private drawAliens(t: number): void {
@@ -163,8 +204,9 @@ export class WorldRenderer {
 
       const charging = a.actionState === 'windup';
       const rage = a.berserk > 0;
-      const glowColor = rage ? 0xff1a3a : a.armed ? 0xff3020 : charging ? 0xffffff : a.burn > 0 ? 0xff8a2a : a.emp > 0 ? 0x7fb8ff : a.def.color;
-      const glowAlpha = rage ? 0.55 + 0.35 * Math.sin(t * 14) : a.armed ? 0.5 + 0.4 * Math.sin(t * 18) : charging ? 0.7 : a.def.boss ? 0.45 : 0.28;
+      const frozen = a.frozen > 0;
+      const glowColor = frozen ? 0x9fe8ff : rage ? 0xff1a3a : a.armed ? 0xff3020 : charging ? 0xffffff : a.burn > 0 ? 0xff8a2a : a.emp > 0 ? 0x7fb8ff : a.def.color;
+      const glowAlpha = frozen ? 0.6 : rage ? 0.55 + 0.35 * Math.sin(t * 14) : a.armed ? 0.5 + 0.4 * Math.sin(t * 18) : charging ? 0.7 : a.def.boss ? 0.45 : 0.28;
       const glow = this.alienGlows.get(a.id, TEX.glow).img;
       glow.setPosition(a.x, a.y).setTint(glowColor)
         .setDisplaySize(base * (a.def.boss ? 1.4 : 1.1) * scale, base * (a.def.boss ? 1.4 : 1.1) * scale)
@@ -176,6 +218,7 @@ export class WorldRenderer {
         .setDisplaySize(base * scale, base * scale).setAlpha(alpha);
       if (a.phase === 'warping') body.setTint(0xb48cff).setTintMode(Phaser.TintModes.ADD);
       else if (a.flash > 0) this.flash(body, true);
+      else if (frozen) body.setTint(0x5fb8e8).setTintMode(Phaser.TintModes.ADD);
       else if (rage && Math.sin(t * 16 + a.id) > -0.2) body.setTint(0xff2040).setTintMode(Phaser.TintModes.ADD);
       else if (a.burn > 0 && Math.sin(t * 25 + a.id) > 0) body.setTint(0xff9a50).setTintMode(Phaser.TintModes.ADD);
       else if (a.emp > 0 && Math.sin(t * 30 + a.id) > 0.3) body.setTint(0x6aa8ff).setTintMode(Phaser.TintModes.ADD);
@@ -229,6 +272,7 @@ export class WorldRenderer {
       if (p.life <= 0) continue;
       const look = PROJECTILE_LOOK[p.kind];
       if (look.scale === 0) continue; // carpet bombs are invisible fuses
+      const color = p.tint ?? look.color;
       const img = this.shots.get(p.id, look.tex).img;
       const d = p.radius * 2 * look.scale;
       img.setTexture(look.tex).setPosition(p.x, p.y).setRotation(Math.atan2(p.vy, p.vx));
@@ -238,9 +282,9 @@ export class WorldRenderer {
         img.setTint(k < 0.3 ? 0xeaff9a : 0x4dff88).setDisplaySize(d * 1.6, d * 1.6).setAlpha(0.85 * (1 - k));
       } else if (look.tex === TEX.glow) {
         const pulse = p.kind === 'stormOrb' || p.kind === 'breaker' ? 1 + 0.15 * Math.sin(t * 30) : 1;
-        img.setTint(look.color).setDisplaySize(d * pulse, d * pulse).setAlpha(1);
+        img.setTint(color).setDisplaySize(d * pulse, d * pulse).setAlpha(1);
       } else {
-        img.setTint(look.color).setDisplaySize(d * 2.4 * look.stretch, d).setAlpha(1);
+        img.setTint(color).setDisplaySize(d * 2.4 * look.stretch, d).setAlpha(1);
       }
     }
     this.shots.end();

@@ -3,6 +3,8 @@
  *
  * - Follow: the camera eases toward the player every frame (no tweens, so it
  *   never snaps when another effect starts or ends).
+ * - Look-ahead: the camera leans the way the ship moves and pulls back a touch
+ *   with speed, so the ship shifts in the frame instead of being nailed to it.
  * - Close view: the player's own zoom choice. The camera sits much closer and
  *   follows harder, trading sight of what's coming for speed and detail.
  * - Kill cam: on a dramatic kill, time slows and the camera glides in to frame
@@ -34,6 +36,13 @@ const VICTORY_SCALE = 0.3;
 /** Easing rates (per second; higher is snappier). */
 const FOLLOW_RATE = 5.5;
 const FOLLOW_RATE_CLOSE = 11;
+/** Seconds of travel the camera looks ahead, how fast it gets there, and its limits (world units). */
+const LOOK_AHEAD = 0.3;
+const LOOK_RATE = 2.4;
+const LOOK_MAX_X = 170;
+const LOOK_MAX_Y = 95;
+/** Share of zoom given up at full speed. */
+const SPEED_PULL = 0.07;
 const FOCUS_RATE = 3.2;
 const ZOOM_IN_RATE = 3.5;
 const ZOOM_OUT_RATE = 2.6;
@@ -58,6 +67,8 @@ export class CameraDirector {
   private killFocus: Target = { x: 0, y: 0 };
   private scale = 1;
   private zoom = 1;
+  private lookX = 0;
+  private lookY = 0;
   private cx: number;
   private cy: number;
   private readonly offs: (() => void)[] = [];
@@ -111,15 +122,19 @@ export class CameraDirector {
     const framing = this.killCamLeft > 0;
     const close = this.settings.closeView;
     const killZoom = close ? KILL_CAM_CLOSE_ZOOM : KILL_CAM_ZOOM;
+    const flying = p.status === 'active';
+    this.lookX = approach(this.lookX, flying ? clamp(p.vx * LOOK_AHEAD, -LOOK_MAX_X, LOOK_MAX_X) : 0, LOOK_RATE, dt);
+    this.lookY = approach(this.lookY, flying ? clamp(p.vy * LOOK_AHEAD, -LOOK_MAX_Y, LOOK_MAX_Y) : 0, LOOK_RATE, dt);
+    const pull = flying ? 1 - SPEED_PULL * Math.min(1, Math.hypot(p.vx, p.vy) / p.def.speed) : 1;
     // Frame the player and the kill, but never push the player out of shot.
     const reachX = (this.camera.width / 2 / killZoom) * 0.55;
     const reachY = (this.camera.height / 2 / killZoom) * 0.55;
-    const tx = framing ? p.x + clamp((this.killFocus.x - p.x) / 2, -reachX, reachX) : p.x;
-    const ty = framing ? p.y + clamp((this.killFocus.y - p.y) / 2, -reachY, reachY) : p.y;
+    const tx = framing ? p.x + clamp((this.killFocus.x - p.x) / 2, -reachX, reachX) : p.x + this.lookX;
+    const ty = framing ? p.y + clamp((this.killFocus.y - p.y) / 2, -reachY, reachY) : p.y + this.lookY;
     const rate = framing ? FOCUS_RATE : close ? FOLLOW_RATE_CLOSE : FOLLOW_RATE;
     this.cx = approach(this.cx, tx, rate, dt);
     this.cy = approach(this.cy, ty, rate, dt);
-    const tz = framing ? killZoom : close ? CLOSE_VIEW_ZOOM : 1;
+    const tz = framing ? killZoom : (close ? CLOSE_VIEW_ZOOM : 1) * pull;
     this.zoom = approach(this.zoom, tz, tz > this.zoom ? ZOOM_IN_RATE : ZOOM_OUT_RATE, dt);
     if (Math.abs(this.zoom - tz) < 0.001) this.zoom = tz;
     this.camera.setZoom(this.zoom);

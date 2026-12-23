@@ -23,6 +23,9 @@ the device. When a real-money purchase exists, its entitlement must come from
 Google Play's purchase records, not from this save.
 
 ## Versions
+v7 (v0.11): specials owned and equipped per ship type. Berserk rounds are gone;
+anyone who bought them gets the 12 Alien Tech back.
+
 v6 (v0.10): adds the `menuSong` setting; everything else is kept.
 
 v5 (v0.9): rank record replaces the old rank fields, so everyone starts over as

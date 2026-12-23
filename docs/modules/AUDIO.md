@@ -26,6 +26,8 @@ Everything goes through the same two buses, so the volume settings cover both.
 | Upgrade; other purchases | `ship_upgrade`; `buy_powerup` |
 | Carousel turn; ship close-up | `ship_surf`; `ship_zoom` |
 | LAUNCH, ADVANCE, RETRY | `launch` |
+| Special used; special ready again | synth, by kind of power; a soft two-note ping |
+| Hologram closing | synth stutter and a falling blip |
 | Anything refused | `error` |
 | Wingmen arriving and leaving; menu fly-bys | `whoosh_1/2` at slightly random pitch. The fly-bys are quiet and at least 14 s apart. |
 

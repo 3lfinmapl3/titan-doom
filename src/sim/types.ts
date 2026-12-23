@@ -5,6 +5,7 @@
 import type { AlienDef } from '../config/aliens';
 import type { DropKind, PowerUpKind } from '../config/powerups';
 import type { HeavyKind, ShipDef, WeaponKind } from '../config/ships';
+import type { Touch } from '../config/specials';
 
 export type EntityId = number;
 
@@ -57,6 +58,19 @@ export interface Ship extends Body {
   slot: number;
   /** Seconds of protection left after a revive or takeover (can't be hurt). */
   shield: number;
+  /** Where the engines push right now: the stick, length 0..1. */
+  thrustX: number;
+  thrustY: number;
+  /** Special powers brought along, with seconds until each is ready. */
+  specials: { id: string; left: number }[];
+  /** From specials: seconds untouchable, seconds the guns are offline. */
+  guard: number;
+  jam: number;
+  /** From specials: top speed multiplier for a while, and a charge in progress. */
+  surge: { mul: number; left: number } | null;
+  dash: { vx: number; vy: number; left: number } | null;
+  /** Hammer's cannon: shots until the next explosive round, and the last load fired. */
+  loads: { untilShell: number; last: string };
 }
 
 export type AlienPhase = 'warping' | 'active';
@@ -97,17 +111,22 @@ export interface Alien extends Body {
   /** Multi-part bosses: the part this one follows, and the boss it belongs to. */
   link: EntityId | null;
   owner: EntityId | null;
-  /** Seconds left turned against its own kind (Berserk rounds). */
+  /** Seconds left turned against its own kind (madness specials). */
   berserk: number;
   /** World time of the last hit by the player and by a wingman (joint kills). */
   hitByPlayer: number;
   hitByWing: number;
+  /** Seconds left frozen in place. */
+  frozen: number;
+  /** Bosses: share of hull the latest special has taken so far (see sim/specials.ts). */
+  toll: number;
+  tollCast: number;
   /** Medics: has healed something already. */
   healed: boolean;
 }
 
 export type Team = 'hero' | 'alien';
-export type ProjectileKind = WeaponKind | 'spore' | 'laser' | 'hellfire' | 'breaker' | 'napalm' | 'bomb' | 'stormOrb';
+export type ProjectileKind = WeaponKind | 'spore' | 'laser' | 'hellfire' | 'breaker' | 'napalm' | 'bomb' | 'stormOrb' | 'slug' | 'shell' | 'seeker' | 'needle';
 
 export interface Projectile {
   id: EntityId;
@@ -140,11 +159,46 @@ export interface Projectile {
   percent: { small: number; big: number; boss: number } | null;
   /** Shield damage multiplier (Hammer's shield breaker). */
   shieldBreak: number;
-  /** Berserk round: drives the alien it hits against its own kind. */
-  berserk: boolean;
+  /** Specials: share of the target's full hull this takes (0 = ordinary damage), and the cast it belongs to. */
+  power: number;
+  cast: number;
+  /** Colour, when it isn't the usual one for its kind. */
+  tint: number | null;
+  /** Shells: small bombs scattered where it bursts. */
+  scatter: number;
   /** Storm orb zap timer. */
   zapTimer: number;
   /** Aliens already hit by this projectile (for piercing shots). */
+  hitIds: EntityId[];
+}
+
+export type ZoneKind = 'wave' | 'ram' | 'beam' | 'well' | 'fire' | 'mine' | 'orbit';
+
+/** Something a special leaves in the world for a while. Hurts aliens only. */
+export interface Zone {
+  id: EntityId;
+  kind: ZoneKind;
+  x: number;
+  y: number;
+  /** Ship it moves with, or null. */
+  follow: EntityId | null;
+  age: number;
+  life: number;
+  /** Reach: ring or field radius, beam length. */
+  radius: number;
+  /** Beam width. */
+  width: number;
+  angle: number;
+  /** Turning speed, radians/s. */
+  turn: number;
+  power: number;
+  pull: number;
+  blades: number;
+  touch: Touch;
+  leech: number;
+  color: number;
+  cast: number;
+  tick: number;
   hitIds: EntityId[];
 }
 

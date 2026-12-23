@@ -57,7 +57,6 @@ export class LevelSystem implements System {
     if (!this.announced) {
       this.announced = true;
       world.bus.emit('levelStarted', { level: level.number, waves: level.waves, boss: level.boss ? BOSSES[level.boss.id as BossId].name : null });
-      world.bus.emit('comm', { text: `LEVEL ${level.number}. ${level.waves} WAVES${level.boss ? ' + BOSS' : ''}. GOOD HUNTING.`, priority: 'info' });
     }
 
     this.portals.update(world, dt, view);
@@ -129,14 +128,14 @@ export class LevelSystem implements System {
       const b = BOSSES[level.boss.id as BossId];
       defs = [forgeBoss(b.id, level.boss.tier), ...b.escorts.map((id) => ALIENS[id])].map((d) => scaledDef(d, level.number, rankSteps));
       world.bus.emit('bossArrived', { name: b.name, intro: b.intro });
-      world.bus.emit('comm', { text: b.intro, priority: 'alert' });
+      world.bus.emit('comm', { text: `BOSS WAVE INCOMING: ${b.name.toUpperCase()}`, priority: 'alert' });
     } else if (world.training) {
       defs = (TRAINING_WAVES[wave.number - 1] ?? []).map((id) => ALIENS[id]);
       world.trainingHold = world.tutorGuided;
     } else {
       defs = buildWave(level.number, budget, world.rng).map((id) => scaledDef(ALIENS[id], level.number, rankSteps));
       defs.sort((a, b) => a.id.localeCompare(b.id));
-      world.bus.emit('comm', { text: `INCOMING: ${defs.length} HOSTILES. WAVE ${wave.number} OF ${this.totalWaves(world)}`, priority: 'alert' });
+      world.bus.emit('comm', { text: `WAVE ${wave.number} OF ${this.totalWaves(world)} INCOMING`, priority: 'alert' });
     }
     wave.total = defs.length;
     this.portals.enqueue(defs, wave.number);
@@ -162,7 +161,7 @@ export class LevelSystem implements System {
       world.bus.emit('dropSpawned', { id, kind: 'repair', x, y });
     }
     world.bus.emit('breakStarted', { reason: 'boss' });
-    world.bus.emit('comm', { text: 'SECTOR CLEAR. SUPPLY DROP INBOUND. ADVANCE WHEN READY.', priority: 'info' });
+    world.bus.emit('comm', { text: 'BOSS WAVE NEXT. ADVANCE WHEN READY.', priority: 'alert' });
   }
 
   private victory(world: World): void {
@@ -179,7 +178,6 @@ export class LevelSystem implements System {
     world.director.record.shipLevels[shipKey] = (world.director.record.shipLevels[shipKey] ?? 0) + 1;
     world.bus.emit('killCam', { x: this.lastKill.x, y: this.lastKill.y, reason: 'lastKill' });
     world.bus.emit('waveCleared', { wave: world.wave.number });
-    world.bus.emit('comm', { text: `LEVEL ${level.number} CLEARED. ALL WINGS, RETURN TO FORMATION.`, priority: 'info' });
   }
 
   /** Close the current segment and let the director judge it. */

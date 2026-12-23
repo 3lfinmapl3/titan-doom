@@ -15,9 +15,10 @@ export interface InfoData extends MenuData {
 
 const HOW_TO: [string, string][] = [
   ['THE FIGHT', [
-    'You fly one ship; the stick under your left thumb moves it. Ships carry momentum, so a hard turn at speed drifts before it bites. Use that drift to slide out of a charge.',
+    'You fly one ship; the stick under your left thumb moves it. Ships carry momentum, so a hard turn at speed drifts before it bites. Better thrusters, one level per upgrade, tame the drift.',
     'Your guns aim themselves at the nearest threat. Hold FIRE and they keep shooting; what decides a fight is where you place the ship, not where you point it.',
     'Keep holding FIRE and a ring fills around the button. Release on a full ring for your heavy shot: each ship has its own, and each has a cooldown.',
+    'The round buttons around FIRE (keys 1 to 4) are your specials. Any of them can break a swarm; all of them have a price. Save them for when you are surrounded.',
   ].join('\n\n')],
   ['THE SQUAD', [
     'The ships in your lineup wait on deck. Kills charge the Command meter around CMD; once it passes the marker, open CMD and call a wingman in. Each call drains the meter.',
@@ -37,7 +38,7 @@ const HOW_TO: [string, string][] = [
   ].join('\n\n')],
   ['FLEET AND ECONOMY', [
     'EXP comes from every kill and every cleared level. It buys ships, repairs, fleet slots and power-up packs in the Store.',
-    'Alien Tech is rare: bosses and big kills drop it. Upgrades need both, and Specials need Tech alone.',
+    'Alien Tech is rare: bosses and big kills drop it. Upgrades need both, and specials need Tech alone: open them from any ship card in the Store, eight per ship, four in battle.',
     'A destroyed wingman is wrecked until repaired. Pack up to three power-ups before a level and trigger them from the buttons above FIRE. The zoom button (Z on a keyboard) switches to a close view of your ship. The Threat Director adjusts the swarm to how well you fly: the better you are, the harder it pushes.',
   ].join('\n\n')],
   ['KNOW YOUR ENEMY', [

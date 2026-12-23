@@ -38,13 +38,3 @@ export const OVERCHARGE_SIZE = 1.5;
 export const RAPID_FIRE_COOLDOWN = 0.55;
 export const EXPLOSIVE_SPLASH = 70;
 export const REPAIR_AMOUNT = 0.35;
-
-/**
- * Berserk rounds (Store special): every BERSERK_EVERY-th volley has a
- * BERSERK_CHANCE to drive the alien it hits berserk for BERSERK_SECONDS.
- * Bosses are immune; at most BERSERK_MAX aliens are berserk at once.
- */
-export const BERSERK_EVERY = 5;
-export const BERSERK_CHANCE = 0.5;
-export const BERSERK_SECONDS = 6;
-export const BERSERK_MAX = 3;

@@ -22,7 +22,7 @@ repair and rearm → beat the level → earn EXP and Alien Tech → upgrade and 
   ship's colour.
 - **Comms range** (the boundary):
   - There are no walls. Flying beyond comms range of the squad's station starts a
-    **SIGNAL LOST** countdown, shown on the comm panel with static.
+    **SIGNAL LOST** countdown; the comm panel shows RECONNECTING until the ship is back.
   - Returning within 10 s cancels it.
   - At 0 the ship is **lost**. The camera pans back to the threat area, and a
     couple of the mobs that chased it are gone too.
@@ -50,7 +50,7 @@ each can be turned off in Settings.
 | Ship | Primary | Heavy (hold FIRE) | Signature |
 |---|---|---|---|
 | Falcon | Rapid twin cannons | Hellfire salvo: 6 homing missiles | Critical hits stagger enemies |
-| Hammer | Flak shotgun with huge knockback | **Breaker round** (below) | Shield breaker: ×3 damage to Juggernaut shields |
+| Hammer | Thunder cannon: random loads, explosive every 2-3 shots | **Breaker round** (below) | Shield breaker: ×3 damage to Juggernaut shields |
 | Viper | Roaring flame cone; burning spreads between enemies, with knockback | Napalm bomb leaves a big fire pool | **Scorched:** burning enemies can't be healed |
 | Lancer | Rail beam that pierces shields | Solar Lance: beam across the whole screen | Pierces everything |
 | Hornet | Cluster bombs | Carpet-bombing run | Explosions chain into each other |
@@ -63,10 +63,12 @@ each can be turned off in Settings.
 - It ends in a blast on the last mob it hits, for an extra 2%.
 - Hammer stays mobile and is never locked into a ram. *Open: how bosses are scaled (Q4).*
 
-Specials: 3 slots per ship. Each special has levels I–III plus cooldown upgrades.
-**Berserk rounds** (Store special): once equipped, every 5th shot has a 50% chance
-to be a berserk round. A hit alien attacks its own allies until it dies or the
-effect ends.
+**Specials:** 8 per ship type, bought with Alien Tech, 4 in battle, each with its own
+cooldown and drawback. See [modules/SPECIALS.md](modules/SPECIALS.md).
+
+**Drift and thrusters:** ships carry their momentum. At thruster level 0 a fast
+ship slides a long way after a hard turn; each upgrade (Mk II-IV) raises the
+thruster level, so it steers tighter, and adds 7% speed.
 
 ## 5. Aliens
 
@@ -107,7 +109,8 @@ up and down; see [RANKS.md](modules/RANKS.md).
   of the screen.
 - **Comm panel:**
   - Letter-by-letter radio text, with static and beeps.
-  - Shows wave inbound/cleared, emergency calls, help calls and signal-lost alerts.
+  - Shows squad arrivals and departures, incoming waves and bosses, and
+    RECONNECTING while out of range. Nothing else.
   - Slides out of view after 5 s idle.
 - Between waves the player can open Fleet. The next wave waits for an **ADVANCE**
   press.
@@ -135,7 +138,7 @@ up and down; see [RANKS.md](modules/RANKS.md).
 
 ## 9. Fleet, Store and economy (decided)
 
-- **Store** (main menu): all ships, power-ups and specials. A new player starts
+- **Store** (main menu): all ships with their specials, and power-ups. A new player starts
   with no ship and can afford only the Falcon (first tutorial step).
 - **Fleet** (inside Campaign and Endless):
   - A swipeable 3D carousel of ship cards. Each card shows current stats; tapping
@@ -194,7 +197,7 @@ up and down; see [RANKS.md](modules/RANKS.md).
 4. A ship lost out of comms range is **scrapped**: gone for good, not revivable. Unused revives stay available for normal deaths.
 5. Juggernaut at 10% hull or less detonates only when a hero gets close; that blast hurts heroes and aliens. Killed before that, its death blast hurts aliens only.
 6. The button that starts the next wave after a break is **ADVANCE**.
-7. The comm panel carries: wave inbound, wave cleared, emergency calls, help calls (plus signal-lost alerts).
+7. The comm panel carries only: ally calls and send-backs, incoming waves (bosses included), RECONNECTING (narrowed in v0.11).
 ## 14. Milestone 3 notes (v0.7)
 
 - **Audio:** instead of downloading CC0 packs, every sound and track is

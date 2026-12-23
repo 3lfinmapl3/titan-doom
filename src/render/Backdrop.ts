@@ -14,6 +14,8 @@ import { clamp } from '../core/math';
 import { TEX } from './textures';
 
 const PAINTING_RATE = 0.05;
+/** Extra on every side, for when the camera pulls back at speed or shakes. */
+const SPARE = 0.06;
 const STAR_LAYERS = [
   { key: TEX.starsFar, rate: 0.35, alpha: 0.7 },
   { key: TEX.stars, rate: 0.6, alpha: 0.85 },
@@ -45,10 +47,10 @@ export class Backdrop {
   }
 
   resize(width: number, height: number): void {
-    for (const l of this.stars) l.sprite.setSize(width, height);
+    for (const l of this.stars) l.sprite.setPosition(-width * SPARE, -height * SPARE).setSize(width * (1 + 2 * SPARE), height * (1 + 2 * SPARE));
     const src = this.painting;
     const cover = Math.max((width + this.drift * 2) / src.width, (height + this.drift * 2) / src.height);
-    src.setScale(cover);
+    src.setScale(cover * (1 + 2 * SPARE));
   }
 
   update(camera: Phaser.Cameras.Scene2D.Camera): void {

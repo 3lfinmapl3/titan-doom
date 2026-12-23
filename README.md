@@ -6,8 +6,8 @@ in when the fight turns, and survive.
 
 ## Status
 
-v0.10: game title reveal, recorded sounds and a choice of menu songs, painted
-buttons, hologram controls. See `docs/` for the design and module notes.
+v0.11: ship drift and thruster levels, 48 ship specials, Hammer's thunder cannon,
+a real sense of speed. See `docs/` for the design and module notes.
 The v0.4 portrait prototype is in [`legacy/`](legacy/).
 
 ## Running it

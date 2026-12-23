@@ -72,7 +72,7 @@ export function deployPoint(world: World): { x: number; y: number } {
 /** Puts the player's ship at a safe spot, facing the fight, under their control straight away. */
 export function deployPlayer(world: World, ship: Ship): void {
   const at = deployPoint(world);
-  Object.assign(ship, { x: at.x, y: at.y, vx: 0, vy: 0, status: 'active', alive: true, travel: null, depart: null, emergency: false, charge: 0 });
+  Object.assign(ship, { x: at.x, y: at.y, vx: 0, vy: 0, status: 'active', alive: true, travel: null, depart: null, emergency: false, charge: 0, thrustX: 0, thrustY: 0, guard: 0, jam: 0, surge: null, dash: null });
   ship.angle = Math.atan2(world.revive.deathY - at.y, world.revive.deathX - at.x);
   ship.aim = ship.angle;
   ship.targetId = null;
@@ -129,12 +129,11 @@ export class SquadSystem implements System {
     sq.callRequests.length = 0;
 
     if (!sq.sendBackLocked) {
-      for (const id of sq.sendBackRequests) {
-        const ship = world.ships.find((s) => s.id === id);
-        if (ship && ship !== world.player && (ship.status === 'active' || ship.status === 'inbound')) flyOut(world, ship);
-      }
-      if (sq.sendBackAll) {
-        for (const s of world.ships) if (s !== world.player && (s.status === 'active' || s.status === 'inbound')) flyOut(world, s);
+      const leaving = world.ships.filter((s) => s !== world.player && (s.status === 'active' || s.status === 'inbound') && (sq.sendBackAll || sq.sendBackRequests.includes(s.id)));
+      for (const s of leaving) flyOut(world, s);
+      if (leaving.length > 0) {
+        const who = leaving.length === 1 ? leaving[0]!.def.name.toUpperCase() : 'WINGMEN';
+        world.bus.emit('comm', { text: `${who} RETURNING TO BASE`, priority: 'info' });
       }
     }
     sq.sendBackRequests.length = 0;
@@ -150,10 +149,7 @@ export class SquadSystem implements System {
     const fielded = world.ships.filter((s) => s !== world.player && (s.status === 'active' || s.status === 'inbound')).length;
     if (fielded >= MAX_COMPANIONS) return false;
     if (!emergency) {
-      if (sq.meter < COMMAND_CALL_COST) {
-        world.bus.emit('comm', { text: 'COMMAND LINK LOW. KEEP FIGHTING.', priority: 'info' });
-        return false;
-      }
+      if (sq.meter < COMMAND_CALL_COST) return false;
       sq.meter -= COMMAND_CALL_COST;
     }
     // Slot: first free formation slot.

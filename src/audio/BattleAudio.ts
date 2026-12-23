@@ -4,6 +4,8 @@
  *
  * Sounds far from the camera are quieter; anything well off-screen is skipped.
  */
+import { specialById } from '../config/specials';
+import { drift } from '../sim/systems/flight';
 import type { World } from '../sim/World';
 import { audio } from './AudioEngine';
 import { BossSighting, CriticalCue, type Rect } from './cues';
@@ -35,7 +37,9 @@ export class BattleAudio {
       bus.on('shotFired', (e) => {
         if (e.team === 'hero') {
           const ship = world.ships.find((s) => s.id === e.shipId);
-          if (ship && near(e.x, e.y) > 0) sfx.heroShot(ship.def.weapon.kind, ship === world.player);
+          if (!ship || near(e.x, e.y) <= 0) return;
+          if (e.load) sfx.thunderCannon(e.load, ship === world.player);
+          else sfx.heroShot(ship.def.weapon.kind, ship === world.player);
         } else if (near(e.x, e.y) > 0 && (e.kind === 'spore' || e.kind === 'laser')) {
           sfx.alienShot(e.kind);
         }
@@ -52,6 +56,10 @@ export class BattleAudio {
       bus.on('shipDestroyed', () => sfx.shipDestroyed()),
       bus.on('shipCalled', () => sfx.inbound()),
       bus.on('pickedUp', (e) => sfx.pickup(e.kind === 'tech')),
+      bus.on('specialUsed', (e) => {
+        const def = specialById(e.id);
+        if (def) sfx.special(def.icon);
+      }),
       bus.on('supplyUsed', () => sfx.pickup(false)),
       bus.on('powerUpEnded', () => sfx.powerDown()),
       bus.on('signalWarning', () => sfx.alarm()),
@@ -100,12 +108,13 @@ export class BattleAudio {
     if (!this.osc || this.engineShip !== p.def.id) this.startEngine();
     const spec = sfx.ENGINE[p.def.id];
     const speed = Math.min(1, Math.hypot(p.vx, p.vy) / p.def.speed);
+    const slide = drift(p); // the engines strain against a slide
     const on = flying ? 1 : 0;
     const t = ctx.currentTime;
-    this.osc!.frequency.setTargetAtTime(spec.freq * (1 + speed * 0.15), t, 0.2);
-    this.filter!.frequency.setTargetAtTime(spec.cutoff * (0.6 + speed * 0.3), t, 0.2);
+    this.osc!.frequency.setTargetAtTime(spec.freq * (1 + speed * 0.15 + slide * 0.12), t, 0.2);
+    this.filter!.frequency.setTargetAtTime(spec.cutoff * (0.6 + speed * 0.3 + slide * 0.8), t, 0.12);
     // A low background rumble: about a tenth of the old level.
-    this.gain!.gain.setTargetAtTime(on * (0.004 + speed * 0.005), t, on ? 0.25 : 0.05);
+    this.gain!.gain.setTargetAtTime(on * (0.004 + speed * 0.005 + slide * 0.007), t, on ? 0.25 : 0.05);
   }
 
   /** Cuts the engine hum and the battle's long clips (scene asleep, doors closing). */

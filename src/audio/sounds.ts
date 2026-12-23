@@ -6,6 +6,7 @@
  */
 import type { AlienId } from '../config/aliens';
 import type { HeavyKind, ShipId, WeaponKind } from '../config/ships';
+import type { SpecialIcon } from '../config/specials';
 import { audio } from './AudioEngine';
 import { samples, type PlayOptions, type SampleName } from './Samples';
 
@@ -101,6 +102,58 @@ export const chargeReady = (): void =>
     audio.tone(t, { type: 'sine', freq: 220, dur: 0.18, gain: 0.14 });
     audio.noise(t, { filter: 'bandpass', freq: 3000, q: 5, dur: 0.04, gain: 0.08 });
   });
+
+/** A special going off, by the kind of power it is. Its blasts add their own sounds. */
+const SPECIAL: Record<'force' | 'light' | 'storm' | 'dark' | 'cold' | 'rush' | 'swarm', Recipe> = {
+  force: (t) => {
+    audio.tone(t, { type: 'sine', freq: 150, to: 28, dur: 0.9, gain: 0.5 });
+    audio.noise(t, { filter: 'lowpass', freq: 2200, to: 120, dur: 0.8, gain: 0.4 });
+  },
+  light: (t) => {
+    audio.tone(t, { type: 'sawtooth', freq: 180, to: 1500, dur: 0.25, gain: 0.16, lowpass: 4500 });
+    audio.tone(t, { type: 'sawtooth', freq: 620, to: 140, dur: 0.9, gain: 0.18, lowpass: 3200, at: 0.2 });
+  },
+  storm: (t) => {
+    for (let i = 0; i < 7; i++) audio.noise(t, { filter: 'bandpass', freq: 1500 + Math.random() * 2000, q: 2.5, dur: 0.07, gain: 0.18, at: i * 0.07 });
+    audio.tone(t, { type: 'sawtooth', freq: 90, to: 40, dur: 0.7, gain: 0.3, lowpass: 700 });
+  },
+  dark: (t) => {
+    audio.tone(t, { type: 'sine', freq: 60, to: 180, dur: 0.9, gain: 0.35, attack: 0.3 });
+    audio.tone(t, { type: 'sawtooth', freq: 122, to: 61, dur: 1, gain: 0.14, lowpass: 600, detune: 18 });
+  },
+  cold: (t) => {
+    audio.noise(t, { filter: 'highpass', freq: 5000, dur: 0.6, gain: 0.16 });
+    for (const [i, f] of [2100, 1580, 1180].entries()) audio.tone(t, { type: 'sine', freq: f, dur: 0.4, gain: 0.08, at: i * 0.07 });
+  },
+  rush: (t) => {
+    audio.noise(t, { filter: 'bandpass', freq: 400, to: 3200, q: 1, dur: 0.5, gain: 0.35 });
+    audio.tone(t, { type: 'sawtooth', freq: 70, to: 240, dur: 0.45, gain: 0.25, lowpass: 1000 });
+  },
+  swarm: (t) => { for (let i = 0; i < 9; i++) audio.noise(t, { filter: 'bandpass', freq: 350, to: 2200, q: 2, dur: 0.24, gain: 0.15, at: i * 0.045 }); },
+};
+const SPECIAL_VOICE: Record<SpecialIcon, keyof typeof SPECIAL> = {
+  missiles: 'swarm', dash: 'rush', laser: 'light', wave: 'force', ghost: 'rush', nova: 'swarm', freeze: 'cold', blast: 'force', shells: 'force',
+  mines: 'swarm', fort: 'force', blades: 'storm', drop: 'dark', fire: 'rush', beam: 'light', leech: 'dark', skull: 'dark', hole: 'dark', bolt: 'storm',
+};
+
+export const special = (icon: SpecialIcon): void => play('special', 0.1, 1.1, SPECIAL[SPECIAL_VOICE[icon]]);
+export const specialReady = (): void =>
+  play('special-ready', 0.2, 0.3, (t) => {
+    audio.tone(t, { type: 'sine', freq: 520, dur: 0.1, gain: 0.08 });
+    audio.tone(t, { type: 'sine', freq: 780, dur: 0.18, gain: 0.08, at: 0.08 });
+  });
+
+/** Hammer's cannon: every load thumps; explosive ones kick harder and ring on. */
+export const thunderCannon = (load: string, isPlayer: boolean): void =>
+  play(`w-hammer-${isPlayer ? 'p' : 'c'}`, 0.12, 0.6, (t, k) => {
+    const shell = load === 'shell';
+    const heavy = shell || load === 'slug';
+    audio.noise(t, { filter: 'highpass', freq: 1800, dur: 0.03, gain: 0.3 * k });
+    audio.noise(t, { filter: 'lowpass', freq: shell ? 1700 : 2600, to: 140, dur: heavy ? 0.42 : 0.28, gain: 0.45 * k });
+    audio.tone(t, { type: 'sine', freq: heavy ? 125 : 155, to: 30, dur: heavy ? 0.42 : 0.28, gain: (heavy ? 0.62 : 0.48) * k });
+    // The breech slamming shut.
+    audio.noise(t, { filter: 'bandpass', freq: 950, q: 6, dur: 0.05, gain: 0.12 * k, at: 0.26 });
+  }, isPlayer ? 1 : 0.4);
 
 // ---------------------------------------------------------------- engines
 
@@ -291,6 +344,13 @@ export const displayOn = (): void =>
   play('display-on', 0.2, 0.3, (t) => {
     audio.tone(t, { type: 'square', freq: 90, to: 720, dur: 0.16, gain: 0.05, lowpass: 2200 });
     audio.tone(t, { type: 'sine', freq: 1240, dur: 0.1, gain: 0.05, at: 0.16 });
+  });
+
+/** A hologram losing power: stuttering buzz, then a falling blip. */
+export const holoOff = (): void =>
+  play('holo-off', 0.2, 0.55, (t) => {
+    for (const at of [0, 0.08, 0.17, 0.25]) audio.noise(t, { filter: 'bandpass', freq: 2600, q: 4, dur: 0.035, gain: 0.07, at });
+    audio.tone(t, { type: 'sine', freq: 1100, to: 90, dur: 0.24, gain: 0.12, at: 0.3 });
   });
 
 export const displayGlitch = (): void =>

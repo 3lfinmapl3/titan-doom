@@ -47,6 +47,7 @@ Destroyed companions are `wrecked` for the rest of the level; QUICK REPAIR on
 the results screen fixes them for EXP.
 
 ## Ship lost out of comms range
+Outside, the comm panel shows RECONNECTING until the ship is back.
 10 s outside `COMMS_RANGE` and the ship is **scrapped**: it's removed from the
 fleet for good, and revives don't apply (unused ones stay for later). Two
 pursuing aliens are lost with it. The strongest companion takes the lead; if

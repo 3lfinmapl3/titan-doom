@@ -230,7 +230,7 @@ export function blastHeroes(world: World, x: number, y: number, radius: number, 
 }
 
 export function damageShip(world: World, s: Ship, damage: number): void {
-  if (s.status !== 'active' || s.shield > 0) return;
+  if (s.status !== 'active' || s.shield > 0 || s.guard > 0) return;
   s.hull -= damage;
   s.flash = 0.1;
   const isPlayer = s === world.player;
@@ -251,5 +251,4 @@ export function damageShip(world: World, s: Ship, damage: number): void {
   world.bus.emit('shipDestroyed', { id: s.id, x: s.x, y: s.y, player: isPlayer });
   world.bus.emit('explosion', { x: s.x, y: s.y, radius: 170, color: s.def.color, friendly: true });
   if (isPlayer) world.onPlayerDown();
-  else world.bus.emit('comm', { text: `${s.def.name.toUpperCase()} IS DOWN`, priority: 'alert' });
 }

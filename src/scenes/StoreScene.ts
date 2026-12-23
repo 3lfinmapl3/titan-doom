@@ -1,16 +1,18 @@
 /**
- * Store: ships (EXP), power-up packs (EXP) and specials (Alien Tech).
+ * Store: ships and power-up packs (EXP), and each ship's specials (Alien Tech),
+ * which open in a hologram from the ship's card.
  * Bought ships land in the Fleet; power-ups go into stock for the supply pack.
  */
 import Phaser from 'phaser';
 import { COLORS } from '../config/display';
-import { POWERUP_PRICE, SPECIALS } from '../config/economy';
+import { POWERUP_PRICE } from '../config/economy';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
-import { SHIP_ORDER, SHIPS } from '../config/ships';
+import { SHIP_ORDER, SHIPS, type ShipId } from '../config/ships';
 import { music } from '../audio/Music';
-import { purchase } from '../audio/sounds';
-import { buyPowerUp, buyShip, buySpecial, canBuyShip, type Result } from '../meta/fleet';
+import { purchase, uiConfirm, uiDeny } from '../audio/sounds';
+import { buyPowerUp, buyShip, canBuyShip, type Result } from '../meta/fleet';
 import { TEX } from '../render/textures';
+import { showSpecials } from '../ui/SpecialsPanel';
 import { showShipViewer } from '../ui/ShipViewer';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
@@ -18,7 +20,7 @@ import { MenuTutor } from '../tutorial/MenuTutor';
 import { rankLine, StatsPanel } from '../ui/StatsPanel';
 import { goTo, openDoors, panel, restartOnResize, text, title, Toast, type MenuData } from '../ui/screen';
 
-type Tab = 'ships' | 'powerups' | 'specials';
+type Tab = 'ships' | 'powerups';
 export interface StoreData extends MenuData {
   tab?: Tab;
   /** Where Back goes (the Fleet when opened from there). */
@@ -108,16 +110,15 @@ export class StoreScene extends Phaser.Scene {
       return o;
     };
     const { width } = this.scale;
-    const tabs: [Tab, string][] = [['ships', 'SHIPS'], ['powerups', 'POWER-UPS'], ['specials', 'SPECIALS']];
+    const tabs: [Tab, string][] = [['ships', 'SHIPS'], ['powerups', 'POWER-UPS']];
     tabs.forEach(([id, label], i) => {
-      add(new MetalButton(this, width / 2 + (i - 1) * 330, 225, label, () => {
+      add(new MetalButton(this, width / 2 + (i - 0.5) * 330, 225, label, () => {
         this.tab = id;
         this.build();
       }, { width: 300, height: 66, fontSize: 24, accent: this.tab === id ? 0xffc21a : 0x44556a }));
     });
     if (this.tab === 'ships') this.ships(add);
-    else if (this.tab === 'powerups') this.powerups(add);
-    else this.specials(add);
+    else this.powerups(add);
   }
 
   private ships(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T): void {
@@ -143,9 +144,10 @@ export class StoreScene extends Phaser.Scene {
       const owned = p.fleet.filter((s) => s.type === id).length;
       if (owned > 0) add(text(this, x + 24, y + 22, `OWNED ×${owned}`, 16, COLORS.comm));
       const can = canBuyShip(p, id);
-      add(new MetalButton(this, x + cw / 2, y + ch - 50, def.price === 0 ? (owned > 0 ? 'FREE: ONE AT A TIME' : 'CLAIM FREE') : `BUY ${def.price} EXP`, () => {
+      add(new MetalButton(this, x + 160, y + ch - 50, def.price === 0 ? (owned > 0 ? 'FREE: ONE AT A TIME' : 'CLAIM FREE') : `BUY ${def.price} EXP`, () => {
         this.act(buyShip(p, id), `${def.name.toUpperCase()} JOINS YOUR FLEET`);
-      }, { width: cw - 60, height: 64, fontSize: 22, accent: can.ok ? 0xffc21a : 0x44556a }));
+      }, { width: 270, height: 64, fontSize: 22, accent: can.ok ? 0xffc21a : 0x44556a }));
+      add(new MetalButton(this, x + cw - 122, y + ch - 50, 'SPECIALS', () => this.specials(id), { width: 194, height: 64, fontSize: 22, accent: def.color }));
     });
   }
 
@@ -171,19 +173,19 @@ export class StoreScene extends Phaser.Scene {
     add(text(this, width / 2, 960, 'Pack up to 3 power-ups per level in the Fleet screen. Unused ones stay packed.', 20, COLORS.uiDim).setOrigin(0.5));
   }
 
-  private specials(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T): void {
-    const p = this.data_.profile;
-    const { width } = this.scale;
-    const def = SPECIALS.berserk;
-    const x = width / 2 - 450;
-    const y = 300;
-    add(panel(this, x, y, 900, 420, 0xff2040));
-    add(text(this, x + 40, y + 36, def.name.toUpperCase(), 40, '#ff5a70'));
-    add(text(this, x + 40, y + 100, def.blurb, 22, COLORS.uiText).setWordWrapWidth(820).setLineSpacing(6));
-    add(text(this, x + 40, y + 200, 'Bosses are immune. Up to 3 aliens can be berserk at once. Switch it on or off in Fleet.', 18, COLORS.uiDim).setWordWrapWidth(820));
-    add(new MetalButton(this, width / 2, y + 340, p.berserkOwned ? 'OWNED' : `BUY ${def.tech} ALIEN TECH`, () => {
-      this.act(buySpecial(p, 'berserk'), 'BERSERK ROUNDS UNLOCKED');
-    }, { width: 500, height: 76, fontSize: 26, accent: p.berserkOwned ? 0x44556a : p.tech >= def.tech ? 0xffc21a : 0x44556a }));
-    add(text(this, width / 2, 790, 'More specials arrive in later builds.', 20, COLORS.uiDim).setOrigin(0.5));
+  /** The hologram with this ship type's eight specials. */
+  private specials(ship: ShipId): void {
+    showSpecials(this, {
+      profile: this.data_.profile, ship, shop: true,
+      act: (r, bought) => {
+        if (!r.ok) {
+          uiDeny();
+          return;
+        }
+        (bought ? purchase : uiConfirm)();
+        this.data_.store.save(this.data_.profile);
+        this.stats.refresh();
+      },
+    });
   }
 }

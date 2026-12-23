@@ -15,7 +15,7 @@ import { reviveCost } from '../config/squad';
 import { TEX } from '../render/textures';
 import type { Ship } from '../sim/types';
 import type { World } from '../sim/World';
-import { drawHoloTile, HOLO, HoloButton } from './holo';
+import { drawHoloTile, HOLO, HoloButton, holoCollapse, holoOpen } from './holo';
 import { text } from './screen';
 
 const SMALL = { w: 940, h: 600 };
@@ -32,6 +32,7 @@ const STATUS: Partial<Record<Ship['status'], string>> = { active: 'IN BATTLE', i
 
 export class ShipDownPanel {
   private readonly root: Phaser.GameObjects.Container;
+  private readonly dim: Phaser.GameObjects.Rectangle;
   private readonly frame: Phaser.GameObjects.Image;
   private readonly back: Phaser.GameObjects.Rectangle;
   private content: Phaser.GameObjects.Container;
@@ -41,24 +42,36 @@ export class ShipDownPanel {
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: World, depth: number, private readonly onClose: () => void) {
     const { width, height } = scene.scale;
-    const dim = scene.add.rectangle(0, 0, width * 2, height * 2, 0x02040a, 0.55).setInteractive();
+    this.dim = scene.add.rectangle(width / 2, height / 2, width * 2, height * 2, 0x02040a, 0.55).setInteractive().setDepth(depth).setAlpha(0);
     this.back = scene.add.rectangle(0, 0, SMALL.w * 0.93, SMALL.h * 0.9, 0x04141c, 0.72);
     this.frame = scene.add.image(0, 0, TEX.holoPanel).setDisplaySize(SMALL.w, SMALL.h).setAlpha(0.9);
     this.content = scene.add.container(0, 0);
-    this.root = scene.add.container(width / 2, height / 2, [dim, this.back, this.frame, this.content]).setDepth(depth).setAlpha(0);
-    scene.tweens.add({ targets: this.root, alpha: 1, duration: 260 });
+    this.root = scene.add.container(width / 2, height / 2, [this.back, this.frame, this.content]).setDepth(depth + 1);
+    scene.tweens.add({ targets: this.dim, alpha: 1, duration: 260 });
     this.wheel = (_p, _o, _dx, dy) => this.scrollBy(Math.sign(dy));
     this.showChoice();
+    holoOpen(scene, this.root);
   }
 
   setPosition(x: number, y: number): void {
     this.root.setPosition(x, y);
+    this.dim.setPosition(x, y);
   }
 
   destroy(): void {
     this.scene.input.off('wheel', this.wheel);
-    this.scene.tweens.killTweensOf([this.root, this.frame, this.back, this.content]);
+    this.scene.tweens.killTweensOf([this.root, this.dim, this.frame, this.back, this.content]);
+    this.dim.destroy();
     this.root.destroy();
+  }
+
+  /** The choice is made: the fight goes on at once while the projection dies. */
+  private close(): void {
+    this.scene.input.off('wheel', this.wheel);
+    this.dim.disableInteractive();
+    this.scene.tweens.add({ targets: this.dim, alpha: 0, duration: 380 });
+    holoCollapse(this.scene, this.root, () => this.destroy());
+    this.onClose();
   }
 
   // ---------------------------------------------------------------- step 1: what now?
@@ -78,7 +91,7 @@ export class ShipDownPanel {
     const label = d.cost === 0 ? 'REVIVE: FREE' : `REVIVE: ${d.cost} ALIEN TECH`;
     const at = (i: number) => -52 + i * (BTN_H + BTN_GAP);
     items.push(new HoloButton(scene, 0, at(0), label, () => {
-      if (world.chooseRevive()) this.onClose();
+      if (world.chooseRevive()) this.close();
     }, { width: 580, height: BTN_H, fontSize: 28, enabled: d.canRevive, primary: true }));
     const after = d.cost === 0 ? (free === 1 ? `NEXT REVIVE: ${reviveCost(world.revive.paid)} ALIEN TECH` : '') : `THE ONE AFTER THAT: ${reviveCost(world.revive.paid + 1)} ALIEN TECH`;
     if (after) items.push(text(scene, 0, 194, after, 16, HOLO.dim).setOrigin(0.5));
@@ -86,7 +99,7 @@ export class ShipDownPanel {
       width: 580, height: BTN_H, enabled: d.canTakeOver,
     }), new HoloButton(scene, 0, at(2), 'ABORT MISSION', () => {
       world.chooseAbort();
-      this.onClose();
+      this.close();
     }, { width: 580, height: BTN_H }));
     this.swap(items, 200);
   }
@@ -103,9 +116,15 @@ export class ShipDownPanel {
     });
   }
 
+  /** BACK: the list collapses and the small window comes up in its place. */
   private shrink(): void {
     this.scene.input.off('wheel', this.wheel);
-    this.resize(SMALL, () => this.showChoice());
+    holoCollapse(this.scene, this.root, () => {
+      this.back.setDisplaySize(SMALL.w * 0.93, SMALL.h * 0.9);
+      this.frame.setDisplaySize(SMALL.w, SMALL.h);
+      this.showChoice();
+      holoOpen(this.scene, this.root);
+    });
   }
 
   private resize(to: { w: number; h: number }, done: () => void): void {
@@ -156,7 +175,7 @@ export class ShipDownPanel {
     const by = 250;
     items.push(new HoloButton(scene, x0 + back / 2, by, 'BACK', () => this.shrink(), { width: back, height: BTN_H }));
     items.push(new HoloButton(scene, x0 + back + BTN_GAP + lead / 2, by, pick ? `LEAD ${pick.def.name.toUpperCase()}` : 'LEAD', () => {
-      if (this.selected !== null && world.chooseTakeOver(this.selected)) this.onClose();
+      if (this.selected !== null && world.chooseTakeOver(this.selected)) this.close();
     }, { width: lead, height: BTN_H, fontSize: 28, enabled: !!pick, primary: true }));
     this.swap(items, fade);
   }

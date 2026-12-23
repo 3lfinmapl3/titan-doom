@@ -5,7 +5,13 @@
 import { ALIENS, type AlienDef } from '../config/aliens';
 import { BOSS_TIER, BOSSES, type BossId } from '../config/bosses';
 import type { ShipDef } from '../config/ships';
+import { specialById } from '../config/specials';
 import type { Alien, EntityId, Projectile, Ship } from './types';
+
+/** Specials as battle state, keeping the cooldowns of those the ship already carried. */
+export function loadSpecials(ids: readonly string[], old: Ship['specials'] = []): Ship['specials'] {
+  return ids.filter((id) => specialById(id)).map((id) => ({ id, left: old.find((o) => o.id === id)?.left ?? 0 }));
+}
 
 export function createShip(id: EntityId, def: ShipDef, x: number, y: number, slot = 0, fleetUid: number | null = null): Ship {
   return {
@@ -13,6 +19,8 @@ export function createShip(id: EntityId, def: ShipDef, x: number, y: number, slo
     hull: def.hull, maxHull: def.hull, alive: false, flash: 0,
     status: 'docked', firing: false, fireTimer: 0, charge: 0, heavyCooldown: 0,
     aim: 0, targetId: null, fleetUid, travel: null, depart: null, emergency: false, slot, shield: 0,
+    thrustX: 0, thrustY: 0, specials: loadSpecials(def.specials ?? []), guard: 0, jam: 0, surge: null, dash: null,
+    loads: { untilShell: 1, last: '' },
   };
 }
 
@@ -35,18 +43,18 @@ export function createAlien(
     visibility: def.behaviour === 'stalker' ? 0 : 1,
     burn: 0, burnDps: 0, emp: 0,
     targetId: null, retarget: 0, hunter: false, fleeing: 0, armed: false, age: 0,
-    link: null, owner: null, berserk: 0, hitByPlayer: -99, hitByWing: -99, healed: false,
+    link: null, owner: null, berserk: 0, hitByPlayer: -99, hitByWing: -99, frozen: 0, toll: 0, tollCast: 0, healed: false,
   };
 }
 
 /** Projectile fields that most shots leave at their defaults. */
 export type ProjectileSpec = Omit<Projectile,
-  'id' | 'hitIds' | 'maxLife' | 'burn' | 'emp' | 'ignoresShield' | 'bounces' | 'percent' | 'shieldBreak' | 'zapTimer' | 'ownerId' | 'berserk'
-> & Partial<Pick<Projectile, 'burn' | 'emp' | 'ignoresShield' | 'bounces' | 'percent' | 'shieldBreak' | 'ownerId' | 'berserk'>>;
+  'id' | 'hitIds' | 'maxLife' | 'burn' | 'emp' | 'ignoresShield' | 'bounces' | 'percent' | 'shieldBreak' | 'zapTimer' | 'ownerId' | 'power' | 'cast' | 'tint' | 'scatter'
+> & Partial<Pick<Projectile, 'burn' | 'emp' | 'ignoresShield' | 'bounces' | 'percent' | 'shieldBreak' | 'ownerId' | 'power' | 'cast' | 'tint' | 'scatter'>>;
 
 export function createProjectile(id: EntityId, p: ProjectileSpec): Projectile {
   return {
-    burn: null, emp: 0, ignoresShield: false, bounces: 0, percent: null, shieldBreak: 1, ownerId: null, berserk: false,
+    burn: null, emp: 0, ignoresShield: false, bounces: 0, percent: null, shieldBreak: 1, ownerId: null, power: 0, cast: 0, tint: null, scatter: 0,
     ...p,
     id, maxLife: p.life, zapTimer: 0, hitIds: [],
   };

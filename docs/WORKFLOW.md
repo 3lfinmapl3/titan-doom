@@ -32,7 +32,7 @@ HudScene.update                 BattleScene.update
   comm panel typing               accumulate real frame time
   edge pointers                   while ≥ 1/60 s banked:
   hull / wave readouts              intent = InputHub.read()       ← joystick, FIRE, keyboard
-  supply buttons                    world.step({dt: 1/60 × timeScale, intent, view})
+  supply, specials                  world.step({dt: 1/60 × timeScale, intent, view})
                                   CameraDirector.update()          ← eased follow, zoom, slow-mo
                                   WorldRenderer.render()           ← reads world state
                                   EffectsRenderer.update()         ← fades arcs/beams
@@ -42,7 +42,7 @@ HudScene.update                 BattleScene.update
 - The simulation steps once per 1/60 s of real time, so behaviour is
   identical on 30, 60 and 120 Hz phones. If a device falls behind by more
   than 5 steps, the extra time is dropped rather than letting it spiral.
-- Inside `world.step` the 14 systems run in a fixed order (squad first,
+- Inside `world.step` the 15 systems run in a fixed order (squad first,
   cleanup last). See [modules/SIMULATION.md](modules/SIMULATION.md).
 
 ## Events

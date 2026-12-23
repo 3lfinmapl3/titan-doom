@@ -6,14 +6,14 @@ All rules for owning, buying, upgrading and fielding ships live in
 and never touch Phaser. `scenes/FleetScene.ts` and `scenes/StoreScene.ts` only
 display state and call these functions. Unit tests: `tests/fleet.test.ts`.
 
-## Data (`platform/profile.ts`, save v3)
+## Data (`platform/profile.ts`, save v7)
 | Field | Meaning |
 |---|---|
 | `fleet[]` | Owned ships: `uid`, `type`, `name`, `tier` 0-3, `wrecked`, `spent` (EXP put in, for refunds) |
 | `lineup` | `lead` uid and up to 4 `squad` uids |
 | `slots` | Fleet capacity, 5 to 10 |
 | `stock` / `supply` | Power-ups bought, and up to 3 packed for the next level |
-| `berserkOwned` / `berserkOn` | Berserk rounds special |
+| `specials` | Per ship type: specials owned, and up to 4 in the battle slots ([SPECIALS.md](SPECIALS.md)) |
 
 Saves from v0.6 (v2) migrate: progress and settings carry over and every ship
 that wasn't scrapped joins the fleet (with enough slots to hold it).
@@ -22,13 +22,15 @@ that wasn't scrapped joins the fleet (with enough slots to hold it).
 - **EXP** buys ships (`SHIPS[...].price`), slots (6th = 1000, doubling), repairs
   (8% of price, min 30) and power-ups (60-100 each).
 - **Alien Tech** pays for upgrades (2 / 5 / 10 per tier, plus EXP), specials
-  (Berserk 12) and paid revives.
+  (4-9 each) and paid revives.
 - The Falcon is free, one at a time: a new pilot claims it in the Store.
 - Selling refunds 75% of `spent`; a wrecked ship scraps for 50%.
 
 ## Tiers
-Mk I-IV (tier 0-3). Each tier adds 15% hull and 12% weapon/heavy damage and
-switches to that tier's art. `shipDefFor(ship)` builds the battle stats.
+Mk I-IV (tier 0-3). Each tier adds 15% hull, 12% weapon/heavy damage and 7%
+speed, raises the thruster level by one and switches to that tier's art.
+Thruster levels 0-3 decide how much the ship drifts: see `config/flight.ts` and
+[SIMULATION.md](SIMULATION.md). `shipDefFor(ship)` builds the battle stats.
 
 ## Into battle
 `launchLineup()` returns the lead and the squad minus wrecked ships.

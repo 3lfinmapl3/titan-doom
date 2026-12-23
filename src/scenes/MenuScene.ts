@@ -62,7 +62,7 @@ export class MenuScene extends Phaser.Scene {
     item('CREDITS', () => goTo(this, 'info', { ...data, page: 'credits' }));
     if (host()) item('EXIT', () => host()?.exit(), 0x44556a);
 
-    text(this, 40, height - 50, 'v0.10 TEST  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
+    text(this, 40, height - 50, 'v0.11 TEST  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
 
     if (reveal) {
       this.input.enabled = false;

@@ -3,10 +3,11 @@
  * threaten the squad, and fire heavy shots when the moment is right.
  */
 import { COMMS_RANGE } from '../../config/arena';
-import { approach } from '../../core/math';
+import { PILOT_THRUSTERS } from '../../config/flight';
 import { aliensWithin, findAlien } from '../queries';
 import type { Ship } from '../types';
 import type { StepContext, System, World } from '../World';
+import { fly } from './flight';
 import { acquireTarget, steerAim } from './playerControl';
 import { formationPoint } from './squad';
 
@@ -55,11 +56,8 @@ export class CompanionAISystem implements System {
     const dx = goalX - s.x;
     const dy = goalY - s.y;
     const dist = Math.hypot(dx, dy);
-    const speed = dist > 40 ? s.def.speed * Math.min(1, dist / 220) : 0;
-    s.vx = approach(s.vx, (dx / Math.max(1, dist)) * speed, s.def.handling, dt);
-    s.vy = approach(s.vy, (dy / Math.max(1, dist)) * speed, s.def.handling, dt);
-    s.x += s.vx * dt;
-    s.y += s.vy * dt;
+    const throttle = dist > 40 ? Math.min(1, dist / 220) / dist : 0;
+    fly(s, dx * throttle, dy * throttle, dt, Math.max(PILOT_THRUSTERS, s.def.tier ?? 0));
 
     const inRange = target !== null && Math.hypot(target.x - s.x, target.y - s.y) <= w.range;
     s.firing = inRange;

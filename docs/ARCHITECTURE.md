@@ -13,13 +13,14 @@ runs in a browser and inside the Android WebView wrapper.
                    │              │               │
   render/   WorldRenderer   ui/ CommPanel     input/ InputHub
             EffectsRenderer     EdgePointers         VirtualJoystick
+            ZoneRenderer        SpecialButtons
             Backdrop            MetalButton          FireButton, Keyboard
                    │  reads state      ▲ events          │ ControlIntent
                    ▼                   │                 ▼
   sim/      ┌───────────────── World (pure TypeScript) ─────────────────┐
-            │ 14 systems: squad → playerControl → companionAI → alienAI → │
-            │ weapons → projectiles → collision → status → motion →      │
-            │ drops → level → commsRange → director → cleanup            │
+            │ 15 systems: squad → playerControl → companionAI → alienAI → │
+            │ weapons → specials → projectiles → collision → status →    │
+            │ motion → drops → level → commsRange → director → cleanup   │
             │ combat.ts · waves.ts · queries.ts · factory.ts (Boss Forge)│
             └───────────────────────────────────────────────────────────┘
   core/     EventBus · Rng · math                    (no dependencies)

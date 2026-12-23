@@ -12,11 +12,21 @@
 | Ship | Primary | Heavy | Signature |
 |---|---|---|---|
 | Falcon | Twin pulse, slight homing | **Hellfire Salvo**: 6 homing missiles, each picks a different target, 85 splash | 15% crits: ×2 damage, hard stagger |
-| Hammer | 8-pellet flak, big knockback | **Breaker Round**: ploughs through small aliens, ricochets off big ones (up to 5×), 10% / 20% / 4% (boss) of max hull per hit, final blast +2% | Shield breaker: ×3 damage to shields |
+| Hammer | **Thunder cannon** (below) | **Breaker Round**: ploughs through small aliens, ricochets off big ones (up to 5×), 10% / 20% / 4% (boss) of max hull per hit, final blast +2% | Shield breaker: ×3 damage to shields |
 | Viper | Flame cone, pierces 4, sets on fire (9 dps, 3 s) | **Napalm Bomb**: lobbed at the target, bursts into a 5 s fire pool | Scorched: burning aliens can't be healed; fire spreads to neighbours |
 | Lancer | Rail, pierces everything | **Solar Lance**: instant beam across the screen, 190 damage | Ignores shields |
 | Hornet | Paired homing missiles, 100 splash | **Carpet Bombing**: 10 bombs walking out ahead | Explosions chain |
 | Tempest | Arc bolt that travels; chains 4 + up to 3 more the closer it hits | **Storm Orb**: slow orb zapping 3 targets every 0.25 s, then detonates | EMP 3 s: no Medic beams, no Juggernaut shields |
+
+## Hammer's thunder cannon
+Each shot draws a random load, never the same twice running:
+- Plain: *scatter* (pellets), *slug* (one heavy round), *twin* (two tight groups).
+- Explosive, every second or third shot: *thumper* (one big shell), *cluster*
+  (splits into bomblets), *airburst* (goes off over the target).
+
+All loads carry about the same damage, and on average it matches the Falcon
+(within about 10%, checked in `tests/hammer.test.ts`). The recoil, muzzle blast, shake
+and sound differ, not the total.
 
 ## Power-ups (player only; up to 2 timed at once)
 | Power-up | Effect |

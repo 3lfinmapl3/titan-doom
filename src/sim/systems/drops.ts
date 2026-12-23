@@ -3,7 +3,7 @@
  * close, get collected on touch, expire after a while. Also turns the Threat
  * Director's mercy request into a repair drop near the player.
  */
-import { MAGNET_RADIUS, PICKUP_RADIUS, POWERUPS } from '../../config/powerups';
+import { MAGNET_RADIUS, PICKUP_RADIUS } from '../../config/powerups';
 import { dist } from '../../core/math';
 import type { StepContext, System, World } from '../World';
 
@@ -38,10 +38,8 @@ export class DropSystem implements System {
       if (d.kind === 'tech') {
         world.tech += 1;
         world.stats.techEarned += 1;
-        world.bus.emit('comm', { text: 'ALIEN TECH RECOVERED', priority: 'info' });
       } else {
         world.grantPowerUp(d.kind);
-        world.bus.emit('comm', { text: `${POWERUPS[d.kind].name.toUpperCase()} ONLINE`, priority: 'info' });
       }
     }
   }

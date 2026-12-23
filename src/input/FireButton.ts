@@ -14,6 +14,8 @@ const RADIUS = 110;
 export interface ChargeState {
   charge: number;
   cooldown: number;
+  /** Seconds the guns are switched off by a special. */
+  offline: number;
   name: string;
 }
 
@@ -42,6 +44,14 @@ export class FireButton implements IntentSource {
     });
   }
 
+  get x(): number {
+    return this.root.x;
+  }
+
+  get y(): number {
+    return this.root.y;
+  }
+
   layout(width: number, height: number): void {
     this.root.setPosition(width - Math.max(230, width * 0.11), height - 230);
   }
@@ -58,7 +68,9 @@ export class FireButton implements IntentSource {
     g.clear();
     g.fillStyle(pressed ? 0x8a2a12 : 0x3a1408, pressed ? 0.9 : 0.7).fillCircle(0, 0, RADIUS);
     g.lineStyle(6, pressed ? 0xffc27a : 0xff7a3c, 1).strokeCircle(0, 0, RADIUS);
-    if (c.cooldown > 0) {
+    if (c.offline > 0) {
+      this.heavyLabel.setText(`GUNS OFFLINE ${Math.ceil(c.offline)}s`).setColor('#ff8a96');
+    } else if (c.cooldown > 0) {
       this.heavyLabel.setText(`${c.name.toUpperCase()} ${Math.ceil(c.cooldown)}s`).setColor('#a08870');
     } else if (c.charge >= 1) {
       this.heavyLabel.setText('RELEASE!').setColor('#ffffff');

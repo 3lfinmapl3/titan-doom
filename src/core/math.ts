@@ -22,6 +22,15 @@ export const dist2 = (ax: number, ay: number, bx: number, by: number): number =>
   return dx * dx + dy * dy;
 };
 
+/** Distance from (px, py) to the segment (x1, y1)-(x2, y2). */
+export function distToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? clamp(((px - x1) * dx + (py - y1) * dy) / len2, 0, 1) : 0;
+  return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+}
+
 /** Signed shortest difference from angle `a` to angle `b`, in (-PI, PI]. */
 export const angleDiff = (a: number, b: number): number => {
   let d = (b - a) % TAU;

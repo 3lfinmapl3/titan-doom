@@ -205,7 +205,6 @@ const ROUTINES: Record<AlienBehaviour, Routine> = {
         s.vx = Math.cos(ang) * 400;
         s.vy = Math.sin(ang) * 400;
       }
-      c.world.bus.emit('comm', { text: 'MOTHERSHIP LAUNCHING STINGERS', priority: 'alert' });
     }
     if (canAttack(a)) {
       for (const off of [-0.25, 0, 0.25]) fire(c, a, c.toTarget + off, 'spore', a.def.damage, a.def.projectileSpeed ?? 560, 13);
@@ -235,7 +234,6 @@ const ROUTINES: Record<AlienBehaviour, Routine> = {
         s.vy = Math.sin(ang) * 320;
         s.attackTimer = 1;
       }
-      c.world.bus.emit('comm', { text: 'HIVE QUEEN HATCHING BROOD', priority: 'alert' });
     }
     if (canAttack(a) && c.d < (a.def.keepDistance ?? 560) + 320) {
       for (const off of [-0.4, -0.2, 0, 0.2, 0.4]) fire(c, a, c.toTarget + off, 'spore', a.def.damage, a.def.projectileSpeed ?? 480, 13);
@@ -319,6 +317,13 @@ export class AlienAISystem implements System {
       if (a.flash > 0) a.flash -= dt;
       if (a.stagger > 0) a.stagger -= dt;
       else if (a.attackTimer > 0) a.attackTimer -= dt;
+
+      if (a.frozen > 0) {
+        a.frozen -= dt;
+        a.vx *= Math.exp(-10 * dt);
+        a.vy *= Math.exp(-10 * dt);
+        continue;
+      }
 
       if (a.berserk > 0) {
         a.berserk -= dt;
@@ -425,7 +430,6 @@ export class AlienAISystem implements System {
     if (!bomb) return false;
     if (!a.armed && a.hull / a.maxHull <= 0.1) {
       a.armed = true;
-      world.bus.emit('comm', { text: 'JUGGERNAUT CORE UNSTABLE. KEEP YOUR DISTANCE.', priority: 'alert' });
     }
     if (!a.armed) return false;
     if (!heroes.some((s) => dist(a.x, a.y, s.x, s.y) < bomb.trigger + s.def.radius)) return false;

@@ -3,10 +3,11 @@
  * locked onto the nearest alien in range (auto-aim). Firing itself happens in
  * WeaponSystem; this only records that FIRE is held.
  */
-import { approach, turnToward } from '../../core/math';
+import { turnToward } from '../../core/math';
 import { PROTECT_FIRE_GRACE, PROTECT_SECONDS } from '../../config/squad';
 import { findAlien, isTargetable, nearestAlien } from '../queries';
 import type { Ship } from '../types';
+import { fly } from './flight';
 import type { StepContext, System, World } from '../World';
 
 const AIM_TURN_RATE = 14; // radians per second
@@ -24,9 +25,10 @@ export function acquireTarget(world: World, s: Ship, range: number, fromX = s.x,
 /** Turns guns toward the target (or travel direction) and the hull toward guns/travel. */
 export function steerAim(world: World, s: Ship, dt: number): void {
   const target = findAlien(world.aliens, s.targetId);
-  const moving = Math.hypot(s.vx, s.vy) > 30;
-  const moveHeading = Math.atan2(s.vy, s.vx);
-  const aimGoal = target ? Math.atan2(target.y - s.y, target.x - s.x) : moving ? moveHeading : s.aim;
+  // The nose follows the engines, not the motion: a drifting ship visibly slides sideways.
+  const moving = Math.hypot(s.thrustX, s.thrustY) > 0.1;
+  const moveHeading = Math.atan2(s.thrustY, s.thrustX);
+  const aimGoal = target ? Math.atan2(target.y - s.y, target.x - s.x) : moving ? moveHeading : s.angle;
   s.aim = turnToward(s.aim, aimGoal, AIM_TURN_RATE * dt);
   const bodyGoal = s.firing && target ? s.aim : moving ? moveHeading : s.angle;
   s.angle = turnToward(s.angle, bodyGoal, BODY_TURN_RATE * dt);
@@ -42,10 +44,7 @@ export class PlayerControlSystem implements System {
     }
 
     // Joystick length already 0..1; full deflection = top speed.
-    s.vx = approach(s.vx, intent.moveX * s.def.speed, s.def.handling, dt);
-    s.vy = approach(s.vy, intent.moveY * s.def.speed, s.def.handling, dt);
-    s.x += s.vx * dt;
-    s.y += s.vy * dt;
+    fly(s, intent.moveX, intent.moveY, dt);
     s.firing = intent.fire;
     if (s.shield > 0) {
       s.shield -= dt;

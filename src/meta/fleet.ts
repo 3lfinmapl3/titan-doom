@@ -8,10 +8,11 @@
  */
 import {
   MAX_SLOTS, MAX_STOCK, MAX_TIER, NAME_MAX, NAME_PATTERN, POWERUP_PRICE, repairCost, SCRAP_REFUND, SELL_REFUND, slotCost,
-  SPECIALS, SUPPLY_SLOTS, TIER_DAMAGE_BONUS, TIER_HULL_BONUS, upgradeCost, type SpecialId,
+  SUPPLY_SLOTS, TIER_DAMAGE_BONUS, TIER_HULL_BONUS, TIER_SPEED_BONUS, upgradeCost,
 } from '../config/economy';
 import type { PowerUpKind } from '../config/powerups';
 import { SHIPS, type ShipDef, type ShipId } from '../config/ships';
+import { LOADOUT_SIZE, type SpecialDef } from '../config/specials';
 import { addShip, MAX_SQUAD, type FleetShip, type Profile } from '../platform/profile';
 
 export type Result = { ok: true } | { ok: false; reason: string };
@@ -21,8 +22,8 @@ const no = (reason: string): Result => ({ ok: false, reason });
 export const findShip = (p: Profile, uid: number | null): FleetShip | undefined =>
   uid === null ? undefined : p.fleet.find((s) => s.uid === uid);
 
-/** A ship's battle stats at its tier, with its custom name. */
-export function shipDefFor(s: Pick<FleetShip, 'type' | 'tier' | 'name'>): ShipDef {
+/** A ship's battle stats at its tier, with its custom name and the specials it carries. */
+export function shipDefFor(s: Pick<FleetShip, 'type' | 'tier' | 'name'>, specials: readonly string[] = []): ShipDef {
   const base = SHIPS[s.type];
   const hullMul = 1 + TIER_HULL_BONUS * s.tier;
   const dmgMul = 1 + TIER_DAMAGE_BONUS * s.tier;
@@ -30,7 +31,9 @@ export function shipDefFor(s: Pick<FleetShip, 'type' | 'tier' | 'name'>): ShipDe
     ...base,
     name: s.name,
     tier: s.tier,
+    specials,
     hull: Math.round(base.hull * hullMul),
+    speed: Math.round(base.speed * (1 + TIER_SPEED_BONUS * s.tier)),
     weapon: { ...base.weapon, damage: base.weapon.damage * dmgMul },
     heavy: { ...base.heavy, damage: base.heavy.damage * dmgMul },
   };
@@ -64,13 +67,25 @@ export function buyPowerUp(p: Profile, kind: PowerUpKind): Result {
   return ok;
 }
 
-export function buySpecial(p: Profile, id: SpecialId): Result {
-  const def = SPECIALS[id];
-  if (p.berserkOwned) return no('OWNED');
+/** Buys a special for every ship of its type. It goes straight into a free slot if there is one. */
+export function buySpecial(p: Profile, def: SpecialDef): Result {
+  const mine = p.specials[def.ship];
+  if (mine.owned.includes(def.id)) return no('OWNED');
+  if (!p.fleet.some((s) => s.type === def.ship)) return no(`YOU NEED A ${SHIPS[def.ship].name.toUpperCase()} FIRST`);
   if (p.tech < def.tech) return no(`NEED ${def.tech} ALIEN TECH`);
   p.tech -= def.tech;
-  p.berserkOwned = true;
-  p.berserkOn = true;
+  mine.owned.push(def.id);
+  if (mine.loadout.length < LOADOUT_SIZE) mine.loadout.push(def.id);
+  return ok;
+}
+
+/** Puts an owned special in the ship's loadout, or takes it out. */
+export function toggleSpecial(p: Profile, def: SpecialDef): Result {
+  const mine = p.specials[def.ship];
+  if (!mine.owned.includes(def.id)) return no('BUY IT IN THE STORE FIRST');
+  if (mine.loadout.includes(def.id)) mine.loadout = mine.loadout.filter((id) => id !== def.id);
+  else if (mine.loadout.length >= LOADOUT_SIZE) return no(`ALL ${LOADOUT_SIZE} SLOTS TAKEN. REMOVE ONE FIRST.`);
+  else mine.loadout.push(def.id);
   return ok;
 }
 
@@ -236,7 +251,7 @@ export function advise(p: Profile, level: number): string[] {
     const affordable = Object.values(SHIPS).filter((d) => !owned.has(d.id) && d.price <= p.exp).sort((a, b) => b.price - a.price)[0];
     const upgradable = p.fleet.filter((s) => canUpgrade(p, s).ok).sort((a, b) => SHIPS[b.type].price - SHIPS[a.type].price)[0];
     if (affordable && p.fleet.length < p.slots) tips.push(`LEVEL ${level} LOOKS TOUGH. THE ${affordable.name.toUpperCase()} WOULD HELP (${affordable.price} EXP).`);
-    else if (upgradable) tips.push(`UPGRADE ${upgradable.name} FOR MORE HULL AND FIREPOWER.`);
+    else if (upgradable) tips.push(`UPGRADE ${upgradable.name} FOR HULL, SPEED AND GRIP.`);
     else tips.push(`LEVEL ${level} LOOKS TOUGH. FARM EXP OR CALL YOUR SQUAD IN EARLY.`);
   } else if (p.fleet.length >= p.slots && p.slots < MAX_SLOTS && p.exp >= slotCost(p.slots + 1)) {
     tips.push(`FLEET IS FULL. A NEW SLOT COSTS ${slotCost(p.slots + 1)} EXP.`);

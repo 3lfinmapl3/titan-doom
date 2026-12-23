@@ -26,14 +26,12 @@ export class CommsRangeSystem implements System {
       if (sig.secondsLeft !== null) {
         sig.secondsLeft = null;
         world.bus.emit('signalRestored', {});
-        world.bus.emit('comm', { text: 'SIGNAL RESTORED', priority: 'info' });
       }
       return;
     }
 
     if (sig.secondsLeft === null) {
       sig.secondsLeft = SIGNAL_LOST_SECONDS;
-      world.bus.emit('comm', { text: 'WARNING: LEAVING COMMS RANGE. TURN BACK.', priority: 'alert' });
     }
     const before = Math.ceil(sig.secondsLeft);
     sig.secondsLeft -= dt;
@@ -48,7 +46,6 @@ export class CommsRangeSystem implements System {
         s.y = 0;
         s.vx = 0;
         s.vy = 0;
-        world.bus.emit('comm', { text: 'TOWED BACK TO THE RANGE. OUT THERE, THAT SHIP WOULD BE GONE.', priority: 'alert' });
         return;
       }
       this.loseShip(world);
@@ -62,7 +59,6 @@ export class CommsRangeSystem implements System {
     s.firing = false;
     world.stats.shipsLost++;
     world.bus.emit('shipLost', { id: s.id, x: s.x, y: s.y });
-    world.bus.emit('comm', { text: `SIGNAL LOST. ${s.def.name.toUpperCase()} IS GONE.`, priority: 'alert' });
 
     const chasers = world.aliens
       .filter((a) => a.alive && a.phase === 'active' && !a.def.boss)

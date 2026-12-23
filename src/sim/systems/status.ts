@@ -2,7 +2,6 @@
  * Ongoing effects: burning (with spread), EMP, napalm pools, power-up timers
  * and the multi-kill window.
  */
-import { POWERUPS } from '../../config/powerups';
 import { dist } from '../../core/math';
 import { damageAlien } from '../combat';
 import type { StepContext, System, World } from '../World';
@@ -47,7 +46,6 @@ export class StatusSystem implements System {
       else {
         world.buffs.delete(kind);
         world.bus.emit('powerUpEnded', { kind });
-        world.bus.emit('comm', { text: `${POWERUPS[kind].name.toUpperCase()} DEPLETED`, priority: 'info' });
       }
     }
 

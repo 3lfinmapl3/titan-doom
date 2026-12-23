@@ -8,10 +8,10 @@
  * - Ricochet power-up: a shot bounces once to the next alien.
  * - Napalm bursts on contact.
  */
-import { BERSERK_SECONDS } from '../../config/powerups';
 import { dist, dist2 } from '../../core/math';
 import { damageAlien, damageShip, explode, type HitProps } from '../combat';
 import { nearestAlien } from '../queries';
+import { specialHit } from '../specials';
 import type { Alien, Projectile } from '../types';
 import type { StepContext, System, World } from '../World';
 import { onExpire } from './projectiles';
@@ -31,15 +31,6 @@ function hitProps(p: Projectile, damage = p.damage): HitProps {
     ignoresShield: p.ignoresShield, shieldBreak: p.shieldBreak, burn: p.burn, emp: p.emp,
     sourceId: p.ownerId, heavy: p.kind === 'breaker' || p.kind === 'hellfire',
   };
-}
-
-/** Berserk round hit: a regular alien turns on its own kind for a while. */
-function driveBerserk(world: World, a: Alien): void {
-  if (!a.alive || a.def.boss || a.def.bossOnly) return;
-  if (a.berserk <= 0) world.bus.emit('alienBerserk', { id: a.id, x: a.x, y: a.y });
-  a.berserk = BERSERK_SECONDS;
-  a.hunter = false;
-  a.fleeing = 0;
 }
 
 function chainLightning(world: World, p: Projectile, first: Alien): void {
@@ -62,6 +53,20 @@ function chainLightning(world: World, p: Projectile, first: Alien): void {
     from = next;
   }
   world.bus.emit('arc', { points });
+}
+
+/** Hammer's explosive rounds: a jolt of hit-stop, and bomblets around the hit for cluster shells. */
+function burstShell(world: World, p: Projectile): void {
+  if (p.ownerId === world.player.id) world.bus.emit('hitStop', { ms: 28 });
+  for (let i = 0; i < p.scatter; i++) {
+    const a = (i / p.scatter) * Math.PI * 2 + world.rng.range(-0.4, 0.4);
+    const r = world.rng.range(50, 105);
+    world.spawnProjectile({
+      team: 'hero', ownerId: p.ownerId, kind: 'bomb', x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, vx: 0, vy: 0,
+      life: 0.1 + i * 0.07, radius: 1, damage: p.damage * 0.5, pierceLeft: 0, homing: 0, targetId: null,
+      splash: 85, chain: 0, chainRange: 0, knockback: 120, spin: 3, stagger: 0.2,
+    });
+  }
 }
 
 /** Sends a projectile toward the nearest alien it hasn't hit yet. Returns false if none. */
@@ -129,7 +134,7 @@ export class CollisionSystem implements System {
       if (!a.alive || a.phase !== 'active' || p.hitIds.includes(a.id) || a.id === p.ownerId) continue;
       if (dist2(p.x, p.y, a.x, a.y) > (p.radius + a.def.radius) ** 2) continue;
       // Accuracy: a player gun shot counts once, on its first hit. Heavy shots aren't in shotsFired, so they don't count here.
-      if (p.hitIds.length === 0 && p.ownerId === world.player.id && p.kind === world.player.def.weapon.kind) world.stats.shotsHit++;
+      if (p.hitIds.length === 0 && p.ownerId === world.player.id && (p.kind === world.player.def.weapon.kind || p.kind === 'slug' || p.kind === 'shell')) world.stats.shotsHit++;
       p.hitIds.push(a.id);
 
       if (p.kind === 'breaker') {
@@ -137,15 +142,21 @@ export class CollisionSystem implements System {
         if (p.life <= 0) return;
         continue;
       }
+      if (p.power > 0) {
+        specialHit(world, p, a);
+        if (p.pierceLeft-- > 0) continue;
+        p.life = 0;
+        return;
+      }
       if (p.kind === 'napalm') {
         onExpire(world, p);
         return;
       }
 
       damageAlien(world, a, hitProps(p));
-      if (p.berserk) driveBerserk(world, a);
       if (p.kind === 'arc') chainLightning(world, p, a);
-      if (p.splash > 0) explode(world, p.x, p.y, p.splash, p.damage * 0.6, p.kind === 'hellfire' ? 0xff7a3c : 0xffd23c, true, p.ownerId);
+      if (p.splash > 0) explode(world, p.x, p.y, p.splash, p.damage * 0.6, p.kind === 'hellfire' || p.kind === 'shell' ? 0xff7a3c : 0xffd23c, true, p.ownerId);
+      if (p.kind === 'shell') burstShell(world, p);
 
       if (p.pierceLeft > 0) {
         p.pierceLeft--;
@@ -163,7 +174,7 @@ export class CollisionSystem implements System {
   /** Dashers, swarmers, stalkers and tanks hurt by touching any hero ship. */
   private contacts(world: World): void {
     for (const a of world.aliens) {
-      if (!a.alive || a.phase !== 'active' || a.def.damage <= 0) continue;
+      if (!a.alive || a.phase !== 'active' || a.def.damage <= 0 || a.frozen > 0) continue;
       const dashing = a.actionState === 'dash';
       const b = a.def.behaviour;
       if (a.berserk > 0) continue; // berserk aliens fight their own kind (alienAI)

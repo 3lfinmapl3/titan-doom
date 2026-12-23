@@ -14,7 +14,7 @@ be replayed from Settings.
 ## Flow
 1. **Main menu:** introduction → SETTINGS (difficulty, feel, audio) → HOW TO PLAY
    → STORE: claim the free Falcon; the Commander explains its gun, heavy shot and
-   signature, then the Power-ups and Specials tabs → a word on ENDLESS → CAMPAIGN.
+   signature, then the Power-ups tab and the ships' specials → a word on ENDLESS → CAMPAIGN.
    Credits is the only menu option it skips.
 2. **Fleet:** carousel, upgrade path and close-up, lineup, supply pack, advisor → LAUNCH.
 3. **Training range** (`World` option `training`): two small waves the Commander

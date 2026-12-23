@@ -10,9 +10,10 @@
  * Power-ups only apply to the player's ship.
  */
 import {
-  BERSERK_CHANCE, BERSERK_EVERY, BERSERK_MAX, EXPLOSIVE_SPLASH, OVERCHARGE_DAMAGE, OVERCHARGE_SIZE, RAPID_FIRE_COOLDOWN,
+  EXPLOSIVE_SPLASH, OVERCHARGE_DAMAGE, OVERCHARGE_SIZE, RAPID_FIRE_COOLDOWN,
 } from '../../config/powerups';
 import type { HeavyDef, HeavyKind, WeaponDef, WeaponKind } from '../../config/ships';
+import { distToSegment } from '../../core/math';
 import { damageAlien } from '../combat';
 import type { ProjectileSpec } from '../factory';
 import { findAlien, nearestAlien } from '../queries';
@@ -26,7 +27,6 @@ interface ShotMods {
   ignoresShield: boolean;
   splash: number;
   bounces: number;
-  berserk: boolean;
 }
 
 function mods(world: World, s: Ship, w: WeaponDef): ShotMods {
@@ -38,15 +38,7 @@ function mods(world: World, s: Ship, w: WeaponDef): ShotMods {
     ignoresShield: !!w.pierceShields || (isPlayer && world.hasBuff('armourPiercing')),
     splash: isPlayer && world.hasBuff('explosive') ? Math.max(w.splash ?? 0, EXPLOSIVE_SPLASH) : w.splash ?? 0,
     bounces: isPlayer && world.hasBuff('ricochet') ? 1 : 0,
-    berserk: false,
   };
-}
-
-/** Berserk rounds: every 5th volley, 50% chance, while fewer than 3 aliens are berserk. */
-function berserkVolley(world: World): boolean {
-  world.volleys++;
-  if (world.volleys % BERSERK_EVERY !== 0 || !world.rng.chance(BERSERK_CHANCE)) return false;
-  return world.aliens.filter((a) => a.alive && a.berserk > 0).length < BERSERK_MAX;
 }
 
 function nose(s: Ship, offset = 0): { x: number; y: number } {
@@ -56,7 +48,14 @@ function nose(s: Ship, offset = 0): { x: number; y: number } {
   };
 }
 
-function shoot(world: World, s: Ship, w: WeaponDef, m: ShotMods, angle: number, opts: { speedMul?: number; offset?: number } = {}): void {
+interface ShotOptions {
+  speedMul?: number;
+  offset?: number;
+  /** Differences from the weapon's normal projectile. */
+  as?: Partial<ProjectileSpec>;
+}
+
+function shoot(world: World, s: Ship, w: WeaponDef, m: ShotMods, angle: number, opts: ShotOptions = {}): void {
   const speed = w.projectileSpeed * (opts.speedMul ?? 1);
   const at = nose(s, opts.offset ?? 0);
   // Falcon signature: critical hits (15%) double damage and stagger hard.
@@ -71,22 +70,69 @@ function shoot(world: World, s: Ship, w: WeaponDef, m: ShotMods, angle: number, 
     knockback: w.knockback * (crit ? 1.8 : 1), spin: w.spin, stagger: crit ? 0.6 : w.stagger,
     burn: w.burn ?? null, emp: w.emp ?? 0, ignoresShield: m.ignoresShield, bounces: m.bounces,
     shieldBreak: s.def.id === 'hammer' ? 3 : 1,
-    berserk: m.berserk,
+    ...opts.as,
   });
 }
 
-type Emitter = (world: World, s: Ship, w: WeaponDef, m: ShotMods) => void;
+/** Returns a name for the shot when it isn't always the same (Hammer), for sound and effects. */
+type Emitter = (world: World, s: Ship, w: WeaponDef, m: ShotMods) => string | void;
+
+/**
+ * Hammer's thunder cannon. Each shot is a random load, never the same twice in
+ * a row, and every second or third is explosive. All of them add up to about
+ * the same damage on one target: the weapon's damage times its pellets.
+ */
+const HAMMER_LOADS: Record<'plain' | 'shell', Record<string, (world: World, s: Ship, w: WeaponDef, m: ShotMods, total: number) => void>> = {
+  plain: {
+    // Six red-hot chunks in a tight cone.
+    scatter: (world, s, w, m) => {
+      const n = w.pellets ?? 6;
+      const spread = w.spread ?? 0.3;
+      for (let i = 0; i < n; i++) {
+        shoot(world, s, w, m, s.aim - spread / 2 + (spread * i) / (n - 1) + world.rng.range(-0.03, 0.03), { speedMul: world.rng.range(0.9, 1.1) });
+      }
+    },
+    // One wrecking slug that carries on through a second alien.
+    slug: (world, s, w, m, total) => shoot(world, s, w, m, s.aim, {
+      speedMul: 1.25, as: { kind: 'slug', damage: total, radius: 26 * m.size, pierceLeft: 1, knockback: 620, stagger: 0.6 },
+    }),
+    // Both barrels, side by side.
+    twin: (world, s, w, m, total) => {
+      for (const side of [-1, 1]) shoot(world, s, w, m, s.aim, { offset: side * 17, speedMul: 1.1, as: { kind: 'slug', damage: total / 2, radius: 18 * m.size, knockback: 380 } });
+    },
+  },
+  // Direct hits also catch the blast (60% of damage), so these carry less each.
+  shell: {
+    thumper: (world, s, w, m, total) => shoot(world, s, w, m, s.aim, {
+      as: { kind: 'shell', damage: total * 0.64, radius: 24 * m.size, splash: Math.max(155, m.splash), knockback: 500, stagger: 0.6 },
+    }),
+    cluster: (world, s, w, m, total) => shoot(world, s, w, m, s.aim, {
+      as: { kind: 'shell', damage: total * 0.36, radius: 20 * m.size, splash: Math.max(90, m.splash), scatter: 5 },
+    }),
+    airburst: (world, s, w, m, total) => {
+      for (const i of [-1, 0, 1]) shoot(world, s, w, m, s.aim + i * 0.13, { speedMul: 1 - Math.abs(i) * 0.08, as: { kind: 'shell', damage: total * 0.23, radius: 16 * m.size, splash: Math.max(100, m.splash) } });
+    },
+  },
+};
+
+const RECOIL = 55;
+
+function thunderCannon(world: World, s: Ship, w: WeaponDef, m: ShotMods): string {
+  const explosive = --s.loads.untilShell < 0;
+  if (explosive) s.loads.untilShell = world.rng.chance(0.5) ? 1 : 2;
+  const loads = HAMMER_LOADS[explosive ? 'shell' : 'plain'];
+  const names = Object.keys(loads).filter((n) => n !== s.loads.last);
+  const name = names[Math.floor(world.rng.next() * names.length)]!;
+  s.loads.last = name;
+  loads[name]!(world, s, w, m, w.damage * m.damage * (w.pellets ?? 6));
+  s.vx -= Math.cos(s.aim) * RECOIL;
+  s.vy -= Math.sin(s.aim) * RECOIL;
+  return explosive ? 'shell' : name;
+}
 
 const PRIMARY: Record<WeaponKind, Emitter> = {
   pulse: (world, s, w, m) => shoot(world, s, w, m, s.aim, { offset: world.rng.chance(0.5) ? 8 : -8 }),
-  shotgun: (world, s, w, m) => {
-    const n = w.pellets ?? 6;
-    const spread = w.spread ?? 0.5;
-    for (let i = 0; i < n; i++) {
-      const a = s.aim - spread / 2 + (spread * i) / (n - 1) + world.rng.range(-0.04, 0.04);
-      shoot(world, s, w, m, a, { speedMul: world.rng.range(0.85, 1.1) });
-    }
-  },
+  shotgun: thunderCannon,
   flame: (world, s, w, m) => {
     const spread = w.spread ?? 0.3;
     for (let i = 0; i < 2; i++) shoot(world, s, w, m, s.aim + world.rng.range(-spread / 2, spread / 2), { speedMul: world.rng.range(0.8, 1.15) });
@@ -183,14 +229,6 @@ const HEAVY: Record<HeavyKind, (world: World, s: Ship, h: HeavyDef) => void> = {
   },
 };
 
-export function distToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const len2 = dx * dx + dy * dy;
-  const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2)) : 0;
-  return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
-}
-
 const NEEDS_LOCK: ReadonlySet<WeaponKind> = new Set(['rail', 'missile', 'arc']);
 
 export class WeaponSystem implements System {
@@ -207,22 +245,25 @@ export class WeaponSystem implements System {
 
   private primary(world: World, s: Ship, dt: number): void {
     s.fireTimer -= dt;
-    if (!s.firing || s.fireTimer > 0) return;
+    if (!s.firing || s.fireTimer > 0 || s.jam > 0) return;
     const w = s.def.weapon;
     if (NEEDS_LOCK.has(w.kind) && !findAlien(world.aliens, s.targetId)) return;
 
     const m = mods(world, s, w);
-    if (s === world.player && world.berserk) m.berserk = berserkVolley(world);
-    PRIMARY[w.kind](world, s, w, m);
+    const load = PRIMARY[w.kind](world, s, w, m) ?? undefined;
     const rapid = s === world.player && world.hasBuff('rapidFire') ? RAPID_FIRE_COOLDOWN : 1;
     s.fireTimer = w.cooldown * rapid;
-    world.bus.emit('shotFired', { team: 'hero', kind: w.kind, x: s.x, y: s.y, angle: s.aim, shipId: s.id });
+    world.bus.emit('shotFired', { team: 'hero', kind: w.kind, x: s.x, y: s.y, angle: s.aim, shipId: s.id, load });
   }
 
   private heavy(world: World, s: Ship, dt: number): void {
     const h = s.def.heavy;
     if (s.heavyCooldown > 0) {
       s.heavyCooldown -= dt;
+      s.charge = 0;
+      return;
+    }
+    if (s.jam > 0) {
       s.charge = 0;
       return;
     }

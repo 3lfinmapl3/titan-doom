@@ -77,6 +77,8 @@ export interface ShipDef {
   price: number;
   /** Upgrade tier 0..3 (picks the T0-T3 art). Set by the fleet; 0 in the base table. */
   tier?: number;
+  /** Special powers equipped, by id. Set by the fleet. */
+  specials?: readonly string[];
   /** One-line description of what makes the ship special. */
   signature: string;
   weapon: WeaponDef;
@@ -97,10 +99,11 @@ export const SHIPS: Readonly<Record<ShipId, ShipDef>> = {
   hammer: {
     id: 'hammer', name: 'Hammer', role: 'Heavy gunship', color: 0xff9a3c,
     hull: 240, speed: 300, handling: 5, radius: 29, drawScale: 3.6, price: 450,
-    signature: 'Shield breaker: triple damage to Juggernaut shields',
+    signature: 'Thunder cannon: random loads, explosive every 2-3 shots. Triple damage to shields',
     weapon: {
-      kind: 'shotgun', cooldown: 0.5, damage: 9, range: 360, projectileSpeed: 1300, lifetime: 0.32,
-      size: 10, pellets: 8, spread: 0.55, knockback: 240, spin: 4, stagger: 0.35,
+      // Six pellets' worth of damage per shot, whatever the load (see HAMMER_LOADS in weapons.ts).
+      kind: 'shotgun', cooldown: 0.62, damage: 13, range: 520, projectileSpeed: 1350, lifetime: 0.44,
+      size: 15, pellets: 6, spread: 0.3, knockback: 300, spin: 5, stagger: 0.35,
     },
     heavy: { kind: 'breaker', name: 'Breaker Round', charge: 0.8, cooldown: 5, damage: 0, radius: 34 },
   },

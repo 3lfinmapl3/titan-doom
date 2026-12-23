@@ -8,7 +8,7 @@ import { FORM_WINDOW, RANK_COUNT } from '../config/ranks';
 import { TEX } from '../render/textures';
 import { rankInfo, requirements, taskStatus, type RankRecord } from '../sim/director/rank';
 import { makeMedal } from './Medal';
-import { HoloButton } from './holo';
+import { HoloButton, holoCollapse, holoOpen } from './holo';
 import { text } from './screen';
 
 const W = 1500;
@@ -19,12 +19,12 @@ const LEFT = -420;
 export function showRankOrders(scene: Phaser.Scene, r: RankRecord): void {
   const { width, height } = scene.scale;
   const k = Math.min(1, (width - 60) / W, (height - 60) / H);
-  const dim = scene.add.rectangle(0, 0, (width * 2) / k, (height * 2) / k, 0x02040a, 0.7).setInteractive();
+  const dim = scene.add.rectangle(width / 2, height / 2, width * 2, height * 2, 0x02040a, 0.7).setInteractive().setDepth(690).setAlpha(0);
   const back = scene.add.rectangle(0, 0, W * 0.93, H * 0.9, 0x04141c, 0.88).setInteractive();
   const frame = scene.add.image(0, 0, TEX.holoPanel).setDisplaySize(W, H).setAlpha(0.9);
   const rank = rankInfo(r.index);
   const top = r.index >= RANK_COUNT - 1;
-  const parts: Phaser.GameObjects.GameObject[] = [dim, back, frame];
+  const parts: Phaser.GameObjects.GameObject[] = [back, frame];
   const t = (x: number, y: number, s: string, size: number, color: string = COLORS.uiText) => {
     const o = text(scene, x, y, s, size, color).setOrigin(0, 0.5);
     parts.push(o);
@@ -77,12 +77,13 @@ export function showRankOrders(scene: Phaser.Scene, r: RankRecord): void {
     y += 52;
   }
 
-  const root = scene.add.container(width / 2, height / 2, parts).setScale(k).setDepth(700).setAlpha(0);
+  const root = scene.add.container(width / 2, height / 2, parts).setScale(k).setDepth(700);
   const close = () => {
-    scene.tweens.killTweensOf(root);
-    root.destroy();
+    scene.tweens.add({ targets: dim.disableInteractive(), alpha: 0, duration: 380, onComplete: () => dim.destroy() });
+    holoCollapse(scene, root, () => root.destroy());
   };
   root.add(new HoloButton(scene, LEFT, 284, 'CLOSE', close, { width: 260, height: 60, fontSize: 24 }));
   dim.on('pointerup', close);
-  scene.tweens.add({ targets: root, alpha: 1, duration: 220 });
+  scene.tweens.add({ targets: dim, alpha: 1, duration: 220 });
+  holoOpen(scene, root);
 }

@@ -14,15 +14,16 @@ runs each system once in order:
 | 3 | CompanionAI | Companions steer and pick targets around the player's new position |
 | 4 | AlienAI | Aliens pick targets, flee, attack, arm Juggernaut bombs |
 | 5 | Weapons | Every active ship fires; heavy shots charge and release |
-| 6 | Projectiles | Move shots, home, storm-orb zaps, expiry blasts (napalm, bombs) |
-| 7 | Collision | Resolve hits (Breaker ricochets, arc chains) and contact attacks |
-| 8 | Status | Burn and spread, EMP, napalm pools, power-up timers |
-| 9 | Motion | Integrate alien velocity (steering plus knockback) and separate overlaps |
-| 10 | Drops | Magnet and pickup of power-ups and Alien Tech; mercy drops |
-| 11 | Level | Wave pacing (75% rule), boss break, victory, director judging |
-| 12 | CommsRange | Boundary check on the final player position |
-| 13 | Director | Threat Director 10 s pressure loop and flee/kite tracking |
-| 14 | Cleanup | Drop dead entities last, so every system saw them this step |
+| 6 | Specials | Play the steps of specials in use, move their zones, count cooldowns ([SPECIALS.md](SPECIALS.md)) |
+| 7 | Projectiles | Move shots, home, storm-orb zaps, expiry blasts (napalm, bombs) |
+| 8 | Collision | Resolve hits (Breaker ricochets, arc chains) and contact attacks |
+| 9 | Status | Burn and spread, EMP, napalm pools, power-up timers |
+| 10 | Motion | Integrate alien velocity (steering plus knockback) and separate overlaps |
+| 11 | Drops | Magnet and pickup of power-ups and Alien Tech; mercy drops |
+| 12 | Level | Wave pacing (75% rule), boss break, victory, director judging |
+| 13 | CommsRange | Boundary check on the final player position |
+| 14 | Director | Threat Director 10 s pressure loop and flee/kite tracking |
+| 15 | Cleanup | Drop dead entities last, so every system saw them this step |
 
 Related module docs: [SQUAD.md](SQUAD.md), [WEAPONS.md](WEAPONS.md),
 [SPAWNING.md](SPAWNING.md), [../THREAT_DIRECTOR.md](../THREAT_DIRECTOR.md).
@@ -42,12 +43,20 @@ Related module docs: [SQUAD.md](SQUAD.md), [WEAPONS.md](WEAPONS.md),
   segments and tail, each with `link` (the part it follows) and `owner` (the
   head). The head takes 20% damage while any part of its body lives. Killing a
   segment re-links the part behind it; killing the head kills every part.
-- **Berserk rounds:** a hero shot flagged `berserk` turns the (non-boss) alien
-  it hits against its own kind for 6 s: it hunts the nearest alien, mauls it
+- **Turned aliens:** some specials turn a (non-boss) alien against its own kind
+  for a while: it hunts the nearest alien, mauls it
   up close and fires hero-side shots at it. At most 3 at once.
 - Warping aliens ignore damage entirely.
 
-## Movement model
+## Flight and drift (`systems/flight.ts`)
+Heroes have thrust and grip, not instant velocity. `fly()` pushes the ship
+toward the wanted velocity; the part of its motion that points elsewhere only
+fades at the ship's **grip**. Low thruster levels have little grip, so a fast
+ship keeps sliding the old way after a hard turn. `drift(s)` (0..1) says how
+much it is sliding, for effects and sound. Companions fly as if at thruster
+level 2 or better, so the squad doesn't scatter. Numbers: `config/flight.ts`.
+
+## Movement model of aliens
 AI routines never set positions directly (except boss body segments, which
 are pinned behind their leader). They nudge velocity toward a goal
 (`steer`), and hits add impulses on top. MotionSystem integrates both. That is

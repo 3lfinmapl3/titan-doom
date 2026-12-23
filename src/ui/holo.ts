@@ -4,7 +4,7 @@
  */
 import Phaser from 'phaser';
 import { FONT } from '../config/display';
-import { uiClick, uiDeny } from '../audio/sounds';
+import { holoOff, uiClick, uiDeny } from '../audio/sounds';
 
 export const HOLO = {
   light: 0x4fd8ff,
@@ -94,6 +94,56 @@ export class HoloButton extends Phaser.GameObjects.Container {
       g.lineStyle(line, HOLO.light, Math.min(1, alpha * b * (pressed ? 1.4 : 1))).strokeRect(-w / 2, -h / 2, w, h);
     }
   }
+}
+
+/** Brightness and sideways jump of each step while a projection loses power. */
+const DYING: readonly (readonly [alpha: number, shift: number])[] = [[0.35, 6], [0.95, -4], [0.2, -12], [0.8, 9], [0.45, -5], [1, 0], [0.15, 14], [0.7, 0]];
+
+function deafen(o: Phaser.GameObjects.GameObject): void {
+  if (o.input) o.disableInteractive();
+  if (o instanceof Phaser.GameObjects.Container) o.list.forEach(deafen);
+}
+
+/**
+ * Closes a hologram: it flickers and tears, collapses into a bright line, and
+ * the line shrinks away. Buttons stop working at once. `done` runs when it is gone.
+ */
+export function holoCollapse(scene: Phaser.Scene, panel: Phaser.GameObjects.Container, done: () => void): void {
+  deafen(panel);
+  holoOff();
+  scene.tweens.killTweensOf(panel);
+  const x = panel.x;
+  const kx = panel.scaleX;
+  const ky = panel.scaleY;
+  const line = scene.add.rectangle(x, panel.y, panel.getBounds().width * 0.9, 5, 0xd8f8ff, 1)
+    .setDepth(panel.depth + 1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+  let at = 0;
+  for (const [alpha, shift] of DYING) {
+    scene.time.delayedCall(at, () => {
+      if (panel.active) panel.setAlpha(alpha).setX(x + shift * kx).setScale(kx * (1 + Math.abs(shift) * 0.0012), ky * (1 - Math.abs(shift) * 0.002));
+    });
+    at += 26 + Math.random() * 26;
+  }
+  scene.tweens.add({ targets: panel, scaleY: ky * 0.012, duration: 170, delay: at, ease: 'Cubic.easeIn', onStart: () => panel.setX(x).setScale(kx, ky).setAlpha(0.9) });
+  scene.tweens.add({ targets: line, alpha: 1, duration: 90, delay: at + 90 });
+  scene.tweens.add({ targets: panel, scaleX: 0, alpha: 0, duration: 150, delay: at + 175, ease: 'Cubic.easeIn' });
+  scene.tweens.add({
+    targets: line, scaleX: 0, duration: 190, delay: at + 185, ease: 'Cubic.easeIn',
+    onComplete: () => {
+      line.destroy();
+      if (!panel.active) return;
+      panel.setPosition(x, panel.y).setScale(kx, ky).setAlpha(0);
+      done();
+    },
+  });
+}
+
+/** Opens a hologram: a line of light that unfolds and settles with a flicker. */
+export function holoOpen(scene: Phaser.Scene, panel: Phaser.GameObjects.Container): void {
+  const ky = panel.scaleY;
+  panel.setAlpha(0.4).setScale(panel.scaleX, ky * 0.02);
+  scene.tweens.add({ targets: panel, scaleY: ky, duration: 200, ease: 'Cubic.easeOut' });
+  scene.tweens.add({ targets: panel, alpha: { from: 0.4, to: 1 }, duration: 60, delay: 120, repeat: 2, repeatDelay: 30 });
 }
 
 /** Draws a see-through list tile: faint fill, hairline edge and lit corners. */

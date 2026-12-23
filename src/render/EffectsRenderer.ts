@@ -1,6 +1,7 @@
 /**
  * One-shot visual effects driven by simulation events: explosions, debris,
- * hit sparks, lightning arcs, heal beams and camera shake.
+ * hit sparks, muzzle blasts, lightning, strikes from above, heal beams and camera
+ * shake.
  *
  * Subscribes to the world's event bus; never touches simulation state.
  */
@@ -60,6 +61,15 @@ export class EffectsRenderer {
         this.burst(e.x, e.y, 0xff5050, 6, 0.8);
         this.shake(80, 0.004);
       }),
+      bus.on('shotFired', (e) => {
+        if (e.load) this.cannonBlast(e.x, e.y, e.angle, e.load === 'shell', e.shipId === world.player.id);
+      }),
+      bus.on('strike', (e) => this.strike(e)),
+      bus.on('specialUsed', (e) => {
+        this.ring(e.x, e.y, 60, 420, e.color, 420);
+        this.burst(e.x, e.y, e.color, 34, 1.4);
+        this.shake(200, 0.007);
+      }),
       bus.on('arc', (e) => this.addLine(jagged(e.points), 0xd2b0ff, 5, 0.22)),
       bus.on('heal', (e) => this.addLine([{ x: e.fromX, y: e.fromY }, { x: e.toX, y: e.toY }], 0x3dffc5, 3, 0.35)),
       bus.on('beam', (e) => {
@@ -101,17 +111,7 @@ export class EffectsRenderer {
     this.smoke.explode(Math.min(24, 4 + e.radius / 20), e.x, e.y);
 
     // Shockwave ring.
-    const ring = this.scene.add.image(e.x, e.y, TEX.ring).setDepth(DEPTH.effects).setBlendMode(Phaser.BlendModes.ADD).setTint(e.color);
-    ring.setDisplaySize(e.radius * 0.4, e.radius * 0.4);
-    this.scene.tweens.add({
-      targets: ring,
-      displayWidth: e.radius * 2.2,
-      displayHeight: e.radius * 2.2,
-      alpha: 0,
-      duration: 380,
-      ease: 'Cubic.easeOut',
-      onComplete: () => ring.destroy(),
-    });
+    this.ring(e.x, e.y, e.radius * 0.4, e.radius * 2.2, e.color, 380);
 
     // Bright flash.
     const flash = this.scene.add.image(e.x, e.y, TEX.glow).setDepth(DEPTH.effects).setBlendMode(Phaser.BlendModes.ADD);
@@ -119,6 +119,45 @@ export class EffectsRenderer {
     this.scene.tweens.add({ targets: flash, alpha: 0, duration: 260, onComplete: () => flash.destroy() });
 
     this.shake(big ? 260 : 140, big ? 0.012 : 0.005);
+  }
+
+  private ring(x: number, y: number, from: number, to: number, color: number, ms: number): void {
+    const ring = this.scene.add.image(x, y, TEX.ring).setDepth(DEPTH.effects).setBlendMode(Phaser.BlendModes.ADD).setTint(color).setDisplaySize(from, from);
+    this.scene.tweens.add({ targets: ring, displayWidth: to, displayHeight: to, alpha: 0, duration: ms, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+  }
+
+  /** Hammer's muzzle: a flash that fills the barrel's end, a cone of sparks and smoke thrown forward. */
+  private cannonBlast(x: number, y: number, angle: number, shell: boolean, isPlayer: boolean): void {
+    const mx = x + Math.cos(angle) * 46;
+    const my = y + Math.sin(angle) * 46;
+    const color = shell ? 0xff6a2a : 0xffb35c;
+    for (const [w, h, tint] of [[shell ? 230 : 170, shell ? 120 : 84, color], [shell ? 130 : 96, 44, 0xffffff]] as const) {
+      const flash = this.scene.add.image(mx, my, TEX.flame).setOrigin(1, 0.5).setRotation(angle + Math.PI).setTint(tint)
+        .setDepth(DEPTH.effects).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(w, h);
+      this.scene.tweens.add({ targets: flash, alpha: 0, displayWidth: w * 1.35, duration: shell ? 170 : 120, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
+    }
+    this.sparks.particleTint = color;
+    for (let i = 0; i < (shell ? 5 : 3); i++) {
+      const d = 30 + i * 26;
+      this.sparks.explode(3, mx + Math.cos(angle) * d, my + Math.sin(angle) * d);
+    }
+    this.smoke.particleTint = 0x8a5a3a;
+    this.smoke.explode(shell ? 4 : 2, mx + Math.cos(angle) * 30, my + Math.sin(angle) * 30);
+    if (shell) this.ring(mx, my, 30, 190, color, 220);
+    if (isPlayer) this.shake(shell ? 110 : 70, shell ? 0.006 : 0.0032);
+  }
+
+  /** A special reaching down from above: lightning, an orbital beam or a falling shell. */
+  private strike(e: SimEvents['strike']): void {
+    const lean = (Math.random() - 0.5) * 260;
+    const top = { x: e.x + lean, y: e.y - 900 };
+    const hit = { x: e.x, y: e.y };
+    if (e.look === 'bolt') {
+      const mid = { x: e.x + lean * 0.4 + (Math.random() - 0.5) * 120, y: e.y - 420 };
+      this.addLine(jagged([top, mid, hit]), e.color, 7, 0.28);
+      this.addLine(jagged([mid, { x: e.x + (Math.random() - 0.5) * 300, y: e.y - 120 }]), e.color, 3, 0.2);
+    } else if (e.look === 'laser') this.addLine([{ x: e.x, y: e.y - 1300 }, hit], e.color, 15, 0.32);
+    else this.addLine([{ x: e.x + lean * 0.35, y: e.y - 320 }, hit], 0xffb060, 9, 0.16);
   }
 
   private alienKilled(e: SimEvents['alienKilled']): void {

@@ -13,6 +13,9 @@ or keys.
 
 The hub sums movement from all active sources, clamps it to length 1, and ORs `fire`.
 
+Specials (`ui/SpecialButtons.ts`) are one-tap orders to the World, like COMMAND,
+so they don't go through the intent. Keys 1-4 trigger them on a keyboard.
+
 ## Multi-touch
 HudScene enables 4 pointers. Each control remembers the pointer id that
 grabbed it and ignores the others, so steering and firing never interfere.

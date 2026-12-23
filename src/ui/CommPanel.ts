@@ -27,6 +27,9 @@ export class CommPanel {
   private shown = 0;
   private idle = 0;
   private visible = false;
+  /** Message that stays up until released. */
+  private held: string | null = null;
+  private clock = 0;
   private x = 0;
   private y = 0;
 
@@ -53,11 +56,35 @@ export class CommPanel {
     if (this.queue.length > 3) this.queue.shift();
   }
 
+  /** Keeps `text` on screen, with running dots, until called with null. Everything else waits. */
+  hold(text: string | null): void {
+    if (text === this.held) return;
+    this.held = text;
+    if (text === null) {
+      this.current = '';
+      this.shown = 0;
+      this.label.setText('');
+      if (this.visible) this.hide();
+      return;
+    }
+    this.current = text;
+    this.shown = 0;
+    this.label.setColor(COLORS.warn);
+    this.drawFrame(true);
+    this.show();
+  }
+
   update(dt: number): void {
+    this.clock += dt;
     if (this.shown < this.current.length) {
       this.shown = Math.min(this.current.length, this.shown + CHARS_PER_SECOND * dt);
       this.label.setText(this.current.slice(0, Math.floor(this.shown)) + (Math.floor(this.shown * 2) % 2 ? '_' : ''));
       this.idle = 0;
+      return;
+    }
+
+    if (this.held !== null) {
+      this.label.setText(this.held + '.'.repeat(1 + (Math.floor(this.clock * 2.5) % 3)));
       return;
     }
 
@@ -84,6 +111,7 @@ export class CommPanel {
 
   private hide(): void {
     this.visible = false;
+    this.scene.tweens.killTweensOf(this.root);
     this.scene.tweens.add({ targets: this.root, y: -HEIGHT, duration: 320, ease: 'Cubic.easeIn' });
   }
 

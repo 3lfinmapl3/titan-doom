@@ -14,6 +14,7 @@ import type { DifficultyMode } from '../config/difficulty';
 import { TRAINING_WAVES, wavesInLevel } from '../config/levels';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIPS, shipPower, type ShipDef, type ShipId } from '../config/ships';
+import { specialById } from '../config/specials';
 import { COMMAND_START, FREE_REVIVES, PROTECT_SECONDS, REVIVE_HULL, REVIVE_SECONDS, reviveCost } from '../config/squad';
 import { EventBus } from '../core/EventBus';
 import { Rng } from '../core/rng';
@@ -24,6 +25,7 @@ import { ThreatDirector } from './director/ThreatDirector';
 import type { SkillRecord } from './director/SkillRecord';
 import type { SimEvents } from './events';
 import { createAlien, createProjectile, createShip, type ProjectileSpec } from './factory';
+import { SpecialSystem } from './specials';
 import { AlienAISystem } from './systems/alienAI';
 import { CleanupSystem } from './systems/cleanup';
 import { CollisionSystem } from './systems/collision';
@@ -41,7 +43,7 @@ import { TeamworkSystem } from './systems/teamwork';
 import { WeaponSystem } from './systems/weapons';
 import type {
   Alien, BattleOutcome, BattleStats, ControlIntent, Drop, EntityId, FirePool, LevelState, Portal, Projectile,
-  ReviveState, Ship, SignalState, SquadState, ViewRect, WaveState,
+  ReviveState, Ship, SignalState, SquadState, ViewRect, WaveState, Zone,
 } from './types';
 
 /** Per-step input handed to every system. */
@@ -72,8 +74,6 @@ export interface WorldOptions {
   now: number;
   seed?: number;
   bus?: EventBus<SimEvents>;
-  /** Berserk rounds special switched on. */
-  berserk?: boolean;
   /** Power-ups packed for this battle, used from the HUD. */
   supply?: readonly PowerUpKind[];
   /** Endless mode: levels run back to back; the HUD skips the results between them. */
@@ -101,6 +101,8 @@ export class World {
   readonly projectiles: Projectile[] = [];
   readonly portals: Portal[] = [];
   readonly pools: FirePool[] = [];
+  /** What specials leave in the world: rings, beams, wells, mines. */
+  readonly zones: Zone[] = [];
   readonly drops: Drop[] = [];
 
   player: Ship;
@@ -113,15 +115,12 @@ export class World {
   readonly buffs = new Map<PowerUpKind, number>();
   /** Packed power-ups not used yet. */
   readonly supply: PowerUpKind[];
-  readonly berserk: boolean;
   readonly endless: boolean;
   readonly training: boolean;
   /** Training: the next wave waits while this is true (the Commander releases it). */
   trainingHold = true;
   /** Training: the Commander is guiding (false once the player skips the tutorial). */
   tutorGuided = true;
-  /** Player primary volleys fired (Berserk rounds use every 5th). */
-  volleys = 0;
 
   readonly wave: WaveState = { number: 0, total: 0, killed: 0, advanced: false, gapTimer: 1.5 };
   readonly level: LevelState;
@@ -142,6 +141,7 @@ export class World {
   private nextId: EntityId = 1;
   private readonly systems: System[];
   private readonly teamwork = new TeamworkSystem();
+  private readonly specials = new SpecialSystem();
 
   constructor(opts: WorldOptions) {
     this.bus = opts.bus ?? new EventBus<SimEvents>();
@@ -151,7 +151,6 @@ export class World {
     this.director = new ThreatDirector(opts.skill, opts.mode, opts.now);
 
     this.supply = [...(opts.supply ?? [])];
-    this.berserk = opts.berserk ?? false;
     this.endless = opts.endless ?? false;
     this.training = opts.training ?? false;
 
@@ -188,6 +187,7 @@ export class World {
       new CompanionAISystem(),
       new AlienAISystem(),
       new WeaponSystem(),
+      this.specials,
       new ProjectileSystem(),
       new CollisionSystem(),
       new StatusSystem(),
@@ -375,7 +375,6 @@ export class World {
     else deployPlayer(this, ship);
     old.slot = ship.slot;
     this.bus.emit('takeover', { id: ship.id, ship: ship.def.id });
-    this.bus.emit('comm', { text: `${ship.def.name.toUpperCase()} TAKING THE LEAD`, priority: 'alert' });
     this.director.markNewShip((this.director.record.shipLevels[ship.def.id] ?? 0) < 3);
   }
 
@@ -414,7 +413,6 @@ export class World {
     this.revive.pending = REVIVE_SECONDS;
     this.stats.revivesUsed++;
     this.director.current.revives++;
-    this.bus.emit('comm', { text: cost > 0 ? `REVIVE AUTHORISED: ${cost} ALIEN TECH` : 'REVIVE AUTHORISED. RETURN TO THE FIGHT.', priority: 'info' });
     this.bus.emit('revived', { id: this.player.id, paid: cost > 0 });
   }
 
@@ -444,8 +442,22 @@ export class World {
     this.squad.emergenciesThisLevel = 0;
     this.squad.emergencyArmed = true;
     this.buffs.clear();
+    this.zones.length = 0;
+    for (const s of this.ships) for (const sp of s.specials) sp.left = 0;
     // Results are per level.
     Object.assign(this.stats, emptyStats(this.time));
+  }
+
+  /** Fires a special from the player's loadout (HUD button). Returns false if it isn't ready. */
+  useSpecial(slot: number): boolean {
+    const s = this.player;
+    const sp = s.specials[slot];
+    const def = sp && specialById(sp.id);
+    if (!sp || !def || sp.left > 0 || s.status !== 'active' || this.level.phase !== 'combat') return false;
+    sp.left = def.cooldown;
+    this.bus.emit('specialUsed', { shipId: s.id, id: def.id, x: s.x, y: s.y, color: s.def.color });
+    this.specials.start(this, s, def);
+    return true;
   }
 
   /** Uses a packed power-up (HUD button). */

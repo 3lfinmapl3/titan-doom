@@ -5,12 +5,13 @@
 import type { AlienId } from '../config/aliens';
 import type { DropKind, PowerUpKind } from '../config/powerups';
 import type { HeavyKind, ShipId } from '../config/ships';
+import type { Look } from '../config/specials';
 import type { EntityId, ProjectileKind, Team } from './types';
 
 export type KillCamReason = 'boss' | 'lastKill' | 'multiKill' | 'bigKill';
 
 export interface SimEvents {
-  shotFired: { team: Team; kind: ProjectileKind; x: number; y: number; angle: number; shipId: EntityId | null };
+  shotFired: { team: Team; kind: ProjectileKind; x: number; y: number; angle: number; shipId: EntityId | null; /** Hammer: which load it was. */ load?: string };
   heavyFired: { kind: HeavyKind; x: number; y: number; angle: number; shipId: EntityId };
   alienHit: { id: EntityId; x: number; y: number; damage: number; shielded: boolean };
   alienKilled: { id: EntityId; type: AlienId; x: number; y: number; radius: number; color: number; byPlayer: boolean; boss: boolean };
@@ -39,11 +40,17 @@ export interface SimEvents {
   pickedUp: { kind: DropKind; x: number; y: number };
   powerUpEnded: { kind: PowerUpKind };
   alienBerserk: { id: EntityId; x: number; y: number };
+  specialUsed: { shipId: EntityId; id: string; x: number; y: number; color: number };
+  /** A special's hit from above, just before its blast. */
+  strike: { look: Look; x: number; y: number; radius: number; color: number };
   supplyUsed: { kind: PowerUpKind };
   /** Kill cam cue: the scene decides whether to play it (cooldown, settings). */
   killCam: { x: number; y: number; reason: KillCamReason };
   /** Tiny freeze for heavy impacts, in real milliseconds. */
   hitStop: { ms: number };
-  /** Short radio message for the comm panel. */
+  /**
+   * Message for the comm panel. Only squad calls and send-backs, and incoming
+   * waves: anything more and the player stops reading it.
+   */
   comm: { text: string; priority: 'info' | 'alert' };
 }

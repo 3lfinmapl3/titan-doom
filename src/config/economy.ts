@@ -10,10 +10,11 @@
 import type { PowerUpKind } from './powerups';
 import { SHIPS, type ShipId } from './ships';
 
-/** Ship tiers 0..3 (the T0-T3 art). Each tier adds hull and damage. */
+/** Ship tiers 0..3 (the T0-T3 art). Each tier adds hull, damage, speed and a thruster level (config/flight.ts). */
 export const MAX_TIER = 3;
 export const TIER_HULL_BONUS = 0.15;
 export const TIER_DAMAGE_BONUS = 0.12;
+export const TIER_SPEED_BONUS = 0.07;
 export const TIER_NAMES = ['Mk I', 'Mk II', 'Mk III', 'Mk IV'] as const;
 
 /** Cost to go from tier t to t + 1 (index t). Pricier ships cost a little more. */
@@ -46,21 +47,6 @@ export const POWERUP_PRICE: Readonly<Record<PowerUpKind, number>> = {
   ricochet: 90,
   rapidFire: 80,
   repair: 60,
-};
-
-/** Specials sold for Alien Tech. */
-export type SpecialId = 'berserk';
-export interface SpecialDef {
-  id: SpecialId;
-  name: string;
-  tech: number;
-  blurb: string;
-}
-export const SPECIALS: Readonly<Record<SpecialId, SpecialDef>> = {
-  berserk: {
-    id: 'berserk', name: 'Berserk Rounds', tech: 12,
-    blurb: 'Every 5th shot has a 50% chance to drive the alien it hits berserk: it turns on its own kind.',
-  },
 };
 
 /** Fleet ship names: letters, digits, spaces and dashes, 1-12 characters. */

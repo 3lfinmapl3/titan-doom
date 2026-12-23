@@ -1,8 +1,8 @@
 /**
  * HudScene: screen-space layer over the battle.
  *
- * Owns the touch controls (joystick, FIRE, COMMAND, SEND BACK, packed
- * power-ups, zoom), the readouts (hull, revive icons, power-ups, level/wave),
+ * Owns the touch controls (joystick, FIRE, COMMAND, SEND BACK, specials,
+ * packed power-ups, zoom), the readouts (hull, revive icons, power-ups, level/wave),
  * the comm panel, edge pointers, the SIGNAL LOST countdown, the pause menu,
  * the pre-boss break (stats, FLEET, ADVANCE), the ship-down panel, and what
  * happens behind the blast doors: rank ceremonies and the results console.
@@ -30,6 +30,7 @@ import { EdgePointers } from '../ui/EdgePointers';
 import { fillResults, type ResultsButton, type ResultsOptions } from '../ui/LevelResults';
 import { MetalButton } from '../ui/MetalButton';
 import { RankCeremony } from '../ui/RankCeremony';
+import { SpecialButtons } from '../ui/SpecialButtons';
 import { ShipDownPanel } from '../ui/ShipDownPanel';
 import { rankLine, StatsPanel } from '../ui/StatsPanel';
 import { openDoors, Toast } from '../ui/screen';
@@ -70,6 +71,7 @@ export class HudScene extends Phaser.Scene {
   /** The player is on the way out; the failure screen must not open. */
   private leaving = false;
   private failLatch = 0;
+  private specials!: SpecialButtons;
   private supplyButtons: MetalButton[] = [];
   private tutor: BattleTutor | null = null;
   private supplyShown = -1;
@@ -99,9 +101,10 @@ export class HudScene extends Phaser.Scene {
     this.pointers = new EdgePointers(this, HUD_DEPTH.pointers);
     this.joystick = new VirtualJoystick(this, HUD_DEPTH.controls);
     this.fire = new FireButton(this, HUD_DEPTH.controls, () => ({
-      charge: world.player.charge, cooldown: Math.max(0, world.player.heavyCooldown), name: world.player.def.heavy.name,
+      charge: world.player.charge, cooldown: Math.max(0, world.player.heavyCooldown), offline: Math.max(0, world.player.jam), name: world.player.def.heavy.name,
     }));
     this.command = new CommandMenu(this, world, HUD_DEPTH.controls);
+    this.specials = new SpecialButtons(this, world, HUD_DEPTH.controls);
     session.input.add(this.joystick);
     session.input.add(this.fire);
 
@@ -124,6 +127,10 @@ export class HudScene extends Phaser.Scene {
     const bus = world.bus;
     const offs = [
       bus.on('comm', (m) => this.comm.say(m.text, m.priority === 'alert')),
+      bus.on('shipLost', (e) => {
+        const ship = world.ships.find((s) => s.id === e.id);
+        if (ship) this.toast.show(`SIGNAL LOST. ${ship.def.name.toUpperCase()} IS GONE.`, false);
+      }),
       bus.on('levelComplete', () => this.time.delayedCall(200, () => (world.endless ? this.endlessCleared() : this.showResults()))),
     ];
     this.events.once('shutdown', () => offs.forEach((off) => off()));
@@ -181,6 +188,7 @@ export class HudScene extends Phaser.Scene {
     this.comm.update(dt);
     if (!this.session.paused && !this.overlayKind) this.tutor?.update(dt);
     this.fire.update(t);
+    this.specials.update(t);
     this.command.update(t);
     this.pointers.draw(world, camera.worldView, width, height);
     this.drawReadouts();
@@ -188,6 +196,7 @@ export class HudScene extends Phaser.Scene {
 
     const s = world.signal.secondsLeft;
     this.signalText.setVisible(s !== null && world.outcome === 'running');
+    this.comm.hold(s !== null && world.outcome === 'running' ? 'RECONNECTING' : null);
     if (s !== null) this.signalText.setText(`SIGNAL LOST IN ${Math.ceil(s)}\nRETURN TO COMMS RANGE`);
 
     // Phase-driven UI.
@@ -203,6 +212,7 @@ export class HudScene extends Phaser.Scene {
     const { width, height } = this.scale;
     this.joystick.layout(width, height);
     this.fire.layout(width, height);
+    this.specials.layout(this.fire.x, this.fire.y);
     this.command.layout(width, height);
     this.comm.layout(width);
     this.shipLabel.setPosition(40, 26);
@@ -241,7 +251,7 @@ export class HudScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- packed power-ups
 
-  /** One button per packed power-up, stacked above FIRE. Rebuilt when the pack changes. */
+  /** One button per packed power-up, in a row above FIRE and the specials. Rebuilt when the pack changes. */
   private syncSupply(): void {
     const w = this.session.world;
     const key = w.supply.length * 10 + (w.player.status === 'active' ? 1 : 0);
@@ -253,9 +263,8 @@ export class HudScene extends Phaser.Scene {
     const fireX = width - Math.max(230, width * 0.11);
     w.supply.forEach((kind, i) => {
       const def = POWERUPS[kind];
-      const b = new MetalButton(this, fireX - 120 + i * 120, height - 470, def.glyph, () => {
-        if (!w.useSupply(i)) return;
-        this.comm.say(`${def.name.toUpperCase()} ENGAGED`, false);
+      const b = new MetalButton(this, fireX - 120 + i * 120, height - 535, def.glyph, () => {
+        w.useSupply(i);
       }, { width: 104, height: 70, fontSize: 26, accent: def.color });
       b.setDepth(HUD_DEPTH.controls);
       this.supplyButtons.push(b);
@@ -292,7 +301,6 @@ export class HudScene extends Phaser.Scene {
           { label: 'TECH', value: `◆ ${Math.floor(w.tech)}` },
         ],
       });
-      this.comm.say('BOSS AHEAD. REFIT IN FLEET OR ADVANCE WHEN READY.', true);
     } else if (!show && this.advanceBtn) {
       this.advanceBtn.destroy();
       this.advanceBtn = null;
@@ -387,8 +395,7 @@ export class HudScene extends Phaser.Scene {
   private showDecision(): void {
     this.overlayKind = 'decision';
     this.shipDown = new ShipDownPanel(this, this.session.world, HUD_DEPTH.overlay, () => {
-      this.shipDown?.destroy();
-      this.shipDown = null;
+      this.shipDown = null; // it takes itself down
       this.overlayKind = null;
       // Save what the revive cost now, so closing the game can't refund it.
       const { profile, store, world } = this.session;

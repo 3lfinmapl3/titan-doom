@@ -21,8 +21,9 @@ import { Backdrop } from '../render/Backdrop';
 import { CameraDirector } from '../render/CameraDirector';
 import { EffectsRenderer } from '../render/EffectsRenderer';
 import { BATTLE_BACKGROUNDS } from '../render/textures';
+import { SpaceDust } from '../render/SpaceDust';
 import { WorldRenderer } from '../render/WorldRenderer';
-import { createShip } from '../sim/factory';
+import { createShip, loadSpecials } from '../sim/factory';
 import { TRAINING_STEP } from '../tutorial/steps';
 import { World } from '../sim/World';
 import { music } from '../audio/Music';
@@ -44,6 +45,7 @@ export class BattleScene extends Phaser.Scene {
   private worldRenderer!: WorldRenderer;
   private effects!: EffectsRenderer;
   private backdrop!: Backdrop;
+  private dust!: SpaceDust;
   private feel!: CameraDirector;
   private sound_!: BattleAudio;
   private accumulator = 0;
@@ -68,7 +70,7 @@ export class BattleScene extends Phaser.Scene {
     const endless = data.mode === 'endless';
     // The recruit's first launch is the training range.
     const training = !endless && p.tutorial.step === TRAINING_STEP;
-    const entry = (s: typeof lineup.lead) => ({ def: shipDefFor(s), fleetUid: s.uid });
+    const entry = (s: typeof lineup.lead) => ({ def: shipDefFor(s, p.specials[s.type].loadout), fleetUid: s.uid });
 
     this.world = new World({
       leadShip: entry(lineup.lead),
@@ -80,7 +82,6 @@ export class BattleScene extends Phaser.Scene {
       tech: p.tech,
       now: Date.now(),
       supply: p.supply,
-      berserk: p.berserkOwned && p.berserkOn,
       endless,
       training,
     });
@@ -90,6 +91,7 @@ export class BattleScene extends Phaser.Scene {
     input.add(new KeyboardControls(this));
 
     this.backdrop = new Backdrop(this, (this.world.level.number - 1) % BATTLE_BACKGROUNDS);
+    this.dust = new SpaceDust(this);
     this.worldRenderer = new WorldRenderer(this, this.world);
     this.effects = new EffectsRenderer(this, this.world, p.settings);
 
@@ -152,6 +154,7 @@ export class BattleScene extends Phaser.Scene {
     this.worldRenderer.render();
     this.effects.update(realDt);
     this.backdrop.update(this.cameras.main);
+    this.dust.update(this.cameras.main, realDt);
     this.sound_.update(realDt, paused);
     if (this.world.outcome === 'lost') this.commitProgress();
   }
@@ -256,7 +259,8 @@ export class BattleScene extends Phaser.Scene {
         continue;
       }
       const frac = s.hull / s.maxHull;
-      s.def = shipDefFor(owned);
+      s.def = shipDefFor(owned, p.specials[owned.type].loadout);
+      s.specials = loadSpecials(s.def.specials ?? [], s.specials);
       s.maxHull = s.def.hull;
       if (s.status === 'wrecked' && !owned.wrecked) {
         s.status = 'docked';
@@ -269,7 +273,7 @@ export class BattleScene extends Phaser.Scene {
     for (const uid of p.lineup.squad) {
       const owned = p.fleet.find((f) => f.uid === uid);
       if (!owned || owned.wrecked || w.ships.some((s) => s.fleetUid === uid)) continue;
-      w.ships.push(createShip(w.newId(), shipDefFor(owned), 0, 0, w.ships.length - 1, uid));
+      w.ships.push(createShip(w.newId(), shipDefFor(owned, p.specials[owned.type].loadout), 0, 0, w.ships.length - 1, uid));
     }
     w.tech = p.tech;
     // Packed power-ups may have changed too.

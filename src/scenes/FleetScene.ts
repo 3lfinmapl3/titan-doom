@@ -4,18 +4,19 @@
  * - Card carousel of owned ships (swipe or arrows). Tap a card to flip it
  *   between stats and the upgrade path.
  * - Under the card: set lead, add/remove from squad, repair, rename, sell.
- * - Left: lineup and fleet slots. Right: supply pack, Berserk rounds, advisor.
+ * - Left: lineup and fleet slots. Right: supply pack, the selected ship's specials, advisor.
  * - LAUNCH starts the battle; it needs a lead ship that isn't wrecked.
  *
  * Every rule lives in meta/fleet.ts; this scene only shows and calls them.
  */
 import Phaser from 'phaser';
 import { COLORS } from '../config/display';
-import { MAX_SLOTS, MAX_TIER, repairCost, slotCost, SUPPLY_SLOTS, TIER_NAMES, upgradeCost } from '../config/economy';
+import { MAX_SLOTS, MAX_TIER, repairCost, slotCost, SUPPLY_SLOTS, TIER_DAMAGE_BONUS, TIER_HULL_BONUS, TIER_NAMES, TIER_SPEED_BONUS, upgradeCost } from '../config/economy';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIPS } from '../config/ships';
+import { LOADOUT_SIZE } from '../config/specials';
 import { music } from '../audio/Music';
-import { launch as launchSound, purchase, shipSurf, shipUpgrade } from '../audio/sounds';
+import { launch as launchSound, purchase, shipSurf, shipUpgrade, uiConfirm, uiDeny } from '../audio/sounds';
 import { samples } from '../audio/Samples';
 import {
   advise, buySlot, canLaunch, canUpgrade, findShip, packSupply, rename, repair, sell, sellValue, setLead, shipDefFor,
@@ -28,6 +29,7 @@ import { MetalButton } from '../ui/MetalButton';
 import { Doors } from '../ui/Doors';
 import { RenameOverlay } from '../ui/RenameOverlay';
 import { showRankOrders } from '../ui/RankOrdersPanel';
+import { showSpecials } from '../ui/SpecialsPanel';
 import { showShipViewer } from '../ui/ShipViewer';
 import { MenuTutor } from '../tutorial/MenuTutor';
 import { rankLine, StatsPanel } from '../ui/StatsPanel';
@@ -265,11 +267,12 @@ export class FleetScene extends Phaser.Scene {
       t(0, 22, `${TIER_NAMES[s.tier]}  ${'★'.repeat(s.tier + 1)}${'☆'.repeat(MAX_TIER - s.tier)}`, 24, COLORS.warn).setOrigin(0.5);
       const bars: [string, number][] = [
         ['HULL', def.hull / 300],
-        ['SPEED', def.speed / 400],
-        ['FIREPOWER', Math.min(1, (def.weapon.damage * (def.weapon.pellets ?? 1)) / def.weapon.cooldown / 1100)],
+        ['SPEED', def.speed / 480],
+        ['THRUSTERS', (s.tier + 0.4) / (MAX_TIER + 0.4)],
+        ['FIREPOWER', Math.min(1, (def.weapon.damage * (def.weapon.pellets ?? 1)) / def.weapon.cooldown / 180)],
       ];
       bars.forEach(([label, k], i) => {
-        const y = 70 + i * 46;
+        const y = 62 + i * 38;
         t(-CARD_W / 2 + 30, y, label, 18, COLORS.uiDim);
         const bar = this.add.graphics();
         bar.fillStyle(0x000000, 0.6).fillRoundedRect(-30, y + 4, 230, 14, 6);
@@ -285,8 +288,10 @@ export class FleetScene extends Phaser.Scene {
         const owned = tier <= s.tier;
         const icon = this.add.image(-CARD_W / 2 + 60, y, TEX.ship(s.type, tier)).setDisplaySize(52, 52).setAlpha(owned ? 1 : 0.35);
         parts.push(icon);
-        const bonus = tier === 0 ? 'BASE' : `+${tier * 15}% HULL  +${tier * 12}% DAMAGE`;
-        t(-CARD_W / 2 + 100, y - 14, `${TIER_NAMES[tier]}   ${bonus}`, 18, owned ? COLORS.comm : COLORS.uiDim);
+        const pct = (bonus: number) => Math.round(tier * bonus * 100);
+        const bonus = tier === 0 ? 'Drifts hard in fast turns' : `+${pct(TIER_HULL_BONUS)}% HULL  +${pct(TIER_DAMAGE_BONUS)}% DAMAGE  +${pct(TIER_SPEED_BONUS)}% SPEED`;
+        t(-CARD_W / 2 + 100, y - 24, `${TIER_NAMES[tier]}   THRUSTERS LV ${tier}`, 18, owned ? COLORS.comm : COLORS.uiDim);
+        t(-CARD_W / 2 + 100, y + 2, bonus, 14, owned ? COLORS.uiText : COLORS.uiDim);
       }
       if (s.tier < MAX_TIER) {
         const c = upgradeCost(s.type, s.tier);
@@ -366,17 +371,19 @@ export class FleetScene extends Phaser.Scene {
     if (kinds.length === 0) add(text(this, x + 24, y + 195, 'No power-ups in stock. Buy them in the Store.', 16, COLORS.uiDim).setWordWrapWidth(w - 40));
     kinds.slice(0, 6).forEach((k, i) => {
       const bx = x + 110 + (i % 2) * 190;
-      const by = y + 215 + Math.floor(i / 2) * 58;
+      const by = y + 208 + Math.floor(i / 2) * 52;
       add(new MetalButton(this, bx, by, `${POWERUPS[k].glyph} ×${p.stock[k]}`, () => this.act(packSupply(p, k), `${POWERUPS[k].name.toUpperCase()} PACKED`), {
-        width: 170, height: 50, fontSize: 18, accent: POWERUPS[k].color,
+        width: 170, height: 46, fontSize: 18, accent: POWERUPS[k].color,
       }));
     });
-    if (p.berserkOwned) {
-      add(new MetalButton(this, x + w / 2, y + 375, `BERSERK ROUNDS: ${p.berserkOn ? 'ON' : 'OFF'}`, () => {
-        p.berserkOn = !p.berserkOn;
-        this.act({ ok: true }, p.berserkOn ? 'BERSERK ROUNDS LOADED' : 'BERSERK ROUNDS OFF');
-      }, { width: w - 40, height: 60, fontSize: 20, accent: p.berserkOn ? 0xff2040 : 0x44556a }));
-    }
+    const type = this.selected!.type;
+    add(new MetalButton(this, x + w / 2, y + 374, `${SHIPS[type].name.toUpperCase()} SPECIALS  ${p.specials[type].loadout.length}/${LOADOUT_SIZE}`, () => {
+      showSpecials(this, { profile: p, ship: type, shop: false, act: (r) => {
+        (r.ok ? uiConfirm : uiDeny)();
+        this.data_.store.save(p);
+        this.build();
+      } });
+    }, { width: w - 40, height: 58, fontSize: 20, accent: SHIPS[type].color }));
     add(text(this, x + 24, y + 420, 'ADVISOR', 20, COLORS.comm));
     const level = this.data_.mode === 'campaign' ? p.level : Math.max(3, p.endlessBest);
     add(text(this, x + 24, y + 450, advise(p, level).map((tip) => `› ${tip}`).join('\n'), 15, COLORS.uiText).setWordWrapWidth(w - 44).setLineSpacing(4));
