@@ -42,6 +42,7 @@ const PROJECTILE_LOOK: Record<ProjectileKind, ProjectileLook> = {
 export class WorldRenderer {
   private readonly shipBodies: SpritePool;
   private readonly shipGlows: SpritePool;
+  private readonly flames: SpritePool;
   private readonly alienBodies: SpritePool;
   private readonly alienGlows: SpritePool;
   private readonly shots: SpritePool;
@@ -59,6 +60,7 @@ export class WorldRenderer {
     this.alienGlows = new SpritePool(scene, DEPTH.aliens - 1, ADD);
     this.alienBodies = new SpritePool(scene, DEPTH.aliens);
     this.shipGlows = new SpritePool(scene, DEPTH.ships - 1, ADD);
+    this.flames = new SpritePool(scene, DEPTH.ships - 1, ADD);
     this.shipBodies = new SpritePool(scene, DEPTH.ships);
     this.shots = new SpritePool(scene, DEPTH.projectiles, ADD);
     this.overlay = scene.add.graphics().setDepth(DEPTH.effects - 1);
@@ -80,6 +82,7 @@ export class WorldRenderer {
   private drawShips(t: number): void {
     this.shipBodies.begin();
     this.shipGlows.begin();
+    this.flames.begin();
     const player = this.world.player;
     for (const s of this.world.ships) {
       if (!s.alive) continue;
@@ -113,6 +116,7 @@ export class WorldRenderer {
     }
     this.shipBodies.end();
     this.shipGlows.end();
+    this.flames.end();
   }
 
   /** Bubble around a ship that can't be hurt yet; it blinks out over the last second. */
@@ -122,17 +126,23 @@ export class WorldRenderer {
     this.overlay.lineStyle(4, 0x39ff6a, 0.75 * k).strokeCircle(s.x, s.y, size * (0.72 + 0.03 * Math.sin(t * 7)));
   }
 
-  /** Engine flame behind a ship leaving the arena; grows with speed. */
+  /**
+   * Thruster burn on a ship heading home: a short soft flame tucked under the
+   * hull, coloured outside and white-hot inside. It eases in as the ship turns
+   * and then only breathes a little, so it reads as thrust, not as a trail.
+   */
   private drawAfterburner(s: Ship, size: number, t: number): void {
-    const speed = Math.hypot(s.vx, s.vy);
-    if (speed < 60) return;
-    const len = Math.min(size * 2.2, speed * 0.16) * (0.9 + 0.1 * Math.sin(t * 40 + s.id));
-    const bx = s.x - Math.cos(s.angle) * size * 0.35;
-    const by = s.y - Math.sin(s.angle) * size * 0.35;
-    const ex = bx - Math.cos(s.angle) * len;
-    const ey = by - Math.sin(s.angle) * len;
-    this.overlay.lineStyle(size * 0.28, s.def.color, 0.35).lineBetween(bx, by, ex, ey);
-    this.overlay.lineStyle(size * 0.12, 0xffffff, 0.8).lineBetween(bx, by, bx + (ex - bx) * 0.6, by + (ey - by) * 0.6);
+    const burn = Phaser.Math.Easing.Sine.InOut(Math.min(1, (s.depart?.age ?? 0) / 0.6));
+    if (burn <= 0) return;
+    const breathe = 1 + 0.05 * Math.sin(t * 11 + s.id) + 0.03 * Math.sin(t * 17.3);
+    const x = s.x - Math.cos(s.angle) * size * 0.3;
+    const y = s.y - Math.sin(s.angle) * size * 0.3;
+    const layer = (id: number, color: number, length: number, width: number, alpha: number) => {
+      this.flames.get(id, TEX.flame).img.setOrigin(1, 0.5).setPosition(x, y).setRotation(s.angle).setTint(color)
+        .setDisplaySize(size * length * (0.4 + 0.6 * burn) * breathe, size * width).setAlpha(alpha * burn);
+    };
+    layer(s.id * 2, s.def.color, 0.52, 0.34, 0.85);
+    layer(s.id * 2 + 1, 0xffffff, 0.34, 0.17, 0.9);
   }
 
   private drawAliens(t: number): void {

@@ -6,12 +6,12 @@
 import Phaser from 'phaser';
 import { displayOn } from '../audio/sounds';
 import { TEX } from '../render/textures';
+import { CONSOLE_SLICE as SLICE, clipRows, glassOutline, rowSpans, type Pt } from './consoleGlass';
 import { Typewriter, type TypeLine } from './retroText';
 
-/** Parts of the frame art that keep their shape when it is stretched to fit. */
-const SLICE = { x: 500, y: 220 };
-/** Frame thickness in art pixels. */
-const FRAME = { x: 142, top: 138, bottom: 154 };
+/** Frame thickness content has to stay clear of, in art pixels. */
+const FRAME = { x: 154, top: 148, bottom: 146 };
+const SCANLINE_GAP = 5;
 /** The layout is drawn for this much glass and scaled down on smaller screens. */
 export const CONSOLE_W = 1600;
 export const CONSOLE_H = 780;
@@ -20,13 +20,16 @@ export class ConsoleDisplay {
   readonly body: Phaser.GameObjects.Container;
   private readonly root: Phaser.GameObjects.Container;
   private readonly glass: Phaser.GameObjects.Graphics;
+  private readonly outline: Pt[];
   private readonly typer: Typewriter;
   private readonly lines: TypeLine[] = [];
 
   constructor(private readonly scene: Phaser.Scene, depth: number, private readonly tint = 0x2fd6a4) {
     const { width, height } = scene.scale;
     this.typer = new Typewriter(scene);
-    const frame = scene.renderer.type === Phaser.WEBGL
+    const nineSlice = scene.renderer.type === Phaser.WEBGL;
+    this.outline = glassOutline(width, height, nineSlice);
+    const frame = nineSlice
       ? scene.add.nineslice(width / 2, height / 2, TEX.console, undefined, width, height, SLICE.x, SLICE.x, SLICE.y, SLICE.y)
       : scene.add.image(width / 2, height / 2, TEX.console).setDisplaySize(width, height);
     const blocker = scene.add.zone(width / 2, height / 2, width, height).setInteractive();
@@ -54,22 +57,11 @@ export class ConsoleDisplay {
   /** Power-on: a bright line opens into the full picture, then the text types out. */
   boot(done?: () => void): void {
     displayOn();
-    const { width, height } = this.scene.scale;
-    const x = FRAME.x;
-    const w = width - x * 2;
-    const h = height - FRAME.top - FRAME.bottom;
-    const cy = FRAME.top + h / 2;
     this.scene.tweens.addCounter({
       from: 0, to: 1, duration: 420, ease: 'Cubic.easeOut',
       onUpdate: (t) => {
         if (!this.glass.active) return;
-        const k = t.getValue() ?? 1;
-        const half = Math.max(2, (h / 2) * k);
-        this.glass.clear();
-        this.glass.fillStyle(0x031012, 0.55 * k).fillRect(x, cy - half, w, half * 2);
-        this.glass.fillStyle(this.tint, 0.05 + 0.5 * (1 - k)).fillRect(x, cy - half, w, half * 2);
-        this.glass.lineStyle(1, this.tint, 0.09);
-        for (let y = cy - half; y < cy + half; y += 5) this.glass.lineBetween(x, y, x + w, y);
+        this.drawGlass(t.getValue() ?? 1);
       },
       onComplete: () => {
         if (!this.root.active) return;
@@ -77,6 +69,24 @@ export class ConsoleDisplay {
         this.typer.type(this.lines, 260, done);
       },
     });
+  }
+
+  /** Tint and scanlines, clipped to the painted glass; `k` 0-1 is how far the picture has opened. */
+  private drawGlass(k: number): void {
+    const ys = this.outline.map((p) => p.y);
+    const top = Math.min(...ys);
+    const bottom = Math.max(...ys);
+    const cy = (top + bottom) / 2;
+    const half = Math.max(2, ((bottom - top) / 2) * k);
+    const shape = k >= 1 ? this.outline : clipRows(this.outline, cy - half, cy + half);
+    const g = this.glass;
+    g.clear();
+    g.fillStyle(0x031012, 0.55 * k).fillPoints(shape as Phaser.Math.Vector2[], true);
+    g.fillStyle(this.tint, 0.05 + 0.5 * (1 - k)).fillPoints(shape as Phaser.Math.Vector2[], true);
+    g.lineStyle(1, this.tint, 0.09);
+    for (let y = cy - half + 0.5; y < cy + half; y += SCANLINE_GAP) {
+      for (const [from, to] of rowSpans(this.outline, y)) g.lineBetween(from, y, to, y);
+    }
   }
 
   destroy(): void {

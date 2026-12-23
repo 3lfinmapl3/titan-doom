@@ -3,8 +3,8 @@
 **Status (v0.8):** all P1 and P2 art is in the game, plus new_background_1/2 (now backdrops 3 and 4), comm_panel and tutorial_sprite (Commander Vance). `tools/process-art.ps1`
 turns the files in `ClaudeAssets/art_v1/` into `public/assets/v1/`. The studio
 logo arrived as the ELFINMAPLE wordmark; ENTERTAINMENT is set in Audiowide
-under it. Still open: P3 dedicated Stinger Mothership / Mother Medic art and
-the metal button plate (both are drawn in code for now).
+under it. Still open: P3 dedicated Stinger Mothership / Mother Medic art.
+The button plate arrived as `button.png` and is the standard button since v0.10.
 
 Drop finished files into `ClaudeAssets/art_v1/` (outside the repo). I clean,
 crop and resize them into the game. The Gemini watermark is removed
@@ -29,6 +29,5 @@ Sprites: **top-down view, nose pointing up, centred, transparent background,
 | **P2** | `boss_leviathan_{head,body,tail}.png` | Leviathan boss as 3 separate pieces | Space serpent. Head with jaws; one body segment that will be repeated; tail fin. Same style and colours on all three, each centred and facing up. |
 | **P2** | `studio_logo.png` | Elfinmaple Entertainment logo | 2048×1024 transparent. A stylised maple leaf made of light/circuitry, wordmark "ELFINMAPLE ENTERTAINMENT" below. **Avoid** Gemini mangling the text: if the lettering comes out wrong, request the emblem alone and I'll set the text in our font. |
 | **P3** | `boss_stinger_mothership.png`, `boss_mother_medic.png` | Dedicated boss versions | Larger and more armoured versions of the Stinger and Medic with extra weapon pods / healing antennae. Optional: I can build these from the existing sprites plus effects. |
-| **P3** | `ui_plate.png` | Metal button plate | 1024×256 transparent, brushed metal, hazard-stripe end caps, an empty centre. Optional: I can draw these in code. |
 
 Ships and existing aliens need nothing new.

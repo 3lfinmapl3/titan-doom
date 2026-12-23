@@ -211,4 +211,8 @@ Convert-Sprite 'revive.png' 'revive.png' 128 0.04 1 1
 Convert-Panel 'stats_panel.png' 'stats_panel.png' 1200 0.945 0.7
 Convert-Panel 'holo_panel.png' 'holo_panel.png' 1400 0.85 0.87
 Convert-Console 'console_display.png' 'console_display.jpg' 1080
+# The plate is cropped by hand: its background is already clear apart from specks and the watermark.
+$b = Open-Bitmap 'button.png'
+Save-Resized $b (New-Object System.Drawing.Rectangle 98, 194, 2792, 894) 525 168 (Join-Path $Dest 'button.png') 'png'
+$b.Dispose()
 Write-Host 'Done.'

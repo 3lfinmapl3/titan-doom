@@ -15,6 +15,7 @@ export const TEX = {
   spark: 'fx-spark',
   ring: 'fx-ring',
   streak: 'fx-streak',
+  flame: 'fx-flame',
   stars: 'fx-stars',
   starsFar: 'fx-stars-far',
   tech: 'item-tech',
@@ -32,6 +33,7 @@ export const TEX = {
   statsPanel: 'stats-panel',
   holoPanel: 'holo-panel',
   console: 'console-display',
+  button: 'button-plate',
   juggernautCracked: 'alien-juggernaut-cracked',
   juggernautBare: 'alien-juggernaut-bare',
   hiveQueen: 'boss-hive-queen',
@@ -80,6 +82,7 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   scene.load.image(TEX.statsPanel, 'assets/v1/stats_panel.png');
   scene.load.image(TEX.holoPanel, 'assets/v1/holo_panel.png');
   scene.load.image(TEX.console, 'assets/v1/console_display.jpg');
+  scene.load.image(TEX.button, 'assets/v1/button.png');
   scene.load.image(TEX.doorLeft, 'assets/v1/door_left.jpg');
   scene.load.image(TEX.doorRight, 'assets/v1/door_right.jpg');
   scene.load.image(TEX.juggernautCracked, 'assets/v1/alien_juggernaut_cracked.png');
@@ -133,6 +136,20 @@ export function generateTextures(scene: Phaser.Scene): void {
     ctx.beginPath();
     ctx.ellipse(32, 8, 32, 6, 0, 0, Math.PI * 2);
     ctx.fill();
+  });
+
+  // Thruster flame: hot at the nozzle (right edge), tapering and fading to the left.
+  canvasTexture(scene, TEX.flame, 96, 48, (ctx) => {
+    for (let x = 0; x < 96; x++) {
+      const k = x / 95;
+      const half = 24 * Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.5) * (k > 0.9 ? 1 - (k - 0.9) * 4 : 1);
+      const g = ctx.createLinearGradient(0, 24 - half, 0, 24 + half);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.5, `rgba(255,255,255,${k * k})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 24 - half, 1, half * 2);
+    }
   });
 
   starTexture(scene, TEX.stars, 512, 90, 1.6, 2.6);

@@ -8,11 +8,13 @@ import { FORM_WINDOW, RANK_COUNT } from '../config/ranks';
 import { TEX } from '../render/textures';
 import { rankInfo, requirements, taskStatus, type RankRecord } from '../sim/director/rank';
 import { makeMedal } from './Medal';
-import { MetalButton } from './MetalButton';
+import { HoloButton } from './holo';
 import { text } from './screen';
 
 const W = 1500;
 const H = 940;
+/** Centre of the left column, clear of the frame's painted brackets. */
+const LEFT = -420;
 
 export function showRankOrders(scene: Phaser.Scene, r: RankRecord): void {
   const { width, height } = scene.scale;
@@ -30,15 +32,15 @@ export function showRankOrders(scene: Phaser.Scene, r: RankRecord): void {
   };
 
   // Left: who you are.
-  parts.push(makeMedal(scene, r.index, 330).setPosition(-480, -110));
-  t(-480, 95, rank.label.toUpperCase(), 32, COLORS.warn).setOrigin(0.5);
-  t(-480, 140, top ? 'HIGHEST RANK' : `NEXT: ${rankInfo(r.index + 1).label.toUpperCase()}`, 19, COLORS.uiDim).setOrigin(0.5);
+  parts.push(makeMedal(scene, r.index, 330).setPosition(LEFT, -110));
+  t(LEFT, 95, rank.label.toUpperCase(), 27, COLORS.warn).setOrigin(0.5);
+  t(LEFT, 140, top ? 'HIGHEST RANK' : `NEXT: ${rankInfo(r.index + 1).label.toUpperCase()}`, 19, COLORS.uiDim).setOrigin(0.5);
   const state = r.review > 0
     ? { s: `UNDER REVIEW: ${r.review} level${r.review === 1 ? '' : 's'} to recover, or this rank is lost.`, c: COLORS.warn }
     : r.protect > 0 && r.index > 0
       ? { s: `New rank: safe from demotion for ${r.protect} more level${r.protect === 1 ? '' : 's'}.`, c: COLORS.comm }
       : { s: `Only your last ${FORM_WINDOW} campaign levels count. Learner and Endless do not.`, c: COLORS.uiDim };
-  t(-480, 205, state.s, 17, state.c).setOrigin(0.5).setAlign('center').setWordWrapWidth(360);
+  t(LEFT, 192, state.s, 17, state.c).setOrigin(0.5).setAlign('center').setWordWrapWidth(330);
 
   // Right: what the next step takes.
   const x = -225;
@@ -80,7 +82,7 @@ export function showRankOrders(scene: Phaser.Scene, r: RankRecord): void {
     scene.tweens.killTweensOf(root);
     root.destroy();
   };
-  root.add(new MetalButton(scene, -480, 325, 'CLOSE', close, { width: 300, height: 70, fontSize: 24, accent: 0x44556a }));
+  root.add(new HoloButton(scene, LEFT, 284, 'CLOSE', close, { width: 260, height: 60, fontSize: 24 }));
   dim.on('pointerup', close);
   scene.tweens.add({ targets: root, alpha: 1, duration: 220 });
 }
