@@ -26,9 +26,11 @@ import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
 import { Doors } from '../ui/Doors';
 import { RenameOverlay } from '../ui/RenameOverlay';
+import { showRankOrders } from '../ui/RankOrdersPanel';
 import { showShipViewer } from '../ui/ShipViewer';
 import { MenuTutor } from '../tutorial/MenuTutor';
-import { CurrencyBadge, goTo, openDoors, panel, restartOnResize, text, title, Toast, type MenuData } from '../ui/screen';
+import { rankLine, StatsPanel } from '../ui/StatsPanel';
+import { goTo, openDoors, panel, restartOnResize, text, title, Toast, type MenuData } from '../ui/screen';
 
 export type RunMode = 'campaign' | 'endless';
 export interface FleetData extends MenuData {
@@ -45,7 +47,7 @@ const CARD_SCALE = 1.18;
 export class FleetScene extends Phaser.Scene {
   private data_!: FleetData;
   private backdrop!: HangarBackdrop;
-  private badge!: CurrencyBadge;
+  private stats!: StatsPanel;
   private toast!: Toast;
   private ui: Phaser.GameObjects.Container | null = null;
   private index = 0;
@@ -68,7 +70,15 @@ export class FleetScene extends Phaser.Scene {
     title(this, 'FLEET');
     const sub = data.resume ? 'MID-LEVEL REFIT · BOSS AHEAD' : data.mode === 'campaign' ? `CAMPAIGN · LEVEL ${p.level}` : 'ENDLESS RUN';
     text(this, this.scale.width / 2, 120, sub, 24, data.resume ? COLORS.warn : COLORS.uiDim).setOrigin(0.5);
-    this.badge = new CurrencyBadge(this, p);
+    this.stats = new StatsPanel(this, {
+      x: this.scale.width - 325, y: -8, width: 600,
+      rank: () => data.profile.skill.rank,
+      lines: () => [
+        rankLine(data.profile.skill.rank),
+        { label: 'EXP', value: data.profile.exp.toLocaleString('en-US') },
+        { label: 'TECH', value: `◆ ${data.profile.tech}` },
+      ],
+    });
     this.toast = new Toast(this, 165);
     new MetalButton(this, 150, 60, 'BACK', () => this.back(), { width: 220, height: 64, fontSize: 24, accent: 0x44556a });
 
@@ -127,7 +137,7 @@ export class FleetScene extends Phaser.Scene {
     if (money) purchase();
     this.toast.show(okMsg);
     this.data_.store.save(this.profile);
-    this.badge.refresh();
+    this.stats.refresh();
     this.build();
   }
 
@@ -164,6 +174,10 @@ export class FleetScene extends Phaser.Scene {
     this.buildActions(add, width / 2, 960);
     this.buildLineup(add, 40, 200);
     this.buildSupply(add, width - 440, 200);
+
+    add(new MetalButton(this, 240, 815, 'RANK ORDERS', () => showRankOrders(this, p.skill.rank), {
+      width: 400, height: 70, fontSize: 24, accent: p.skill.rank.review > 0 ? 0xff5466 : 0xffc21a,
+    }));
 
     const launch = canLaunch(p);
     add(new MetalButton(this, width - 250, height - 70, this.data_.resume ? 'ADVANCE' : 'LAUNCH', () => this.launch(), {

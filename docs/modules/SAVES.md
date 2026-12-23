@@ -22,6 +22,11 @@ determined player: an offline game can't hide a key from the person who owns
 the device. When a real-money purchase exists, its entitlement must come from
 Google Play's purchase records, not from this save.
 
+## Versions
+v5 (v0.9): rank record replaces the old rank fields, so everyone starts over as
+Unranked and the inflated rating is pulled halfway back; ships, EXP and Alien
+Tech are kept. Adds the `closeView` setting.
+
 ## Changing the schema
 Bump `PROFILE_VERSION`, extend `isProfile`, and add a migration from the
 previous version, instead of silently resetting players.

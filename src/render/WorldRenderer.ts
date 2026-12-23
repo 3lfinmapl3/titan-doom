@@ -95,6 +95,7 @@ export class WorldRenderer {
 
       if (s.status === 'returning') this.drawAfterburner(s, size, t);
       if (s.status !== 'active') continue;
+      if (s.shield > 0) this.drawProtection(s, size, t);
       // Heavy-shot charge ring.
       if (s.charge > 0.02) {
         const full = s.charge >= 1;
@@ -112,6 +113,13 @@ export class WorldRenderer {
     }
     this.shipBodies.end();
     this.shipGlows.end();
+  }
+
+  /** Bubble around a ship that can't be hurt yet; it blinks out over the last second. */
+  private drawProtection(s: Ship, size: number, t: number): void {
+    const k = Math.min(1, s.shield) * (s.shield < 1 && Math.sin(t * 28) < 0 ? 0.35 : 1);
+    this.overlay.fillStyle(0x39ff6a, 0.08 * k).fillCircle(s.x, s.y, size * 0.72);
+    this.overlay.lineStyle(4, 0x39ff6a, 0.75 * k).strokeCircle(s.x, s.y, size * (0.72 + 0.03 * Math.sin(t * 7)));
   }
 
   /** Engine flame behind a ship leaving the arena; grows with speed. */

@@ -90,6 +90,20 @@ describe('profile validation and migration', () => {
     expect(prof.lineup.squad).toHaveLength(4);
   });
 
+  it('v4 -> v5: ranks start over, ships and money stay', () => {
+    const { rank: _r, ...oldSkill } = newSkillRecord();
+    const { closeView: _c, ...settings } = defaultProfile().settings;
+    const v4 = { ...withShip(), exp: 500, tech: 9, settings, tutorial: { step: 'done', squadLesson: true },
+      skill: { ...oldSkill, rating: 1400, rankIndex: 9, demoteCount: 0, promoProtectLevels: 1 } };
+    const p = migrate(4, v4);
+    expect(isProfile(p)).toBe(true);
+    const prof = p as ReturnType<typeof defaultProfile>;
+    expect(prof.skill.rank.index).toBe(-1);
+    expect(prof.skill.rating).toBe(1200);
+    expect(prof.tutorial.step).toBe('done');
+    expect([prof.exp, prof.tech, prof.fleet.length]).toEqual([500, 9, 1]);
+  });
+
   it('loads a v2 save through the store', () => {
     const storage = new MemoryStorage();
     const data = { settings: { screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true },

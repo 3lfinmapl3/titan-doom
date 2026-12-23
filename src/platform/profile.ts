@@ -9,12 +9,13 @@
  * - v3 (Milestone 3): owned fleet with names and tiers, lineup, slots,
  *   power-up stock and supply pack, specials, audio volumes, Endless best.
  * - v4 (v0.8): recruit tutorial progress.
+ * - v5 (v0.9): new rank ladder (everyone starts Unranked), close-up battle view.
  */
 import { MODE_ORDER, type DifficultyMode } from '../config/difficulty';
 import { MAX_SLOTS, MAX_STOCK, MAX_TIER, NAME_PATTERN, START_SLOTS, SUPPLY_SLOTS } from '../config/economy';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIP_ORDER, SHIPS, type ShipId } from '../config/ships';
-import { isSkillRecord, newSkillRecord, type SkillRecord } from '../sim/director/SkillRecord';
+import { isSkillRecord, newSkillRecord, upgradeSkillRecord, type SkillRecord } from '../sim/director/SkillRecord';
 import { FIRST_STEP, STEP_IDS } from '../tutorial/steps';
 import { SaveStore, type KeyValueStorage } from './SaveStore';
 
@@ -28,6 +29,8 @@ export interface Settings {
   /** 0..10 */
   sfxVolume: number;
   musicVolume: number;
+  /** Battle camera: true = the zoomed-in view. */
+  closeView: boolean;
 }
 
 /** One ship the player owns. `uid` is unique for the life of the profile. */
@@ -73,7 +76,7 @@ export interface Profile {
   tutorial: { step: string; squadLesson: boolean };
 }
 
-export const PROFILE_VERSION = 4;
+export const PROFILE_VERSION = 5;
 export const MAX_SQUAD = 4;
 
 const POWERUP_KINDS = Object.keys(POWERUPS) as PowerUpKind[];
@@ -81,7 +84,7 @@ const emptyStock = (): Record<PowerUpKind, number> =>
   Object.fromEntries(POWERUP_KINDS.map((k) => [k, 0])) as Record<PowerUpKind, number>;
 
 export const defaultSettings = (): Settings => ({
-  screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true, sfxVolume: 8, musicVolume: 6,
+  screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true, sfxVolume: 8, musicVolume: 6, closeView: false,
 });
 
 /** A brand-new pilot: no ships yet (the Falcon is free in the Store), 3 Alien Tech. */
@@ -115,7 +118,7 @@ function isSettings(s: unknown): s is Settings {
   return (
     isObject(s) &&
     typeof s.screenShake === 'boolean' && typeof s.hitStop === 'boolean' && typeof s.killCam === 'boolean' &&
-    typeof s.emergencyCalls === 'boolean' && typeof s.mode === 'string' && (MODE_ORDER as readonly string[]).includes(s.mode) &&
+    typeof s.emergencyCalls === 'boolean' && typeof s.closeView === 'boolean' && typeof s.mode === 'string' && (MODE_ORDER as readonly string[]).includes(s.mode) &&
     isInt(s.sfxVolume, 0, 10) && isInt(s.musicVolume, 0, 10)
   );
 }
@@ -159,8 +162,12 @@ export function isProfile(data: unknown): data is Profile {
  */
 export function migrate(from: number, data: unknown): unknown {
   if (!isObject(data)) return null;
-  // v3 -> v4: everyone goes through the new recruit tutorial once.
-  if (from === 3) return { ...data, tutorial: { step: FIRST_STEP, squadLesson: false } };
+  if (from === 3 || from === 4) {
+    const settings = isObject(data.settings) ? { ...data.settings, closeView: false } : null;
+    // v3 -> v4: everyone goes through the new recruit tutorial once.
+    const tutorial = from === 3 ? { step: FIRST_STEP, squadLesson: false } : data.tutorial;
+    return { ...data, settings, tutorial, skill: upgradeSkillRecord(data.skill) ?? newSkillRecord() };
+  }
   const p = defaultProfile();
   const oldSettings = isObject(data.settings) ? data.settings : {};
   if (typeof oldSettings.screenShake === 'boolean') p.settings.screenShake = oldSettings.screenShake;
@@ -183,7 +190,7 @@ export function migrate(from: number, data: unknown): unknown {
   if (isInt(data.bestLevel, 1, 10_000)) p.bestLevel = data.bestLevel;
   if (isInt(data.exp, 0, 1e9)) p.exp = data.exp;
   if (isInt(data.tech, 0, 1e7)) p.tech = data.tech;
-  if (isSkillRecord(data.skill)) p.skill = data.skill;
+  p.skill = upgradeSkillRecord(data.skill) ?? p.skill;
   const scrapped = Array.isArray(data.scrapped) ? data.scrapped : [];
   const keep = SHIP_ORDER.filter((id) => !scrapped.includes(id));
   for (const id of keep.length > 0 ? keep : ['falcon' as const]) addShip(p, id);

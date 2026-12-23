@@ -19,6 +19,9 @@ import { angleDiff, clamp, dist } from '../core/math';
 import type { Alien, EntityId, Ship } from './types';
 import type { World } from './World';
 
+/** Both the player and a wingman must have hit an alien this recently for a joint kill. */
+const JOINT_WINDOW = 3;
+
 /** Share of damage the Leviathan's head takes while body segments remain. */
 const SERPENT_ARMOUR = 0.2;
 
@@ -93,6 +96,8 @@ export function damageAlien(world: World, a: Alien, hit: HitProps): void {
   a.stagger = Math.max(a.stagger, hit.stagger / Math.sqrt(a.def.mass));
 
   const fromPlayer = hit.sourceId === world.player.id;
+  if (fromPlayer) a.hitByPlayer = world.time;
+  else if (hit.sourceId != null && world.ships.some((s) => s.id === hit.sourceId)) a.hitByWing = world.time;
   if (hit.heavy && fromPlayer) world.director.current.heavyHits++;
   if (hit.heavy) world.bus.emit('hitStop', { ms: 45 });
 
@@ -114,7 +119,14 @@ export function killAlien(world: World, a: Alien, sourceId: EntityId | null, opt
 
   const seg = world.director.current;
   if (a.def.big && byHero) seg.bigKilledByHeroes++;
-  if (a.def.heal && byHero) seg.medicsKilled++;
+  if (a.def.heal && byHero) {
+    seg.medicsKilled++;
+    if (!a.healed) world.stats.medicsEarly++;
+  }
+  if (byHero && world.time - a.hitByPlayer < JOINT_WINDOW && world.time - a.hitByWing < JOINT_WINDOW) world.team.jointKills++;
+  if (byPlayer && a.targetId !== null && world.ships.some((s) => s.id === a.targetId && s !== world.player && s.status === 'active')) {
+    world.team.coverKills++;
+  }
 
   world.bus.emit('alienKilled', {
     id: a.id, type: a.def.id, x: a.x, y: a.y, radius: a.def.radius, color: a.def.color, byPlayer, boss: isBoss,
@@ -218,12 +230,13 @@ export function blastHeroes(world: World, x: number, y: number, radius: number, 
 }
 
 export function damageShip(world: World, s: Ship, damage: number): void {
-  if (s.status !== 'active') return;
+  if (s.status !== 'active' || s.shield > 0) return;
   s.hull -= damage;
   s.flash = 0.1;
   const isPlayer = s === world.player;
   if (isPlayer) {
     world.stats.damageTaken += damage;
+    world.stats.hitsTaken++;
     world.director.current.damageTaken += damage;
     world.director.current.hitsTaken++;
   }

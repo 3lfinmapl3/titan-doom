@@ -244,6 +244,29 @@ export const uiDeny = (): void =>
 export const purchase = (): void =>
   play('purchase', 0.1, 0.4, (t) => [988, 1319, 1568, 1976].forEach((f, i) => audio.tone(t, { type: 'triangle', freq: f, dur: 0.12, gain: 0.08, at: i * 0.06 })));
 
+/** A display powering up, and the same display losing the plot when tapped. */
+export const displayOn = (): void =>
+  play('display-on', 0.2, 0.3, (t) => {
+    audio.tone(t, { type: 'square', freq: 90, to: 720, dur: 0.16, gain: 0.05, lowpass: 2200 });
+    audio.tone(t, { type: 'sine', freq: 1240, dur: 0.1, gain: 0.05, at: 0.16 });
+  });
+
+export const displayGlitch = (): void =>
+  play('display-glitch', 0.3, 0.7, (t) => {
+    for (let i = 0; i < 7; i++) {
+      audio.noise(t, { filter: 'bandpass', freq: 900 + (i * 733) % 2600, q: 5, dur: 0.05, gain: 0.14, at: i * 0.075 });
+      audio.tone(t, { type: 'square', freq: 70 + ((i * 97) % 160), dur: 0.05, gain: 0.05, at: i * 0.075 + 0.02, lowpass: 1500 });
+    }
+  });
+
+/** A medal landing on steel. */
+export const medalSlam = (): void =>
+  play('medal', 0.5, 1.4, (t) => {
+    audio.tone(t, { type: 'sine', freq: 95, to: 38, dur: 0.6, gain: 0.5 });
+    audio.noise(t, { filter: 'lowpass', freq: 1500, to: 150, dur: 0.35, gain: 0.35 });
+    [523, 784, 1047].forEach((f, i) => audio.tone(t, { type: 'triangle', freq: f, dur: 1.1, gain: 0.05, at: 0.03 + i * 0.02 }));
+  });
+
 export const doorSlam = (): void =>
   play('door', 0.3, 0.8, (t) => {
     audio.noise(t, { filter: 'lowpass', freq: 600, to: 80, dur: 0.7, gain: 0.6 });

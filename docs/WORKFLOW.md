@@ -74,7 +74,10 @@ wrecked ships and unused supplies. Endless skips the doors between levels
 ## Ending and restarting
 `shipDestroyed` or `shipLost` sets `world.outcome = 'lost'`. HudScene shows
 the end overlay: REPAIR, RETRY (`session.restart()`), FLEET or EXIT TO MENU
-(`session.leave()`). Leaving mid-level forfeits that level's rewards.
+(`session.leave()`). Leaving or restarting mid-level calls `world.forfeit()`: it
+counts as a loss, gives no rewards, and keeps Alien Tech spent on revives spent.
+The HUD closes the doors in its own scene, because the battle scene's tweens are
+frozen while paused.
 
 ## Pausing
 The pause button, Esc, the Android back button and the app going to the

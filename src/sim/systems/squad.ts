@@ -14,14 +14,17 @@ import { MODES } from '../../config/difficulty';
 import {
   ARRIVAL_SECONDS, COMMAND_CALL_COST, DEPART_ACCEL, DEPART_MAX_SECONDS, DEPART_OFFSCREEN_MARGIN, DEPART_TOP_SPEED,
   DEPART_TURN_RATE, DOCK_REPAIR_PER_SECOND, EMERGENCY_ALL, EMERGENCY_ONE,
-  FORMATION_RADIUS, MAX_COMPANIONS, SEND_BACK_UNLOCK,
+  DEPLOY_MAX, DEPLOY_MIN, FORMATION_RADIUS, MAX_COMPANIONS, PROTECT_SECONDS, SEND_BACK_UNLOCK,
 } from '../../config/squad';
+import { COMMS_RANGE } from '../../config/arena';
 import { shipPower } from '../../config/ships';
 import { turnToward } from '../../core/math';
 import type { Ship, ViewRect } from '../types';
 import type { StepContext, System, World } from '../World';
 
 const INBOUND_DISTANCE = 1400;
+/** Further than this from every enemy is as good as safe. */
+const DEPLOY_CLEARANCE = 1300;
 
 /** Where companion `slot` should sit around the player. */
 export function formationPoint(world: World, slot: number): { x: number; y: number } {
@@ -36,9 +39,50 @@ function homeDirection(world: World, x: number, y: number): number {
   return world.rng.range(0, Math.PI * 2);
 }
 
-/** Start a ship flying in from off-screen. */
+/**
+ * A clear spot to bring the player back: just off-screen from where their ship
+ * fell, inside comms range, as far from enemies and their shots as possible.
+ */
+export function deployPoint(world: World): { x: number; y: number } {
+  const { deathX, deathY } = world.revive;
+  const threats = [
+    ...world.aliens.filter((a) => a.alive),
+    ...world.portals,
+    ...world.projectiles.filter((p) => p.team === 'alien'),
+  ];
+  let best = { x: 0, y: 0 };
+  let bestScore = -Infinity;
+  for (let ring = 0; ring < 4; ring++) {
+    const d = DEPLOY_MIN + ((DEPLOY_MAX - DEPLOY_MIN) * ring) / 3;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const x = deathX + Math.cos(a) * d;
+      const y = deathY + Math.sin(a) * d;
+      if (Math.hypot(x, y) > COMMS_RANGE - 300) continue;
+      let clear = DEPLOY_CLEARANCE;
+      for (const t of threats) clear = Math.min(clear, Math.hypot(t.x - x, t.y - y));
+      // Clearance decides; among equally safe spots take the one closest to the action.
+      const score = clear - ring * 40;
+      if (score > bestScore) [bestScore, best] = [score, { x, y }];
+    }
+  }
+  return best;
+}
+
+/** Puts the player's ship at a safe spot, facing the fight, under their control straight away. */
+export function deployPlayer(world: World, ship: Ship): void {
+  const at = deployPoint(world);
+  Object.assign(ship, { x: at.x, y: at.y, vx: 0, vy: 0, status: 'active', alive: true, travel: null, depart: null, emergency: false, charge: 0 });
+  ship.angle = Math.atan2(world.revive.deathY - at.y, world.revive.deathX - at.x);
+  ship.aim = ship.angle;
+  ship.targetId = null;
+  ship.shield = PROTECT_SECONDS;
+  world.bus.emit('shipArrived', { id: ship.id });
+}
+
+/** Start a companion flying in from off-screen. */
 export function flyIn(world: World, ship: Ship, emergency: boolean): void {
-  const anchor = ship === world.player ? deathPoint(world, ship) : world.player;
+  const anchor = world.player;
   const dir = homeDirection(world, anchor.x, anchor.y);
   const fromX = anchor.x + Math.cos(dir) * INBOUND_DISTANCE;
   const fromY = anchor.y + Math.sin(dir) * INBOUND_DISTANCE;
@@ -51,11 +95,6 @@ export function flyIn(world: World, ship: Ship, emergency: boolean): void {
   ship.alive = true;
   ship.emergency = emergency;
   ship.travel = { fromX, fromY, toX: anchor.x, toY: anchor.y, t: 0, seconds: ARRIVAL_SECONDS };
-}
-
-/** Where the player's ship went down (or where it is). */
-function deathPoint(_world: World, ship: Ship): { x: number; y: number } {
-  return { x: ship.x, y: ship.y };
 }
 
 /** Order a companion home: it burns away from its current heading toward base. */
@@ -102,10 +141,6 @@ export class SquadSystem implements System {
     sq.sendBackAll = false;
 
     this.emergency(world);
-
-    // Companion time feeds the director's self-reliance score.
-    const out = world.ships.filter((s) => s !== world.player && s.status === 'active').length;
-    world.director.current.companionSeconds += out * dt;
   }
 
   /** Call a docked ship in. Returns false if not allowed. */
@@ -193,7 +228,7 @@ export class SquadSystem implements System {
       tr.t = Math.min(1, tr.t + dt / tr.seconds);
       // Inbound ships home in on their moving destination.
       if (s.status === 'inbound') {
-        const dest = s === world.player ? { x: tr.toX, y: tr.toY } : formationPoint(world, s.slot);
+        const dest = formationPoint(world, s.slot);
         tr.toX = dest.x;
         tr.toY = dest.y;
       }

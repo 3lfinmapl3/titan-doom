@@ -3,6 +3,7 @@
  * Stored inside the checksummed profile save.
  */
 import { DIRECTOR } from '../../config/difficulty';
+import { isRankRecord, newRankRecord, type RankRecord } from './rank';
 
 export interface SkillRecord {
   rating: number;
@@ -14,10 +15,8 @@ export interface SkillRecord {
   /** Consecutive waves cleared without a death or revive. */
   streak: number;
   judgedWaves: number;
-  /** Pilot Rank: index into tiers x divisions (0 = Cadet III). */
-  rankIndex: number;
-  demoteCount: number;
-  promoProtectLevels: number;
+  /** Pilot Rank, recent form and task progress (see rank.ts). */
+  rank: RankRecord;
   failures: number;
   failStreak: number;
   rageQuits: number;
@@ -39,9 +38,7 @@ export const newSkillRecord = (): SkillRecord => ({
   ratingHistory: [],
   streak: 0,
   judgedWaves: 0,
-  rankIndex: 0,
-  demoteCount: 0,
-  promoProtectLevels: 0,
+  rank: newRankRecord(),
   failures: 0,
   failStreak: 0,
   rageQuits: 0,
@@ -65,10 +62,25 @@ export function isSkillRecord(v: unknown): v is SkillRecord {
   return (
     isNum(r.rating, 0, 5000) && isNum(r.uncertainty, 0, 1000) &&
     isNumArray(r.history, 200) && isNumArray(r.ratingHistory, 200) &&
-    isNum(r.streak, 0) && isNum(r.judgedWaves, 0) && isNum(r.rankIndex, 0, 100) &&
-    isNum(r.demoteCount, 0) && isNum(r.promoProtectLevels, 0) &&
+    isNum(r.streak, 0) && isNum(r.judgedWaves, 0) && isRankRecord(r.rank) &&
     isNum(r.failures, 0) && isNum(r.failStreak, 0) && isNum(r.rageQuits, 0) &&
     isNum(r.lastPlayed, 0) && isNum(r.lastFailureAt, 0) && isNum(r.rustWavesLeft, 0) &&
     isCountMap(r.shipLevels) && isCountMap(r.bossBeats) && isNum(r.lastBossLevel, 0)
   );
+}
+
+/**
+ * v0.8 and older records: the old scoring let everyone climb, so ranks start
+ * over as Unranked and the rating it inflated is pulled halfway back to the
+ * start. Everything else carries over. Returns null if the record is broken.
+ */
+export function upgradeSkillRecord(old: unknown): SkillRecord | null {
+  if (typeof old !== 'object' || old === null) return null;
+  const { rankIndex: _i, demoteCount: _d, promoProtectLevels: _p, ...rest } = old as Record<string, unknown>;
+  const r: unknown = { ...rest, rank: newRankRecord() };
+  if (!isSkillRecord(r)) return null;
+  r.rating = DIRECTOR.startRating + (r.rating - DIRECTOR.startRating) / 2;
+  r.uncertainty = Math.max(r.uncertainty, 150);
+  r.ratingHistory = [];
+  return r;
 }

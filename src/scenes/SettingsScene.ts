@@ -79,7 +79,8 @@ export class SettingsScene extends Phaser.Scene {
     btn(left, 490, `KILL CAM: ${onOff(s.killCam)}`, change(() => (s.killCam = !s.killCam)));
     btn(left, 585, `HIT-STOP: ${onOff(s.hitStop)}`, change(() => (s.hitStop = !s.hitStop)));
     btn(left, 680, `SCREEN SHAKE: ${onOff(s.screenShake)}`, change(() => (s.screenShake = !s.screenShake)));
-    items.push(text(this, left, 790, `${mode.name}: ${mode.blurb}`, 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
+    btn(left, 775, `BATTLE VIEW: ${s.closeView ? 'CLOSE' : 'NORMAL'}`, change(() => (s.closeView = !s.closeView)));
+    items.push(text(this, left, 850, `${mode.name}: ${mode.blurb}`, 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
 
     items.push(text(this, right, 215, 'AUDIO', 26, COLORS.comm).setOrigin(0.5));
     const volume = (y: number, label: string, get: () => number, set: (v: number) => void) => {

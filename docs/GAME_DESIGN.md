@@ -96,7 +96,7 @@ Existing 8 types carry over. Changes:
 
 Handled by the **Threat Director**; see [THREAT_DIRECTOR.md](THREAT_DIRECTOR.md).
 Modes: Learner, Adaptive (default), Lieutenant, Commander. Pilot Rank goes both
-up and down.
+up and down; see [RANKS.md](modules/RANKS.md).
 
 ## 7. Waves and pacing (decided)
 
@@ -153,14 +153,15 @@ up and down.
     with its own sound.
   - They drop in play and can also be bought in the Store as consumables (pack up
     to 3 per level).
-- **Revives:** 3 free per level, then 1 Alien Tech each. Companions don't use them.
+- **Revives:** 3 free per level, then 10 Alien Tech, doubling each time within the level. Companions don't use them.
 - Real-money purchase: none for now; decided at publish time.
 
 ## 10. Results screen (decided)
 
 - When a level ends, the action slows down and hangar doors slam shut.
-- The screen then shows: kills, accuracy, best multi-kill, damage taken, ships
-  lost, EXP and Alien Tech earned, and stars.
+- A rank change plays its ceremony first. The doors then open on a console
+  display that fills the frame: Combat, Survival, Squad and Rewards columns, the
+  level score by skill, rank and stars.
 - Buttons: Exit to menu, Fleet, Quick repair, Continue/Retry.
 - Failure uses the same sequence with its own sting.
 - Kill cam: slow-mo zoom on the killing shot for boss kills, the last kill of a

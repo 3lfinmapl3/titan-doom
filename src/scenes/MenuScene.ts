@@ -5,11 +5,11 @@
 import Phaser from 'phaser';
 import { COLORS } from '../config/display';
 import { music } from '../audio/Music';
-import { rankInfo } from '../sim/director/ThreatDirector';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
 import { MenuTutor } from '../tutorial/MenuTutor';
-import { CurrencyBadge, goTo, openDoors, restartOnResize, text, type MenuData } from '../ui/screen';
+import { rankLine, StatsPanel } from '../ui/StatsPanel';
+import { goTo, openDoors, restartOnResize, text, type MenuData } from '../ui/screen';
 
 /** Set by the Android wrapper: closes the app. Absent in browsers (Exit is hidden there). */
 interface HostBridge {
@@ -32,10 +32,16 @@ export class MenuScene extends Phaser.Scene {
 
     const logo = text(this, width * 0.07, height * 0.1, 'TITAN DOOM', 96, '#e8f4ff');
     logo.setShadow(0, 0, '#38e8ff', 26, true, true);
-    const rank = rankInfo(p.skill.rankIndex);
-    text(this, width * 0.07 + 6, height * 0.1 + 110, `${rank.label.toUpperCase()}  ·  CAMPAIGN LEVEL ${p.level}`, 26, COLORS.uiText)
-      .setShadow(2, 2, '#000000', 6, true, true);
-    new CurrencyBadge(this, p);
+    new StatsPanel(this, {
+      x: width - 460, width: 800, delay: 900,
+      rank: () => p.skill.rank,
+      lines: () => [
+        rankLine(p.skill.rank),
+        { label: 'LEVEL', value: `${p.level}${p.endlessBest > 0 ? `   ·   ENDLESS ${p.endlessBest}` : ''}` },
+        { label: 'EXP', value: p.exp.toLocaleString('en-US') },
+        { label: 'TECH', value: `◆ ${p.tech}` },
+      ],
+    });
 
     const x = width * 0.07 + 200;
     let y = height * 0.36;
@@ -52,8 +58,7 @@ export class MenuScene extends Phaser.Scene {
     item('CREDITS', () => goTo(this, 'info', { ...data, page: 'credits' }));
     if (host()) item('EXIT', () => host()?.exit(), 0x44556a);
 
-    if (p.endlessBest > 0) text(this, width - 40, height - 50, `ENDLESS BEST: ${p.endlessBest} LEVELS`, 22, COLORS.uiDim).setOrigin(1, 0.5);
-    text(this, 40, height - 50, 'v0.8.1  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
+    text(this, 40, height - 50, 'v0.9 TEST  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
 
     MenuTutor.attach(this, 'menu', data);
     openDoors(this);

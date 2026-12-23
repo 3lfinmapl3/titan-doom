@@ -118,6 +118,7 @@ export class CollisionSystem implements System {
       if (s === world.player && d2 < (r + NEAR_MISS) ** 2 && !p.hitIds.includes(-1)) {
         p.hitIds.push(-1);
         world.director.current.nearMisses++;
+        world.stats.dodges++;
       }
     }
   }
@@ -127,8 +128,8 @@ export class CollisionSystem implements System {
     for (const a of world.aliens) {
       if (!a.alive || a.phase !== 'active' || p.hitIds.includes(a.id) || a.id === p.ownerId) continue;
       if (dist2(p.x, p.y, a.x, a.y) > (p.radius + a.def.radius) ** 2) continue;
-      // Accuracy: a player projectile counts once, on its first hit.
-      if (p.hitIds.length === 0 && p.ownerId === world.player.id) world.stats.shotsHit++;
+      // Accuracy: a player gun shot counts once, on its first hit. Heavy shots aren't in shotsFired, so they don't count here.
+      if (p.hitIds.length === 0 && p.ownerId === world.player.id && p.kind === world.player.def.weapon.kind) world.stats.shotsHit++;
       p.hitIds.push(a.id);
 
       if (p.kind === 'breaker') {

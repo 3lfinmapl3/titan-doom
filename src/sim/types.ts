@@ -55,6 +55,8 @@ export interface Ship extends Body {
   emergency: boolean;
   /** Formation slot index for companions. */
   slot: number;
+  /** Seconds of protection left after a revive or takeover (can't be hurt). */
+  shield: number;
 }
 
 export type AlienPhase = 'warping' | 'active';
@@ -97,6 +99,11 @@ export interface Alien extends Body {
   owner: EntityId | null;
   /** Seconds left turned against its own kind (Berserk rounds). */
   berserk: number;
+  /** World time of the last hit by the player and by a wingman (joint kills). */
+  hitByPlayer: number;
+  hitByWing: number;
+  /** Medics: has healed something already. */
+  healed: boolean;
 }
 
 export type Team = 'hero' | 'alien';
@@ -214,8 +221,13 @@ export interface ReviveState {
   freeLeft: number;
   /** Seconds until a pending revive flies the ship back in. */
   pending: number;
-  /** Set when the player must choose (paid revive / take over / abort). */
-  decision: { canPay: boolean; takeoverId: EntityId | null } | null;
+  /** Paid revives this level (each doubles the price of the next). */
+  paid: number;
+  /** Set while the player must choose: revive (cost 0 = a free one), take over a wingman, or abort. */
+  decision: { cost: number; canRevive: boolean; canTakeOver: boolean } | null;
+  /** Where the player's last ship went down. */
+  deathX: number;
+  deathY: number;
 }
 
 export interface SignalState {
@@ -233,6 +245,13 @@ export interface BattleStats {
   shipsLost: number;
   expEarned: number;
   techEarned: number;
+  /** Alien Tech paid for revives. */
+  techSpent: number;
+  /** Shots that passed close to the player, and hits taken. */
+  dodges: number;
+  hitsTaken: number;
+  /** Medics shot down before they healed anything. */
+  medicsEarly: number;
   startTime: number;
 }
 

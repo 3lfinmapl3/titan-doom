@@ -3,19 +3,25 @@
  */
 import type { AlienId } from './aliens';
 
-/** Waves in a regular level. Boss levels add the boss wave on top. */
+/**
+ * Difficulty level behind a campaign level. Ships stop improving at Mk IV, so
+ * from level 10 on the campaign flattens out (never past 15) and the pilot's
+ * rank and the Threat Director take over as what makes the fight harder.
+ */
+export const effectiveLevel = (level: number): number => (level <= 10 ? level : 10 + 5 * (1 - Math.exp(-(level - 10) / 12)));
+
 /** Waves in a regular level (about 40 s each, so a level runs 5+ minutes). */
 export const wavesInLevel = (level: number): number => Math.min(11, 7 + Math.floor((level - 1) / 4));
 
 /** Base threat budget of a wave (before the Threat Director's pressure). */
-export const waveBudget = (level: number, wave: number): number => 6 + level * 2.4 + wave * 1.5;
+export const waveBudget = (level: number, wave: number): number => 6 + effectiveLevel(level) * 2.4 + wave * 1.5;
 
 /** Hard cap on aliens alive at once, so phones keep 60 fps and screens stay readable. */
 export const MAX_ALIVE = 44;
 
 /** Aliens get tougher every level: hull and damage multipliers. */
-export const alienHullScale = (level: number): number => 1 + 0.05 * (level - 1);
-export const alienDamageScale = (level: number): number => 1 + 0.035 * (level - 1);
+export const alienHullScale = (level: number): number => 1 + 0.05 * (effectiveLevel(level) - 1);
+export const alienDamageScale = (level: number): number => 1 + 0.035 * (effectiveLevel(level) - 1);
 
 /** Tutorial training range: two small waves, released by the Commander. */
 export const TRAINING_WAVES: readonly (readonly AlienId[])[] = [

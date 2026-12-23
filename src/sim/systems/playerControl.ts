@@ -4,6 +4,7 @@
  * WeaponSystem; this only records that FIRE is held.
  */
 import { approach, turnToward } from '../../core/math';
+import { PROTECT_FIRE_GRACE, PROTECT_SECONDS } from '../../config/squad';
 import { findAlien, isTargetable, nearestAlien } from '../queries';
 import type { Ship } from '../types';
 import type { StepContext, System, World } from '../World';
@@ -46,6 +47,12 @@ export class PlayerControlSystem implements System {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     s.firing = intent.fire;
+    if (s.shield > 0) {
+      s.shield -= dt;
+      // Opening fire gives the protection up; the grace keeps a held trigger from wasting it.
+      if (s.shield > PROTECT_SECONDS - PROTECT_FIRE_GRACE) s.firing = false;
+      else if (s.firing) s.shield = 0;
+    }
 
     acquireTarget(world, s, s.def.weapon.range);
     steerAim(world, s, dt);

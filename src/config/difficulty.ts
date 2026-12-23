@@ -50,9 +50,13 @@ export const DIRECTOR = {
   rustPressure: -0.1,
   /** Rating spread over which wave outcomes swing from 0 to 1 expectation. */
   eloScale: 400,
-  /** Base rating of a wave = this + budget x perBudget. */
-  waveRatingBase: 820,
-  waveRatingPerBudget: 14,
+  /**
+   * Rating of a wave = this + budget x perBudget. Tuned so an average pilot at
+   * the start rating roughly breaks even on level 1-3 waves; re-tune it
+   * whenever wave budgets change, or every pilot's rating drifts.
+   */
+  waveRatingBase: 780,
+  waveRatingPerBudget: 6,
   /** Performance component weights (must sum to 1). */
   weights: {
     survival: 0.25,
@@ -69,12 +73,3 @@ export const DIRECTOR = {
   plateauDelta: 25,
   history: 30,
 } as const;
-
-/** Pilot Rank tiers; each has divisions III, II, I. */
-export const RANK_TIERS = ['Cadet', 'Ensign', 'Flight Officer', 'Wing Leader', 'Squadron Leader', 'Commodore', 'Admiral', 'Titan Slayer'] as const;
-export const RANK_BASE_RATING = 900;
-export const RANK_STEP = 60;
-export const RANK_DEMOTE_BUFFER = 40;
-export const RANK_DEMOTE_WAVES = 5;
-export const RANK_PROMO_PROTECT_LEVELS = 3;
-export const RANK_PROMO_MAX_UNCERTAINTY = 180;

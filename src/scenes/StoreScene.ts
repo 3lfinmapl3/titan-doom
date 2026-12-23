@@ -15,7 +15,8 @@ import { showShipViewer } from '../ui/ShipViewer';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
 import { MenuTutor } from '../tutorial/MenuTutor';
-import { CurrencyBadge, goTo, openDoors, panel, restartOnResize, text, title, Toast, type MenuData } from '../ui/screen';
+import { rankLine, StatsPanel } from '../ui/StatsPanel';
+import { goTo, openDoors, panel, restartOnResize, text, title, Toast, type MenuData } from '../ui/screen';
 
 type Tab = 'ships' | 'powerups' | 'specials';
 export interface StoreData extends MenuData {
@@ -39,7 +40,7 @@ const POWERUP_INFO: Record<PowerUpKind, string> = {
 export class StoreScene extends Phaser.Scene {
   private data_!: StoreData;
   private backdrop!: HangarBackdrop;
-  private badge!: CurrencyBadge;
+  private stats!: StatsPanel;
   private toast!: Toast;
   private ui: Phaser.GameObjects.Container | null = null;
   private tab: Tab = 'ships';
@@ -55,7 +56,15 @@ export class StoreScene extends Phaser.Scene {
     this.backdrop = new HangarBackdrop(this, true);
     music.play('menu');
     title(this, 'STORE');
-    this.badge = new CurrencyBadge(this, data.profile);
+    this.stats = new StatsPanel(this, {
+      x: this.scale.width - 325, y: -8, width: 600,
+      rank: () => data.profile.skill.rank,
+      lines: () => [
+        rankLine(data.profile.skill.rank),
+        { label: 'EXP', value: data.profile.exp.toLocaleString('en-US') },
+        { label: 'TECH', value: `◆ ${data.profile.tech}` },
+      ],
+    });
     this.toast = new Toast(this, 165);
     new MetalButton(this, 150, 60, 'BACK', () => this.back(), { width: 220, height: 64, fontSize: 24, accent: 0x44556a });
     this.build();
@@ -87,7 +96,7 @@ export class StoreScene extends Phaser.Scene {
     purchase();
     this.toast.show(msg);
     this.data_.store.save(this.data_.profile);
-    this.badge.refresh();
+    this.stats.refresh();
     this.build();
   }
 

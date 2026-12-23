@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { COMMS_RANGE } from '../src/config/arena';
 import { COMMAND_CALL_COST, FREE_REVIVES } from '../src/config/squad';
+import { ALIENS } from '../src/config/aliens';
 import { damageShip } from '../src/sim/combat';
 import { idle, makeWorld, run, viewAround } from './helpers';
 
@@ -91,28 +93,86 @@ describe('squad command', () => {
 });
 
 describe('revives, takeover and scrapping', () => {
-  it('uses free revives first, then asks the player', () => {
-    const world = makeWorld({ squad: ['hammer'], tech: 2 });
-    for (let i = 0; i < FREE_REVIVES; i++) {
-      damageShip(world, world.player, 9999);
-      run(world, 5);
+  const down = (world: ReturnType<typeof makeWorld>) => {
+    world.player.shield = 0;
+    damageShip(world, world.player, 9999);
+  };
+
+  it('asks on every death: free revives first, then 10, 20, 40 Alien Tech', () => {
+    const world = makeWorld({ squad: ['hammer'], tech: 35 });
+    const costs: number[] = [];
+    for (let i = 0; i < FREE_REVIVES + 2; i++) {
+      down(world);
+      costs.push(world.revive.decision!.cost);
+      expect(world.chooseRevive()).toBe(true);
+      run(world, 1.5);
       expect(world.player.status).toBe('active');
     }
-    damageShip(world, world.player, 9999);
-    expect(world.revive.decision).not.toBeNull();
-    expect(world.revive.decision!.canPay).toBe(true);
-    world.resolveDecision('pay');
-    expect(world.tech).toBe(1);
-    run(world, 5);
-    expect(world.player.status).toBe('active');
+    expect(costs).toEqual([0, 0, 0, 10, 20]);
+    expect(world.tech).toBe(5);
+    expect(world.stats.techSpent).toBe(30);
+    down(world);
+    expect(world.revive.decision).toMatchObject({ cost: 40, canRevive: false, canTakeOver: true });
+    expect(world.chooseRevive()).toBe(false);
   });
 
-  it('take over hands control to the companion', () => {
-    const world = makeWorld({ squad: ['lancer'] });
+  it('fails at once when there is nothing left to choose', () => {
+    const world = makeWorld();
     world.revive.freeLeft = 0;
-    damageShip(world, world.player, 9999);
-    world.resolveDecision('takeover');
-    expect(world.player.def.id).toBe('lancer');
+    down(world);
+    expect(world.outcome).toBe('lost');
+  });
+
+  it('a revive lands away from the enemies, in range, under control and protected', () => {
+    for (const [x, y] of [[0, 0], [2300, 0], [-1500, 1700]] as const) {
+      const world = makeWorld();
+      Object.assign(world.player, { x, y });
+      for (let i = 0; i < 12; i++) {
+        world.spawnAlien(ALIENS.drone, x + Math.cos(i) * 350, y + Math.sin(i) * 350, { waveId: null, warping: false });
+      }
+      down(world);
+      world.chooseRevive();
+      for (let i = 0; i < 90 && world.player.status !== 'active'; i++) run(world, 1 / 60);
+      const p = world.player;
+      expect(p.status).toBe('active');
+      expect(Math.hypot(p.x, p.y)).toBeLessThan(COMMS_RANGE);
+      for (const a of world.aliens) expect(Math.hypot(a.x - p.x, a.y - p.y)).toBeGreaterThan(700);
+      const hull = p.hull;
+      damageShip(world, p, 50);
+      expect(p.hull).toBe(hull);
+      const before = p.x;
+      run(world, 0.5, { moveX: 1, moveY: 0, fire: false });
+      expect(p.x).toBeGreaterThan(before);
+      run(world, 0.2, { ...idle, fire: true });
+      expect(p.shield).toBe(0);
+    }
+  });
+
+  it('lists wingmen by Mk level, then health, and leads with the chosen one at its current hull', () => {
+    const world = makeWorld({ squad: ['lancer', 'viper', 'tempest', 'hornet'] });
+    const [lancer, viper, tempest, hornet] = world.ships.slice(1) as [typeof world.player, typeof world.player, typeof world.player, typeof world.player];
+    lancer.def = { ...lancer.def, tier: 2 };
+    lancer.hull = lancer.maxHull * 0.3;
+    viper.hull = viper.maxHull * 0.5;
+    hornet.status = 'wrecked';
+    down(world);
+    expect(world.takeOverList().map((s) => s.def.id)).toEqual(['lancer', 'tempest', 'viper']);
+    expect(world.chooseTakeOver(hornet.id)).toBe(false);
+    expect(world.chooseTakeOver(lancer.id)).toBe(true);
+    expect(world.player).toBe(lancer);
+    expect(lancer.status).toBe('active');
+    expect(lancer.hull / lancer.maxHull).toBeCloseTo(0.3, 1);
+    expect(tempest.status).toBe('docked');
+  });
+
+  it('walking out of a level counts as a failure', () => {
+    const world = makeWorld();
+    run(world, 5);
+    world.forfeit();
+    expect(world.outcome).toBe('lost');
+    expect(world.result!.report.outcome).toBe('forfeit');
+    expect(world.director.record.failures).toBe(1);
+    expect(world.director.record.rank.form).toHaveLength(1);
   });
 
   it('a ship lost out of comms range is scrapped and the strongest companion takes over', () => {

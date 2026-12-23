@@ -42,6 +42,19 @@ public static class ArtOps {
     Write(b, d, px);
   }
 
+  /** Covers a rectangle with the mirror image from the other side, feathering its edge. */
+  public static void MirrorPatch(Bitmap b, int x0, int y0, int x1, int y1, int feather) {
+    BitmapData d; var px = Read(b, out d);
+    for (int y = y0; y < y1; y++)
+      for (int x = x0; x < x1; x++) {
+        int edge = Math.Min(Math.Min(x - x0, x1 - 1 - x), Math.Min(y - y0, y1 - 1 - y));
+        double k = Math.Min(1.0, (edge + 1) / (double)feather);
+        int to = y * d.Stride + x * 4, from = y * d.Stride + (b.Width - 1 - x) * 4;
+        for (int c = 0; c < 3; c++) px[to + c] = (byte)(px[to + c] * (1 - k) + px[from + c] * k);
+      }
+    Write(b, d, px);
+  }
+
   /** Bounding box of pixels with alpha above the threshold: x, y, w, h. */
   public static int[] Bounds(Bitmap b, int alpha) {
     BitmapData d; var px = Read(b, out d);
@@ -137,9 +150,9 @@ function Convert-Backdrop([string]$name, [string]$outName) {
 }
 
 # A UI frame: wipe the corner watermark, crop to the art, keep its aspect.
-function Convert-Panel([string]$name, [string]$outName, [int]$width) {
+function Convert-Panel([string]$name, [string]$outName, [int]$width, [double]$cornerX = 0.85, [double]$cornerY = 0.8) {
   $b = Open-Bitmap $name
-  [ArtOps]::Clear($b, [int]($b.Width * 0.85), [int]($b.Height * 0.8), $b.Width, $b.Height)
+  [ArtOps]::Clear($b, [int]($b.Width * $cornerX), [int]($b.Height * $cornerY), $b.Width, $b.Height)
   $r = [ArtOps]::Bounds($b, 12)
   $h = [int]($r[3] * $width / $r[2])
   Save-Resized $b (New-Object System.Drawing.Rectangle $r[0], $r[1], $r[2], $r[3]) $width $h (Join-Path $Dest $outName) 'png'
@@ -150,6 +163,16 @@ function Convert-Plain([string]$name, [string]$outName, [int]$width, [string]$ki
   $b = Open-Bitmap $name
   $h = [int]($b.Height * $width / $b.Width)
   Save-Resized $b (New-Object System.Drawing.Rectangle 0, 0, $b.Width, $b.Height) $width $h (Join-Path $Dest $outName) $kind
+  $b.Dispose()
+}
+
+# The console wall: two watermarks sit on the art itself, so patch them from the mirrored side.
+function Convert-Console([string]$name, [string]$outName, [int]$height) {
+  $b = Open-Bitmap $name
+  $w = $b.Width; $h = $b.Height
+  [ArtOps]::MirrorPatch($b, [int]($w * 0.895), [int]($h * 0.75), [int]($w * 0.945), [int]($h * 0.875), 14)
+  [ArtOps]::MirrorPatch($b, [int]($w * 0.94), [int]($h * 0.855), [int]($w * 0.985), [int]($h * 0.965), 10)
+  Save-Resized $b (New-Object System.Drawing.Rectangle 0, 0, $w, $h) ([int]($w * $height / $h)) $height (Join-Path $Dest $outName) 'jpg'
   $b.Dispose()
 }
 
@@ -181,4 +204,11 @@ Convert-Plain 'studio_logo.png' 'studio_logo.png' 1200 'png'
 Write-Host 'Comm panel, commander'
 Convert-Panel 'comm_panel.png' 'comm_panel.png' 1400
 Convert-Sprite 'tutorial_sprite.png' 'commander.png' 640 0.03 1 1
+
+Write-Host 'Medals, stats, console'
+foreach ($i in 1..8) { Convert-Sprite "medal_$i.png" "medal_$i.png" 512 0.02 0.8 0.75 }
+Convert-Sprite 'revive.png' 'revive.png' 128 0.04 1 1
+Convert-Panel 'stats_panel.png' 'stats_panel.png' 1200 0.945 0.7
+Convert-Panel 'holo_panel.png' 'holo_panel.png' 1400 0.85 0.87
+Convert-Console 'console_display.png' 'console_display.jpg' 1080
 Write-Host 'Done.'

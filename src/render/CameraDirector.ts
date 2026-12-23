@@ -3,6 +3,8 @@
  *
  * - Follow: the camera eases toward the player every frame (no tweens, so it
  *   never snaps when another effect starts or ends).
+ * - Close view: the player's own zoom choice. The camera sits much closer and
+ *   follows harder, trading sight of what's coming for speed and detail.
  * - Kill cam: on a dramatic kill, time slows and the camera glides in to frame
  *   both the player and the kill, then glides back. At most once every
  *   KILL_CAM_COOLDOWN seconds; can be switched off in Settings.
@@ -22,12 +24,16 @@ const KILL_CAM_COOLDOWN = 12;
 const KILL_CAM_SECONDS = 1.2; // real time
 const KILL_CAM_SCALE = 0.25;
 const KILL_CAM_ZOOM = 1.45;
+export const CLOSE_VIEW_ZOOM = 1.8;
+/** In the close view the kill cam still moves in, but only a little further. */
+const KILL_CAM_CLOSE_ZOOM = 2.1;
 const HIT_STOP_SCALE = 0.05;
 const HIT_STOP_MAX_MS = 120;
 const VICTORY_SCALE = 0.3;
 
 /** Easing rates (per second; higher is snappier). */
 const FOLLOW_RATE = 5.5;
+const FOLLOW_RATE_CLOSE = 11;
 const FOCUS_RATE = 3.2;
 const ZOOM_IN_RATE = 3.5;
 const ZOOM_OUT_RATE = 2.6;
@@ -37,6 +43,7 @@ const SLOW_OUT_RATE = 3;
 export interface FeelSettings {
   killCam: boolean;
   hitStop: boolean;
+  closeView: boolean;
 }
 
 interface Target {
@@ -102,15 +109,17 @@ export class CameraDirector {
   private moveCamera(dt: number): void {
     const p = this.world.player;
     const framing = this.killCamLeft > 0;
+    const close = this.settings.closeView;
+    const killZoom = close ? KILL_CAM_CLOSE_ZOOM : KILL_CAM_ZOOM;
     // Frame the player and the kill, but never push the player out of shot.
-    const reachX = (this.camera.width / 2 / KILL_CAM_ZOOM) * 0.55;
-    const reachY = (this.camera.height / 2 / KILL_CAM_ZOOM) * 0.55;
+    const reachX = (this.camera.width / 2 / killZoom) * 0.55;
+    const reachY = (this.camera.height / 2 / killZoom) * 0.55;
     const tx = framing ? p.x + clamp((this.killFocus.x - p.x) / 2, -reachX, reachX) : p.x;
     const ty = framing ? p.y + clamp((this.killFocus.y - p.y) / 2, -reachY, reachY) : p.y;
-    const rate = framing ? FOCUS_RATE : FOLLOW_RATE;
+    const rate = framing ? FOCUS_RATE : close ? FOLLOW_RATE_CLOSE : FOLLOW_RATE;
     this.cx = approach(this.cx, tx, rate, dt);
     this.cy = approach(this.cy, ty, rate, dt);
-    const tz = framing ? KILL_CAM_ZOOM : 1;
+    const tz = framing ? killZoom : close ? CLOSE_VIEW_ZOOM : 1;
     this.zoom = approach(this.zoom, tz, tz > this.zoom ? ZOOM_IN_RATE : ZOOM_OUT_RATE, dt);
     if (Math.abs(this.zoom - tz) < 0.001) this.zoom = tz;
     this.camera.setZoom(this.zoom);

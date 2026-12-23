@@ -32,10 +32,16 @@ short-range weapons and hold back with long-range ones, never leave comms
 range, and release their heavy shot on big targets or clusters of 3+.
 
 ## Player ship destroyed
-1. Free revive left (3 per level): the ship flies back in 2 s later with 60% hull.
-2. Otherwise the game pauses and asks: **Revive for 1 Alien Tech** /
-   **Take over** the strongest companion / **Abort mission**.
-3. With no tech and no companion, the mission fails.
+The battle freezes and the SHIP DOWN panel (`ui/ShipDownPanel.ts`) opens:
+1. **Revive:** 3 free per level, then 10, 20, 40... Alien Tech. The price resets
+   each level and is saved as soon as it is paid.
+2. **Use a companion ship:** a list sorted by Mk level, then hull. The chosen
+   ship leads with the hull it has. Wrecks are listed but can't be picked.
+3. **Abort mission.** With nothing to pay with and no companion, the level fails.
+
+A revived ship appears just off-screen from the nearest enemies, inside comms
+range, with full control and 3 s of protection that ends when it opens fire
+(`deployPoint` in `systems/squad.ts`). The training range revives without asking.
 
 Destroyed companions are `wrecked` for the rest of the level; QUICK REPAIR on
 the results screen fixes them for EXP.

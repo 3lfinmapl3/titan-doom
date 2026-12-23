@@ -14,9 +14,12 @@ import type { DifficultyMode } from '../config/difficulty';
 import { TRAINING_WAVES, wavesInLevel } from '../config/levels';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIPS, shipPower, type ShipDef, type ShipId } from '../config/ships';
-import { COMMAND_START, FREE_REVIVES, REVIVE_HULL, REVIVE_TECH_COST } from '../config/squad';
+import { COMMAND_START, FREE_REVIVES, PROTECT_SECONDS, REVIVE_HULL, REVIVE_SECONDS, reviveCost } from '../config/squad';
 import { EventBus } from '../core/EventBus';
 import { Rng } from '../core/rng';
+import type { RankVerdict } from './director/rank';
+import type { LevelOutcome, LevelReport } from './director/report';
+import { emptyTeam, type TeamStats } from './director/teamwork';
 import { ThreatDirector } from './director/ThreatDirector';
 import type { SkillRecord } from './director/SkillRecord';
 import type { SimEvents } from './events';
@@ -32,8 +35,9 @@ import { LevelSystem } from './systems/levelSystem';
 import { MotionSystem } from './systems/motion';
 import { PlayerControlSystem } from './systems/playerControl';
 import { ProjectileSystem } from './systems/projectiles';
-import { SquadSystem, flyIn } from './systems/squad';
+import { deployPlayer, SquadSystem } from './systems/squad';
 import { StatusSystem } from './systems/status';
+import { TeamworkSystem } from './systems/teamwork';
 import { WeaponSystem } from './systems/weapons';
 import type {
   Alien, BattleOutcome, BattleStats, ControlIntent, Drop, EntityId, FirePool, LevelState, Portal, Projectile,
@@ -78,6 +82,11 @@ export interface WorldOptions {
   training?: boolean;
 }
 
+const emptyStats = (startTime = 0): BattleStats => ({
+  kills: 0, shotsFired: 0, shotsHit: 0, damageTaken: 0, bestMultiKill: 0, revivesUsed: 0, shipsLost: 0,
+  expEarned: 0, techEarned: 0, techSpent: 0, dodges: 0, hitsTaken: 0, medicsEarly: 0, startTime,
+});
+
 const entry = (e: LineupEntry): { def: ShipDef; fleetUid: number | null } =>
   typeof e === 'string' ? { def: SHIPS[e], fleetUid: null } : e;
 
@@ -120,17 +129,19 @@ export class World {
     meter: COMMAND_START, callRequests: [], sendBackRequests: [], sendBackAll: false,
     emergenciesThisLevel: 0, emergencyArmed: true, emergencyEscalated: false, sendBackLocked: false,
   };
-  readonly revive: ReviveState = { freeLeft: FREE_REVIVES, pending: 0, decision: null };
+  readonly revive: ReviveState = { freeLeft: FREE_REVIVES, pending: 0, paid: 0, decision: null, deathX: 0, deathY: 0 };
   readonly signal: SignalState = { secondsLeft: null };
-  readonly stats: BattleStats = {
-    kills: 0, shotsFired: 0, shotsHit: 0, damageTaken: 0, bestMultiKill: 0, revivesUsed: 0, shipsLost: 0,
-    expEarned: 0, techEarned: 0, startTime: 0,
-  };
+  readonly stats: BattleStats = emptyStats();
+  /** How the player works with their wingmen this level. */
+  team: TeamStats;
+  /** Score and rank verdict of the level that just ended; null while one is being flown. */
+  result: { report: LevelReport; verdict: RankVerdict } | null = null;
   /** Player multi-kill tracker for kill cam. */
   readonly multi = { count: 0, timer: 0 };
 
   private nextId: EntityId = 1;
   private readonly systems: System[];
+  private readonly teamwork = new TeamworkSystem();
 
   constructor(opts: WorldOptions) {
     this.bus = opts.bus ?? new EventBus<SimEvents>();
@@ -153,6 +164,8 @@ export class World {
       .filter((e) => e !== opts.leadShip)
       .map(entry)
       .forEach((e, i) => this.ships.push(createShip(this.newId(), e.def, 0, 0, i, e.fleetUid)));
+
+    this.team = emptyTeam(this.ships.length - 1);
 
     const shipLevels = opts.skill.shipLevels[lead.def.id] ?? 0;
     this.director.markNewShip(shipLevels < 3);
@@ -180,6 +193,7 @@ export class World {
       new StatusSystem(),
       new MotionSystem(),
       new DropSystem(),
+      this.teamwork,
       new LevelSystem(),
       new CommsRangeSystem(),
       new DirectorSystem(),
@@ -276,41 +290,72 @@ export class World {
     }
   }
 
-  /** Answer to the "ship down" decision when no free revives are left. */
-  resolveDecision(choice: 'pay' | 'takeover' | 'abort'): void {
+  /** SHIP DOWN panel: spend a revive. Returns false if the player can't. */
+  chooseRevive(): boolean {
     const d = this.revive.decision;
-    if (!d) return;
+    if (!d?.canRevive) return false;
     this.revive.decision = null;
-    if (choice === 'pay' && d.canPay) {
-      this.tech -= REVIVE_TECH_COST;
-      this.stats.techEarned -= REVIVE_TECH_COST;
-      this.queueRevive(true);
-    } else if (choice === 'takeover' && d.takeoverId !== null) {
-      const ship = this.ships.find((s) => s.id === d.takeoverId);
-      if (ship) this.takeOver(ship);
-      else this.fail();
+    if (d.cost > 0) {
+      this.tech -= d.cost;
+      this.stats.techSpent += d.cost;
+      this.revive.paid++;
     } else {
-      this.fail();
+      this.revive.freeLeft--;
     }
+    this.queueRevive(d.cost);
+    return true;
+  }
+
+  /** SHIP DOWN panel: lead with this wingman, at whatever hull it has. */
+  chooseTakeOver(id: EntityId): boolean {
+    const ship = this.takeOverList().find((s) => s.id === id);
+    if (!this.revive.decision || !ship) return false;
+    this.revive.decision = null;
+    this.takeOver(ship);
+    return true;
+  }
+
+  /** SHIP DOWN panel: give up the level. */
+  chooseAbort(): void {
+    if (!this.revive.decision) return;
+    this.revive.decision = null;
+    this.fail();
+  }
+
+  /** The player walks out of an unfinished level: it counts as a loss. */
+  forfeit(): void {
+    if (this.outcome !== 'running' || this.result || this.training) return;
+    this.outcome = 'lost';
+    this.level.phase = 'failed';
+    // Walking out is the normal way to end an Endless run.
+    if (!this.endless) this.director.onFailure(Date.now());
+    this.closeLevel('forfeit');
   }
 
   // ---------------------------------------------------------------- squad / life events (used by systems)
 
   /** Player's ship reached zero hull. */
   onPlayerDown(): void {
+    const r = this.revive;
     this.director.current.deaths++;
-    if (this.revive.freeLeft > 0) {
-      this.revive.freeLeft--;
-      this.queueRevive(false);
+    r.deathX = this.player.x;
+    r.deathY = this.player.y;
+    if (this.training) {
+      this.queueRevive(0); // the range just puts the recruit back in
       return;
     }
-    const takeover = this.strongestAvailable();
-    const canPay = this.tech >= REVIVE_TECH_COST;
-    if (!canPay && !takeover) {
-      this.fail();
-      return;
-    }
-    this.revive.decision = { canPay, takeoverId: takeover?.id ?? null };
+    const cost = r.freeLeft > 0 ? 0 : reviveCost(r.paid);
+    const canRevive = this.tech >= cost;
+    const canTakeOver = this.takeOverList().length > 0;
+    if (!canRevive && !canTakeOver) this.fail();
+    else r.decision = { cost, canRevive, canTakeOver };
+  }
+
+  /** Wingmen the player could lead with: higher Mk first, then the healthiest. */
+  takeOverList(): Ship[] {
+    return this.ships
+      .filter((s) => s !== this.player && s.status !== 'wrecked' && s.status !== 'scrapped')
+      .sort((a, b) => (b.def.tier ?? 0) - (a.def.tier ?? 0) || b.hull / b.maxHull - a.hull / a.maxHull);
   }
 
   /** Strongest companion that can take over: active first, then docked. */
@@ -321,9 +366,13 @@ export class World {
 
   takeOver(ship: Ship): void {
     const old = this.player;
+    this.revive.deathX = old.x;
+    this.revive.deathY = old.y;
     this.player = ship;
     ship.emergency = false;
-    if (ship.status === 'docked') flyIn(this, ship, false);
+    // Already in the fight: take the controls where it is. Otherwise launch it to a safe spot.
+    if (ship.status === 'active') ship.shield = PROTECT_SECONDS;
+    else deployPlayer(this, ship);
     old.slot = ship.slot;
     this.bus.emit('takeover', { id: ship.id, ship: ship.def.id });
     this.bus.emit('comm', { text: `${ship.def.name.toUpperCase()} TAKING THE LEAD`, priority: 'alert' });
@@ -334,21 +383,46 @@ export class World {
     this.outcome = 'lost';
     this.level.phase = 'failed';
     this.director.onFailure(Date.now());
+    this.closeLevel('failed');
   }
 
-  private queueRevive(paid: boolean): void {
-    this.revive.pending = 2;
+  /** Scores the level that just ended and lets the rank ladder judge it (once per level). */
+  closeLevel(outcome: LevelOutcome): void {
+    if (this.result || this.training) return;
+    if (outcome === 'cleared') this.teamwork.settle(this);
+    const s = this.stats;
+    const p = this.player;
+    this.result = this.director.finishLevel({
+      level: this.level.number,
+      outcome,
+      ranked: !this.endless && this.director.countsForRank(outcome === 'cleared'),
+      weapon: p.def.weapon.kind,
+      shotsFired: s.shotsFired,
+      shotsHit: Math.min(s.shotsHit, s.shotsFired),
+      hullLeft: Math.max(0, p.hull / p.maxHull),
+      revives: s.revivesUsed,
+      maydays: this.squad.emergenciesThisLevel,
+      kills: s.kills,
+      bestMultiKill: s.bestMultiKill,
+      medicsEarly: s.medicsEarly,
+      bossBeaten: outcome === 'cleared' && this.level.boss !== null,
+      team: this.team,
+    });
+  }
+
+  private queueRevive(cost: number): void {
+    this.revive.pending = REVIVE_SECONDS;
     this.stats.revivesUsed++;
     this.director.current.revives++;
-    this.bus.emit('comm', { text: paid ? 'REVIVE AUTHORISED: 1 ALIEN TECH' : `REVIVING. ${this.revive.freeLeft} FREE REVIVES LEFT`, priority: 'info' });
-    this.bus.emit('revived', { id: this.player.id, paid });
+    this.bus.emit('comm', { text: cost > 0 ? `REVIVE AUTHORISED: ${cost} ALIEN TECH` : 'REVIVE AUTHORISED. RETURN TO THE FIGHT.', priority: 'info' });
+    this.bus.emit('revived', { id: this.player.id, paid: cost > 0 });
   }
 
   /** Called by SquadSystem when a pending revive completes. */
   completeRevive(): void {
     const p = this.player;
     p.hull = p.maxHull * REVIVE_HULL;
-    flyIn(this, p, false);
+    deployPlayer(this, p);
   }
 
   private startNextLevel(): void {
@@ -364,14 +438,16 @@ export class World {
     this.wave.advanced = false;
     this.wave.gapTimer = 1.5;
     this.revive.freeLeft = FREE_REVIVES;
+    this.revive.paid = 0;
+    this.team = emptyTeam(this.ships.filter((s) => s !== this.player && s.status !== 'wrecked' && s.status !== 'scrapped').length);
+    this.result = null;
     this.squad.emergenciesThisLevel = 0;
     this.squad.emergencyArmed = true;
     this.buffs.clear();
     // Results are per level.
-    Object.assign(this.stats, { kills: 0, shotsFired: 0, shotsHit: 0, damageTaken: 0, bestMultiKill: 0, revivesUsed: 0, shipsLost: 0, expEarned: 0, techEarned: 0, startTime: this.time });
+    Object.assign(this.stats, emptyStats(this.time));
   }
 
-  /** Grants a power-up to the player (from a drop or the Store). */
   /** Uses a packed power-up (HUD button). */
   useSupply(index: number): boolean {
     const kind = this.supply[index];
@@ -382,6 +458,7 @@ export class World {
     return true;
   }
 
+  /** Grants a power-up to the player (from a drop or the supply pack). */
   grantPowerUp(kind: PowerUpKind): void {
     if (kind === 'repair') {
       const p = this.player;

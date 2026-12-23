@@ -19,7 +19,6 @@ export interface SegmentStats {
   bigKilledByHeroes: number;
   medicsPresent: number;
   medicsKilled: number;
-  companionSeconds: number;
   emergencies: number;
   revives: number;
   fleeSeconds: number;
@@ -30,7 +29,7 @@ export interface SegmentStats {
 
 export const emptySegment = (): SegmentStats => ({
   seconds: 0, alienCount: 0, budget: 0, playerMaxHull: 1, damageTaken: 0, deaths: 0, hitsTaken: 0, nearMisses: 0,
-  bigAliens: 0, bigKilledByHeroes: 0, medicsPresent: 0, medicsKilled: 0, companionSeconds: 0, emergencies: 0,
+  bigAliens: 0, bigKilledByHeroes: 0, medicsPresent: 0, medicsKilled: 0, emergencies: 0,
   revives: 0, fleeSeconds: 0, kiteSeconds: 0, heavyHits: 0, heavyShots: 0,
 });
 
@@ -57,7 +56,8 @@ export function scoreComponents(s: SegmentStats, streak: number): Components {
     threat: s.bigAliens > 0 ? clamp(s.bigKilledByHeroes / s.bigAliens, 0, 1) : NEUTRAL,
     priority: s.medicsPresent > 0 ? clamp(s.medicsKilled / s.medicsPresent, 0, 1) : NEUTRAL,
     evasion: s.hitsTaken + s.nearMisses >= 3 ? clamp(s.nearMisses / (s.nearMisses + s.hitsTaken), 0, 1) : NEUTRAL,
-    selfReliance: clamp(1 - (s.companionSeconds / secs) * 0.25 - s.emergencies * 0.3 - s.revives * 0.35, 0, 1),
+    // Flying with wingmen is teamwork, not weakness; only maydays and revives count against the pilot.
+    selfReliance: clamp(1 - s.emergencies * 0.3 - s.revives * 0.35, 0, 1),
     // Kiting (moving away while dealing damage) is skill; running without fighting isn't.
     composure: clamp(0.7 - (s.fleeSeconds / secs) * 1.2 + (s.kiteSeconds / secs) * 0.6 + (s.heavyShots > 0 ? (s.heavyHits / s.heavyShots) * 0.2 : 0), 0, 1),
     streak: clamp(streak / 5, 0, 1),

@@ -1,6 +1,5 @@
 /**
- * Building blocks shared by the menu screens: titles, panels, the currency
- * badge, scene switching with the blast doors, and the Back convention.
+ * Building blocks shared by the menu screens: titles, panels, toasts, scene switching with the blast doors, and the Back convention.
  */
 import Phaser from 'phaser';
 import { COLORS, FONT } from '../config/display';
@@ -40,26 +39,12 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   return g;
 }
 
-/** EXP and Alien Tech in the top-right corner. Call `refresh()` after spending. */
-export class CurrencyBadge {
-  private readonly label: Phaser.GameObjects.Text;
-
-  constructor(scene: Phaser.Scene, private readonly profile: Profile) {
-    this.label = text(scene, scene.scale.width - 40, 40, '', 28, COLORS.warn).setOrigin(1, 0).setAlign('right');
-    this.refresh();
-  }
-
-  refresh(): void {
-    this.label.setText(`${this.profile.exp.toLocaleString('en-US')} EXP\n◆ ${this.profile.tech} ALIEN TECH`);
-  }
-}
-
 /** Short message under the title that fades out (purchase results, errors). */
 export class Toast {
   private readonly label: Phaser.GameObjects.Text;
 
-  constructor(private readonly scene: Phaser.Scene, y = 140) {
-    this.label = text(scene, scene.scale.width / 2, y, '', 26, COLORS.comm).setOrigin(0.5).setDepth(100).setAlpha(0);
+  constructor(private readonly scene: Phaser.Scene, y = 140, depth = 100) {
+    this.label = text(scene, scene.scale.width / 2, y, '', 26, COLORS.comm).setOrigin(0.5).setDepth(depth).setAlpha(0);
   }
 
   show(msg: string, good = true): void {

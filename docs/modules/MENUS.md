@@ -13,7 +13,14 @@
 - `ui/HangarBackdrop.ts`: the four painted menu layers with pointer parallax,
   a slowly rocking station, ships flying past the bay door and blinking lamps.
   `calm` mode dims it behind panels.
-- `ui/screen.ts`: titles, panels, the EXP/Tech badge, toasts, `goTo()` (doors
+- `ui/StatsPanel.ts`: the hanging display with medal, rank, EXP and Alien Tech.
+  Menu, Fleet, Store and the pre-boss break only. Tapping it makes it glitch.
+- `ui/Medal.ts`, `ui/RankCeremony.ts`, `ui/RankOrdersPanel.ts`: rank art,
+  promotion/demotion scenes, and the Fleet's list of standards and tasks.
+- `ui/ConsoleDisplay.ts` + `ui/LevelResults.ts`: the console behind the blast
+  doors and the results drawn on it. The HUD's `throughDoors()` swaps screens.
+- `ui/ShipViewer.ts`: still close-up of a ship with one pass of light.
+- `ui/screen.ts`: titles, panels, toasts, `goTo()` (doors
   close, scene switches, doors open) and `restartOnResize()`.
 - `ui/Doors.ts`: the painted blast doors, used between screens and for the
   battle results.

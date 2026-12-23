@@ -26,7 +26,6 @@ import { createShip } from '../sim/factory';
 import { TRAINING_STEP } from '../tutorial/steps';
 import { World } from '../sim/World';
 import { music } from '../audio/Music';
-import { goTo } from '../ui/screen';
 import type { BattleSession } from './BattleSession';
 import type { RunMode } from './FleetScene';
 
@@ -92,7 +91,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.backdrop = new Backdrop(this, (this.world.level.number - 1) % BATTLE_BACKGROUNDS);
     this.worldRenderer = new WorldRenderer(this, this.world);
-    this.effects = new EffectsRenderer(this, this.world, { screenShake: p.settings.screenShake });
+    this.effects = new EffectsRenderer(this, this.world, p.settings);
 
     const cam = this.cameras.main;
     cam.setBackgroundColor('#05060f');
@@ -178,9 +177,22 @@ export class BattleScene extends Phaser.Scene {
     const w = this.world;
     if (this.committedFor === w.level.number) return;
     this.committedFor = w.level.number;
+    const cleared = w.level.phase === 'complete' || w.result?.report.outcome === 'cleared';
+    if (w.outcome === 'running' && !cleared) {
+      // Walked out of training: nothing to keep.
+      this.syncFleet();
+      this.data_.store.save(p);
+      return;
+    }
+    if (w.result?.report.outcome === 'forfeit') {
+      // Given up: nothing earned counts, but Alien Tech spent on revives stays spent.
+      p.tech = Math.max(0, Math.min(p.tech, Math.round(w.tech)));
+      this.syncFleet();
+      this.data_.store.save(p);
+      return;
+    }
     p.exp += Math.max(0, w.stats.expEarned);
     p.tech = Math.max(0, Math.round(w.tech));
-    const cleared = w.level.phase === 'complete';
     if (w.endless) {
       p.endlessBest = Math.max(p.endlessBest, cleared ? w.level.number : w.level.number - 1);
     } else if (cleared && !w.training) {
@@ -212,8 +224,6 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private restartBattle(): void {
-    this.syncFleet();
-    this.data_.store.save(this.data_.profile);
     this.scene.stop('hud');
     this.scene.restart(this.data_);
   }
@@ -222,6 +232,8 @@ export class BattleScene extends Phaser.Scene {
   private openFleet(): void {
     const p = this.data_.profile;
     this.syncFleet();
+    // The Fleet spends from the profile, so hand it the battle's balance (taken back on return).
+    p.tech = Math.max(0, Math.round(this.world.tech));
     this.data_.store.save(p);
     this.sound_.silence();
     this.scene.sleep('hud');
@@ -259,18 +271,21 @@ export class BattleScene extends Phaser.Scene {
       if (!owned || owned.wrecked || w.ships.some((s) => s.fleetUid === uid)) continue;
       w.ships.push(createShip(w.newId(), shipDefFor(owned), 0, 0, w.ships.length - 1, uid));
     }
+    w.tech = p.tech;
     // Packed power-ups may have changed too.
     w.supply.splice(0, w.supply.length, ...p.supply);
     p.supply = [];
   }
 
-  /** Back to the menu or the Fleet. Unfinished levels give no rewards. */
+  /**
+   * Back to the menu or the Fleet. The HUD has already closed the blast doors
+   * and committed the result; this only switches scenes, so it never waits on
+   * a tween in this scene (they are frozen while the game is paused).
+   */
   private leave(to: 'menu' | 'fleet'): void {
-    const p = this.data_.profile;
-    this.syncFleet();
-    this.data_.store.save(p);
+    const mode = this.data_.mode;
     this.scene.stop('hud');
-    goTo(this, to, { store: this.data_.store, profile: p, mode: this.data_.mode });
+    this.scene.start(to, { store: this.data_.store, profile: this.data_.profile, mode });
   }
 
   private onResize(size: Phaser.Structs.Size): void {

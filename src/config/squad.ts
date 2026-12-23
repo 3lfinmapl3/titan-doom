@@ -35,10 +35,22 @@ export const EMERGENCY_ALL = 0.05;
 /** After an emergency call, Send back is locked until the player is above this hull fraction. */
 export const SEND_BACK_UNLOCK = 0.5;
 
-/** Revives per level; after that each one costs Alien Tech. */
+/** Free revives per level; after that each one costs Alien Tech, doubling every time within the level. */
 export const FREE_REVIVES = 3;
-export const REVIVE_TECH_COST = 1;
+export const REVIVE_TECH_BASE = 10;
+export const reviveCost = (paidThisLevel: number): number => REVIVE_TECH_BASE * 2 ** paidThisLevel;
 export const REVIVE_HULL = 0.6;
+/** Seconds between choosing a revive and the ship being back. */
+export const REVIVE_SECONDS = 0.9;
+/**
+ * A returning ship is placed out of the fight: at least DEPLOY_MIN from where
+ * the last one fell (just off-screen) and as far from enemies as possible.
+ */
+export const DEPLOY_MIN = 1150;
+export const DEPLOY_MAX = 1900;
+/** Seconds of protection after returning; firing ends it early (after a short grace). */
+export const PROTECT_SECONDS = 3;
+export const PROTECT_FIRE_GRACE = 0.5;
 
 /** Formation: companions hold slots on a ring around the player. */
 export const FORMATION_RADIUS = 190;

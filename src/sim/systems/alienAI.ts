@@ -76,6 +76,7 @@ function healAround(a: Alien, c: AIContext, perSecond: number, radius: number): 
     if (o === a || !o.alive || o.phase !== 'active' || o.hull >= o.maxHull || o.burn > 0) continue;
     if (dist(a.x, a.y, o.x, o.y) > radius) continue;
     o.hull = Math.min(o.maxHull, o.hull + perSecond * c.dt);
+    a.healed = true;
     if (pulse) c.world.bus.emit('heal', { fromX: a.x, fromY: a.y, toX: o.x, toY: o.y });
   }
 }

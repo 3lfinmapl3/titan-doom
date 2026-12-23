@@ -168,24 +168,10 @@ checksummed save file (see ARCHITECTURE.md, Save module).
 
 ## 7. Pilot Rank
 
-Rank is shown to the player. It is derived from rating, with **hysteresis** so it
-doesn't flicker:
-
-- Tiers: Cadet → Ensign → Flight Officer → Wing Leader → Squadron Leader →
-  Commodore → Admiral → Titan Slayer, each with divisions III, II, I.
-  (Lieutenant and Commander are deliberately left out because they're now
-  difficulty-mode names. See open question Q1.)
-- **Promotion:** the rating passes the next division's threshold *and*
-  uncertainty is low enough. Comes with a ceremony and an Alien Tech payout.
-- **Demotion:** the rating stays below the current division's floor minus a buffer
-  for 5 consecutive judged waves. A new promotion is protected for 3 levels.
-- **Plateau detection:** if the rating hasn't moved meaningfully over ~40 waves
-  while performance sits near expected, the TD stops raising its target and
-  holds the player at about a 70% expected wave-win chance. Rank stays reachable,
-  without demanding inhuman perfection.
-
-Higher rank gives a reward multiplier (EXP and Alien Tech), so a skilled player
-facing harder fights earns more instead of just suffering more.
+Since v0.9 rank no longer follows the rating. It is judged once per level from
+recent form, minimum standards and tasks; see [RANKS.md](modules/RANKS.md). The
+Director only reads it back: each rank step adds a little alien hull, damage,
+shot speed and wave budget.
 
 ---
 

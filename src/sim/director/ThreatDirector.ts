@@ -3,45 +3,26 @@
  *
  * Two loops (docs/THREAT_DIRECTOR.md):
  * - Pressure loop every DIRECTOR.tick seconds: short-term mercy and tension.
- * - Skill loop per wave segment: rating update, Pilot Rank, boss readiness.
+ * - Skill loop per wave segment: rating update and boss readiness.
+ * - Per level: the segments become a level report, which the rank ladder judges (rank.ts).
  *
  * Pure TypeScript. It reads facts the World feeds it and exposes a few numbers
  * the spawners and AI use. It never touches world state directly.
  */
 import { BOSS_FIRST_LEVEL, BOSS_MAX_GAP, BOSS_MIN_GAP, BOSS_ORDER, BOSS_TIER_RATING, BOSSES, type BossId } from '../../config/bosses';
-import {
-  DIRECTOR, MODES, RANK_BASE_RATING, RANK_DEMOTE_BUFFER, RANK_DEMOTE_WAVES, RANK_PROMO_MAX_UNCERTAINTY,
-  RANK_PROMO_PROTECT_LEVELS, RANK_STEP, RANK_TIERS, type DifficultyMode,
-} from '../../config/difficulty';
+import { DIRECTOR, MODES, type DifficultyMode } from '../../config/difficulty';
 import { clamp } from '../../core/math';
 import { emptySegment, expectedPerformance, median, performance, scoreComponents, waveRating, type SegmentStats } from './performance';
+import { hardnessSteps, judgeLevel, rankInfo, type RankInfo, type RankVerdict } from './rank';
+import { buildReport, type LevelFacts, type LevelReport, type SegmentRecord } from './report';
 import type { SkillRecord } from './SkillRecord';
 
 const DAY_MS = 86_400_000;
-const RANK_COUNT = RANK_TIERS.length * 3;
-
-export interface RankInfo {
-  index: number;
-  tier: string;
-  division: 'III' | 'II' | 'I';
-  label: string;
-}
-
-export function rankInfo(index: number): RankInfo {
-  const i = clamp(Math.round(index), 0, RANK_COUNT - 1);
-  const tier = RANK_TIERS[Math.floor(i / 3)]!;
-  const division = (['III', 'II', 'I'] as const)[i % 3]!;
-  return { index: i, tier, division, label: `${tier} ${division}` };
-}
-
-/** Rating needed for a rank index. */
-export const rankThreshold = (index: number): number => RANK_BASE_RATING + index * RANK_STEP;
 
 export interface JudgeResult {
   performance: number;
   expected: number;
   ratingDelta: number;
-  rankChange: 'promoted' | 'demoted' | null;
 }
 
 /** Live 10-second sample fed by the World. */
@@ -63,6 +44,11 @@ export class ThreatDirector {
   private modeChanged = false;
   private interrupted = false;
   private newShip = false;
+  /** Judged segments of the level being flown. */
+  private segments: SegmentRecord[] = [];
+  /** Learner was on when the level began / at any point during it. */
+  private beganInLearner: boolean;
+  private usedLearner: boolean;
 
   constructor(
     readonly record: SkillRecord,
@@ -76,6 +62,7 @@ export class ThreatDirector {
       if (days >= DIRECTOR.rustDays) record.rustWavesLeft = DIRECTOR.rustWaves;
     }
     record.lastPlayed = now;
+    this.beganInLearner = this.usedLearner = mode === 'learner';
     this.pressure = clamp(this.targetPressure(), MODES[mode].floor, MODES[mode].ceiling);
   }
 
@@ -84,6 +71,7 @@ export class ThreatDirector {
   setMode(mode: DifficultyMode): void {
     if (mode !== this.mode) this.modeChanged = true;
     this.mode = mode;
+    if (mode === 'learner') this.usedLearner = true;
   }
 
   get currentMode(): DifficultyMode {
@@ -137,7 +125,32 @@ export class ThreatDirector {
   }
 
   get rank(): RankInfo {
-    return rankInfo(this.record.rankIndex);
+    return rankInfo(this.record.rank.index);
+  }
+
+  /** Rank steps enemies are scaled by. Learner keeps them at base strength. */
+  get hardness(): number {
+    return this.mode === 'learner' ? 0 : hardnessSteps(this.record.rank);
+  }
+
+  /**
+   * Whether this level counts toward rank. Clearing a level with Learner on at
+   * any point never does; switching to Learner mid-level doesn't undo a loss.
+   */
+  countsForRank(cleared: boolean): boolean {
+    return cleared ? !this.usedLearner : !this.beganInLearner;
+  }
+
+  /** Closes the level: scores it and lets the rank ladder judge it. */
+  finishLevel(facts: LevelFacts): { report: LevelReport; verdict: RankVerdict } {
+    const s = this.segment;
+    // A level that ended mid-wave: that wave counts for the report too.
+    if (facts.outcome !== 'cleared' && s.alienCount > 0) this.segments.push({ stats: s, parts: scoreComponents(s, 0) });
+    const report = buildReport(facts, this.segments);
+    this.segments = [];
+    this.segment = emptySegment();
+    this.beganInLearner = this.usedLearner = this.mode === 'learner';
+    return { report, verdict: judgeLevel(this.record.rank, report) };
   }
 
   /**
@@ -173,6 +186,7 @@ export class ThreatDirector {
     if (s.alienCount === 0 || s.seconds < 3) return null;
 
     const comps = scoreComponents(s, r.streak);
+    this.segments.push({ stats: s, parts: comps });
     const perf = performance(comps);
     const expected = expectedPerformance(r.rating, waveRating(s.budget));
 
@@ -202,13 +216,12 @@ export class ThreatDirector {
     if (r.ratingHistory.length > DIRECTOR.plateauWindow) r.ratingHistory.shift();
     r.judgedWaves++;
 
-    return { performance: perf, expected, ratingDelta: delta, rankChange: this.updateRank() };
+    return { performance: perf, expected, ratingDelta: delta };
   }
 
   onLevelComplete(level: number, bossId: string | null): void {
     const r = this.record;
     r.failStreak = 0;
-    if (r.promoProtectLevels > 0) r.promoProtectLevels--;
     if (bossId) {
       r.bossBeats[bossId] = (r.bossBeats[bossId] ?? 0) + 1;
       r.lastBossLevel = level;
@@ -267,27 +280,5 @@ export class ThreatDirector {
     target = clamp(target, m.floor, m.ceiling);
     const step = clamp(target - this.pressure, -DIRECTOR.maxStep, DIRECTOR.maxStep);
     this.pressure = clamp(this.pressure + step, m.floor, m.ceiling);
-  }
-
-  private updateRank(): 'promoted' | 'demoted' | null {
-    const r = this.record;
-    const earned = clamp(Math.floor((r.rating - RANK_BASE_RATING) / RANK_STEP), 0, RANK_COUNT - 1);
-    if (earned > r.rankIndex && r.uncertainty <= RANK_PROMO_MAX_UNCERTAINTY) {
-      r.rankIndex = earned;
-      r.demoteCount = 0;
-      r.promoProtectLevels = RANK_PROMO_PROTECT_LEVELS;
-      return 'promoted';
-    }
-    if (r.rankIndex > 0 && r.rating < rankThreshold(r.rankIndex) - RANK_DEMOTE_BUFFER) {
-      r.demoteCount++;
-      if (r.demoteCount >= RANK_DEMOTE_WAVES && r.promoProtectLevels === 0) {
-        r.rankIndex--;
-        r.demoteCount = 0;
-        return 'demoted';
-      }
-    } else {
-      r.demoteCount = 0;
-    }
-    return null;
   }
 }

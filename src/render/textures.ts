@@ -5,6 +5,7 @@
  */
 import Phaser from 'phaser';
 import type { AlienId } from '../config/aliens';
+import { RANK_TIERS } from '../config/ranks';
 import type { ShipId } from '../config/ships';
 import { shieldStrength } from '../sim/combat';
 import type { Alien } from '../sim/types';
@@ -25,6 +26,12 @@ export const TEX = {
   studioLogo: 'studio-logo',
   commPanel: 'comm-panel',
   commander: 'commander',
+  /** Medal for a rank tier, 0..7. */
+  medal: (tier: number) => `medal-${tier}`,
+  revive: 'revive',
+  statsPanel: 'stats-panel',
+  holoPanel: 'holo-panel',
+  console: 'console-display',
   juggernautCracked: 'alien-juggernaut-cracked',
   juggernautBare: 'alien-juggernaut-bare',
   hiveQueen: 'boss-hive-queen',
@@ -68,6 +75,11 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   for (const layer of [2, 3, 4]) scene.load.image(TEX.menu(layer), `assets/v1/menu_${layer}.png`);
   scene.load.image(TEX.commPanel, 'assets/v1/comm_panel.png');
   scene.load.image(TEX.commander, 'assets/v1/commander.png');
+  for (let t = 0; t < RANK_TIERS.length; t++) scene.load.image(TEX.medal(t), `assets/v1/medal_${t + 1}.png`);
+  scene.load.image(TEX.revive, 'assets/v1/revive.png');
+  scene.load.image(TEX.statsPanel, 'assets/v1/stats_panel.png');
+  scene.load.image(TEX.holoPanel, 'assets/v1/holo_panel.png');
+  scene.load.image(TEX.console, 'assets/v1/console_display.jpg');
   scene.load.image(TEX.doorLeft, 'assets/v1/door_left.jpg');
   scene.load.image(TEX.doorRight, 'assets/v1/door_right.jpg');
   scene.load.image(TEX.juggernautCracked, 'assets/v1/alien_juggernaut_cracked.png');

@@ -12,7 +12,7 @@ export function createShip(id: EntityId, def: ShipDef, x: number, y: number, slo
     id, def, x, y, vx: 0, vy: 0, angle: 0,
     hull: def.hull, maxHull: def.hull, alive: false, flash: 0,
     status: 'docked', firing: false, fireTimer: 0, charge: 0, heavyCooldown: 0,
-    aim: 0, targetId: null, fleetUid, travel: null, depart: null, emergency: false, slot,
+    aim: 0, targetId: null, fleetUid, travel: null, depart: null, emergency: false, slot, shield: 0,
   };
 }
 
@@ -35,7 +35,7 @@ export function createAlien(
     visibility: def.behaviour === 'stalker' ? 0 : 1,
     burn: 0, burnDps: 0, emp: 0,
     targetId: null, retarget: 0, hunter: false, fleeing: 0, armed: false, age: 0,
-    link: null, owner: null, berserk: 0,
+    link: null, owner: null, berserk: 0, hitByPlayer: -99, hitByWing: -99, healed: false,
   };
 }
 

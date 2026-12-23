@@ -15,19 +15,24 @@ import { ALIENS, type AlienDef } from '../../config/aliens';
 import { NEXT_WAVE_AT_KILLED, WAVE_GAP_SECONDS } from '../../config/arena';
 import { BOSSES, type BossId } from '../../config/bosses';
 import { alienDamageScale, alienHullScale, TRAINING_WAVES, EXP_LEVEL_CLEAR, TECH_LEVEL_CLEAR, VICTORY_SLOWMO, waveBudget } from '../../config/levels';
-import { rankInfo } from '../director/ThreatDirector';
+import { HARDNESS } from '../../config/ranks';
 import { forgeBoss } from '../factory';
 import { buildWave } from '../waves';
 import type { StepContext, System, World } from '../World';
 import { PortalSpawner } from './spawnDirector';
 
 const scaled = new Map<string, AlienDef>();
-/** An alien's stats at a level (tougher every level). Cached per type, level and boss tier. */
-function scaledDef(def: AlienDef, level: number): AlienDef {
-  const key = `${def.id}:${def.boss?.id ?? ''}:${def.boss?.tier ?? 0}:${level}`;
+/** An alien's stats at a level and pilot rank (tougher with both). Cached per type, level, rank and boss tier. */
+function scaledDef(def: AlienDef, level: number, rankSteps: number): AlienDef {
+  const key = `${def.id}:${def.boss?.id ?? ''}:${def.boss?.tier ?? 0}:${level}:${rankSteps}`;
   let out = scaled.get(key);
   if (!out) {
-    out = { ...def, hull: Math.round(def.hull * alienHullScale(level)), damage: def.damage * alienDamageScale(level) };
+    out = {
+      ...def,
+      hull: Math.round(def.hull * alienHullScale(level) * (1 + HARDNESS.hull * rankSteps)),
+      damage: def.damage * alienDamageScale(level) * (1 + HARDNESS.damage * rankSteps),
+      ...(def.projectileSpeed ? { projectileSpeed: def.projectileSpeed * (1 + HARDNESS.shotSpeed * rankSteps) } : {}),
+    };
     if (scaled.size > 500) scaled.clear();
     scaled.set(key, out);
   }
@@ -117,18 +122,19 @@ export class LevelSystem implements System {
     wave.gapTimer = -1;
 
     const isBossWave = level.boss !== null && wave.number === level.waves + 1;
-    const budget = waveBudget(level.number, wave.number) * world.director.budgetMultiplier;
+    const rankSteps = world.director.hardness;
+    const budget = waveBudget(level.number, wave.number) * world.director.budgetMultiplier * (1 + HARDNESS.budget * rankSteps);
     let defs;
     if (isBossWave && level.boss) {
       const b = BOSSES[level.boss.id as BossId];
-      defs = [forgeBoss(b.id, level.boss.tier), ...b.escorts.map((id) => ALIENS[id])].map((d) => scaledDef(d, level.number));
+      defs = [forgeBoss(b.id, level.boss.tier), ...b.escorts.map((id) => ALIENS[id])].map((d) => scaledDef(d, level.number, rankSteps));
       world.bus.emit('bossArrived', { name: b.name, intro: b.intro });
       world.bus.emit('comm', { text: b.intro, priority: 'alert' });
     } else if (world.training) {
       defs = (TRAINING_WAVES[wave.number - 1] ?? []).map((id) => ALIENS[id]);
       world.trainingHold = world.tutorGuided;
     } else {
-      defs = buildWave(level.number, budget, world.rng).map((id) => scaledDef(ALIENS[id], level.number));
+      defs = buildWave(level.number, budget, world.rng).map((id) => scaledDef(ALIENS[id], level.number, rankSteps));
       defs.sort((a, b) => a.id.localeCompare(b.id));
       world.bus.emit('comm', { text: `INCOMING: ${defs.length} HOSTILES. WAVE ${wave.number} OF ${this.totalWaves(world)}`, priority: 'alert' });
     }
@@ -168,6 +174,7 @@ export class LevelSystem implements System {
     world.stats.techEarned += TECH_LEVEL_CLEAR(level.number);
     world.tech += TECH_LEVEL_CLEAR(level.number);
     world.director.onLevelComplete(level.number, level.boss?.id ?? null);
+    world.closeLevel('cleared');
     const shipKey = world.player.def.id;
     world.director.record.shipLevels[shipKey] = (world.director.record.shipLevels[shipKey] ?? 0) + 1;
     world.bus.emit('killCam', { x: this.lastKill.x, y: this.lastKill.y, reason: 'lastKill' });
@@ -178,12 +185,6 @@ export class LevelSystem implements System {
   /** Close the current segment and let the director judge it. */
   private judge(world: World): void {
     if (world.wave.number === 0) return;
-    const res = world.director.judgeSegment();
-    if (!res?.rankChange) return;
-    const rank = rankInfo(world.director.record.rankIndex);
-    world.bus.emit('comm', {
-      text: res.rankChange === 'promoted' ? `PROMOTED TO ${rank.label.toUpperCase()}` : `RANK DOWN: ${rank.label.toUpperCase()}`,
-      priority: 'alert',
-    });
+    world.director.judgeSegment();
   }
 }
