@@ -1,21 +1,20 @@
 # Story missions (`src/story`)
 
-The playable part of "ACT I: The Escape": a cutscene, then a 7 to 8 minute mission flown in
-the normal battle engine. Story and rules are in [STORY.md](../STORY.md); the art is in
-[STORY_ART.md](STORY_ART.md).
+The playable part of "ACT I: The Escape": a cutscene, a 7 to 8 minute mission flown in
+the normal battle engine, and a landing. Story and rules are in [STORY.md](../STORY.md); the
+films are in [STORY_FILMS.md](STORY_FILMS.md).
 
 ```
-MenuScene -> CutsceneScene -> MissionScene + MissionHudScene -> fade to dark -> debrief -> MenuScene
+MenuScene -> CutsceneScene -> MissionScene + MissionHudScene -> LandingScene -> fade to dark -> debrief -> MenuScene
 ```
 
-The act's closing cutscene will start from `MissionHudScene.finish()`, where the screen is dark.
-Until it exists, the debrief follows directly: the mission's numbers, what it paid, and CONTINUE.
+The opening ends on the mission's first picture and the landing begins on its last, so there is
+no cut in either place. The debrief shows the mission's numbers, what it paid, and CONTINUE.
 
 | File | Does |
 |---|---|
-| `story/OpeningFilm.ts` | The cutscene's choreography: where everything is at a given time |
-| `story/OpeningPainter.ts` | Draws the film in pixels |
-| `render/PaintedOpening.ts` | Draws the same film painted, at full resolution |
+| `story/film/` | The opening and the landing; see [STORY_FILMS.md](STORY_FILMS.md) |
+| `story/OpeningFilm.ts`, `story/OpeningPainter.ts` | The earlier pixel opening: choreography and drawing |
 | `story/script.ts` | `wait`, `until` and the runner that plays a mission script |
 | `story/OpeningMission.ts` | The mission itself, in order, in `script()` |
 | `story/Dialogue.ts` | Line queue: typing, reading time, tap to hurry |
@@ -24,9 +23,10 @@ Until it exists, the debrief follows directly: the mission's numbers, what it pa
 | `story/squadrons.ts` | Enemy tuning, and who comes next |
 | `story/PilotMonitor.ts` | Judges the player and sets the difficulty |
 | `story/Homeward.ts` | Where the base is |
-| `render/BaseRenderer.ts`, `ui/GpsPointer.ts` | The base station, and the yellow arrow to it |
+| `ui/GpsPointer.ts` | The yellow arrow to the base |
 | `scenes/CutsceneScene.ts` | Shows the film in the chosen look, plays music and sounds by time, SKIP after the first viewing |
 | `scenes/MissionScene.ts` | Steps the world and the mission, camera and music |
+| `scenes/LandingScene.ts` | Lays the landing over the mission, on the mission's clock (`mission.landing`) |
 | `scenes/MissionHudScene.ts` | Controls, hints, comms panel, name entry, pause, ending |
 
 Everything in `src/story` is engine-free. `tests/storyMission.test.ts` flies the whole
@@ -44,10 +44,9 @@ mission with simulated players.
 ship always comes back where it went down. Debris and traps are the shared ones of
 [HAZARDS.md](HAZARDS.md); the script sets the territory and which devices appear.
 
-## The cutscene
+## The pixel opening
 
-`OpeningFilm` is the only place that decides where things are, so both looks always show the
-same film. The Falcon's escape is simulated once: thrown and spinning, then caught by the
+`OpeningFilm` decides where things are. The Falcon's escape is simulated once: thrown and spinning, then caught by the
 pilot, who overshoots a little before the engines push her away. `storyTime` slows the tumble
 and returns to full speed for the getaway. Alien bolts are flown in perspective until they
 pass the camera; a test checks that every one leaves the picture.
@@ -72,7 +71,8 @@ still gets more than 6 minutes.
 
 `Homeward` owns the base's place in the world. While it is far out of sight it is slid along
 the line to the ship, so the distance fits what is left of the story; flying towards it always
-shortens it. For the last stretch it stands still, and `BaseRenderer` shows it.
+shortens it. After the last fight the autopilot turns her towards it for a few seconds, then
+`mission.landing` starts to count and the landing takes over.
 
 ## Rules that keep it fair
 

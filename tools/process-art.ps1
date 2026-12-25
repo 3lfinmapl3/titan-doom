@@ -201,9 +201,8 @@ Convert-Plain 'door_left.png' 'door_left.jpg' 1354 'jpg'
 Convert-Plain 'door_right.png' 'door_right.jpg' 1354 'jpg'
 Convert-Plain 'studio_logo.png' 'studio_logo.png' 1200 'png'
 
-Write-Host 'Comm panel, commander'
+Write-Host 'Comm panel'
 Convert-Panel 'comm_panel.png' 'comm_panel.png' 1400
-Convert-Sprite 'tutorial_sprite.png' 'commander.png' 640 0.03 1 1
 
 Write-Host 'Medals, stats, console'
 foreach ($i in 1..8) { Convert-Sprite "medal_$i.png" "medal_$i.png" 512 0.02 0.8 0.75 }

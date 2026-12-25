@@ -387,6 +387,13 @@ export const displayGlitch = (): void =>
     }
   });
 
+/** Landing gear on steel, and the air going out of the last thrust. */
+export const touchdown = (): void =>
+  play('touchdown', 0.5, 1, (t) => {
+    audio.tone(t, { type: 'sine', freq: 74, to: 38, dur: 0.5, gain: 0.5 });
+    audio.noise(t, { filter: 'highpass', freq: 1800, to: 5200, dur: 1.1, gain: 0.12, at: 0.05 });
+  });
+
 /** A medal landing on steel. */
 export const medalSlam = (): void =>
   play('medal', 0.5, 1.4, (t) => {

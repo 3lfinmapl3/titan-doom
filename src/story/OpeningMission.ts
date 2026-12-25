@@ -5,7 +5,7 @@
  * commander, a mine takes the autopilot, and the player learns to steer, to
  * fire and to use the burst on the way home, then fights off everything that
  * follows. The script below is the whole mission, in order. It runs 7 to 8
- * minutes and ends as the screen goes dark in front of the base.
+ * minutes and ends as the screen goes dark on the landing pad.
  *
  * Engine-free. The scene steps the world, calls `step` for every simulation
  * step and `update` once per frame in real time (so slow motion doesn't slow
@@ -21,13 +21,14 @@ import type { Mood } from './cast';
 import { Dialogue, type CommLayout } from './Dialogue';
 import { Homeward } from './Homeward';
 import { PilotMonitor } from './PilotMonitor';
+import { LANDING_SECONDS } from './film/LandingFilm';
 import { ScriptRunner, until, wait, type Script, type Wait } from './script';
 import { breather, leftovers, squadron, TRAINER } from './squadrons';
 
 /** What the player is being shown how to do. */
 export type Hint = 'steer' | 'fire' | 'charge';
 /** What the scene should play underneath. */
-export type Score = 'call' | 'drift' | 'hunted' | 'battle';
+export type Score = 'call' | 'drift' | 'hunted' | 'battle' | 'home';
 /** How the camera should frame the ship. */
 export type Shot = 'flight' | 'fight' | 'arrival';
 
@@ -59,7 +60,8 @@ const PULL = { after: 3, reach: 480, growth: 60, max: 340 } as const;
 const HUNT = { until: 425, least: 140, most: 215 } as const;
 /** One thing to use against each squadron. */
 const HUNT_DEVICES = ['fuel', 'fuel', 'turret', 'fuel', 'well'] as const;
-const APPROACH_SECONDS = 4.6;
+/** The autopilot turns her towards the base before the station takes over. */
+const LINE_UP_SECONDS = 2.6;
 
 export class OpeningMission {
   readonly dialogue = new Dialogue();
@@ -81,6 +83,9 @@ export class OpeningMission {
   shot: Shot = 'flight';
   /** Time scale the scene should hold, or null for normal. */
   slowTo: number | null = null;
+
+  /** Seconds into the landing (film/LandingFilm.ts), or null before it. */
+  landing: number | null = null;
 
   private readonly runner: ScriptRunner;
   private readonly burst: BurstLesson;
@@ -143,8 +148,7 @@ export class OpeningMission {
     if (this.controls.stick) return { moveX: input.moveX, moveY: input.moveY, fire };
     if (this.autopilot === 'off') return { moveX: 0, moveY: 0, fire };
     if (this.autopilot === 'dock') {
-      const push = clamp((this.home.distance - 600) / 500, 0, 0.95);
-      return { moveX: Math.cos(this.home.bearing) * push, moveY: Math.sin(this.home.bearing) * push, fire };
+      return { moveX: Math.cos(this.home.bearing) * 0.6, moveY: Math.sin(this.home.bearing) * 0.6, fire };
     }
     return { moveX: Math.sin(this.clock * 0.8) * 0.16, moveY: -0.6, fire };
   }
@@ -175,6 +179,7 @@ export class OpeningMission {
   update(dt: number): void {
     this.dialogue.update(dt);
     this.runner.update(dt);
+    if (this.landing !== null) this.landing += dt;
   }
 
   // ---------------------------------------------------------------- the mission
@@ -371,9 +376,9 @@ export class OpeningMission {
     this.controls.fire = false;
   }
 
-  /** The base comes into view, and the act ends before she gets there. */
+  /** The base takes her in, and the act ends as she settles on her pad. */
   private *approach(): Script {
-    this.score = null;
+    this.score = 'home';
     this.shot = 'arrival';
     this.field.setCount(0);
     this.field.harm = 0;
@@ -381,7 +386,10 @@ export class OpeningMission {
     this.home.arrive();
     this.controls.stick = false;
     this.autopilot = 'dock';
-    yield wait(APPROACH_SECONDS);
+    yield wait(LINE_UP_SECONDS);
+    this.gps = false;
+    this.landing = 0;
+    yield wait(LANDING_SECONDS);
     this.world.level.phase = 'victory';
     this.world.level.timer = 0.1;
   }

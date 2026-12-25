@@ -52,8 +52,8 @@ fights those ships, using tactics learned beside them.
 ## 4. The opening (decided, playable)
 
 Built in v0.13, rebuilt in v0.15 and v0.16 as the playable part of **ACT I: The Escape**; see
-[STORY_MISSION.md](modules/STORY_MISSION.md). It runs 7 to 8 minutes. One more cutscene
-closes the act; its content is still to be decided.
+[STORY_MISSION.md](modules/STORY_MISSION.md). It runs 7 to 8 minutes and closes
+with the landing (v0.17). The films are in [STORY_FILMS.md](modules/STORY_FILMS.md).
 
 First launch: the menu shows one big **LAUNCH**, with How to Play, Settings, Credits and Exit small. The pilot
 ID is created as today, but no name is asked for. LAUNCH starts the scene, which
@@ -61,8 +61,8 @@ can be skipped once it has been seen.
 
 | # | What happens | Player control |
 |---|---|---|
-| 1 | Cutscene: deep space, the mothership, the BOOM, the Falcon's escape, the chase. | None |
-| 2 | The flash clears on the normal top view. Autopilot, hull at 50%. The painted comms panel drops down: "Reconnecting....", then "Connected". Calls themselves appear on a hologram. | None |
+| 1 | One shot: low over the hull of the city-sized Titan, the BOOM, the Falcon thrown out and caught, the chase between the towers. The camera climbs until it looks straight down. | None |
+| 2 | That is the normal top view: the hull slides away below until its torn edge passes. Autopilot, hull at 50%. The painted comms panel drops down: "Reconnecting....", then "Connected". Calls themselves appear on a hologram. | None |
 | 3 | The commander calls twice into silence. The Falcon answers and gives a name. | Types a name |
 | 4 | The yellow GPS arrow appears in the north, with the distance to the base. | None |
 | 5 | The autopilot flies into a mine nobody can avoid. Hull 20%. "Disabling auto-pilot." | None |
@@ -71,8 +71,8 @@ can be skipped once it has been seen.
 | 8 | First mob: cannons, then the burst on a pack in slow motion, then both. | Steer, fire, burst |
 | 9 | Alone. The cadet talks to nobody while the wreckage gets thicker. Hits now cost hull. | Full |
 | 10 | Second mob: squadron after squadron, each made for how the player did in the last. | Full |
-| 11 | The base comes into view and the screen goes dark. No doors. | None |
-| 12 | The debrief: the mission's numbers, the Falcon, 300 EXP and the first medal. CONTINUE leads to the hangar. | None |
+| 11 | Beacons light the way and two patrol ships fall in. The station fills the horizon, the same one seen from the hangar window. She lands on her pad and the screen goes dark. No doors. | None |
+| 12 | The debrief: the mission's numbers, the Falcon, 300 EXP and the first medal. CONTINUE leads to the hangar, where the pilot stands beside her. | None |
 
 ### Dialogue
 

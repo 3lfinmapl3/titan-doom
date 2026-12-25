@@ -14,16 +14,18 @@ import { KeyboardControls } from '../input/KeyboardControls';
 import type { Profile } from '../platform/profile';
 import type { SaveStore } from '../platform/SaveStore';
 import { Backdrop } from '../render/Backdrop';
-import { BaseRenderer } from '../render/BaseRenderer';
 import { CameraDirector } from '../render/CameraDirector';
 import { HazardRenderer } from '../render/HazardRenderer';
 import { EffectsRenderer } from '../render/EffectsRenderer';
 import { SpaceDust } from '../render/SpaceDust';
 import { WorldRenderer } from '../render/WorldRenderer';
+import { TitanBelow } from '../render/film/TitanBelow';
 import { newSkillRecord } from '../sim/director/SkillRecord';
 import { World } from '../sim/World';
 import { OpeningMission, type Score, type Shot } from '../story/OpeningMission';
+import { HANDOVER } from '../story/film/EscapeFilm';
 import type { MenuData } from '../ui/screen';
+import type { LandingData } from './LandingScene';
 import { FixedStep, unzoomedView } from './FixedStep';
 
 /** Keeps the ship clear of the big comms panel. */
@@ -38,8 +40,12 @@ const CAMERA: Readonly<Record<Shot, { view: number; lean: number }>> = {
   flight: { view: 1.32, lean: 1.7 }, fight: { view: 1.15, lean: 0.4 }, arrival: { view: 0.85, lean: 1 },
 };
 
+/** `seamless`: the opening's last picture is on screen, and the mission goes on from it. */
+export type MissionData = MenuData & { seamless?: boolean };
+
 /** Shared with MissionHudScene. */
 export interface MissionSession {
+  seamless: boolean;
   world: World;
   mission: OpeningMission;
   input: InputHub;
@@ -56,7 +62,7 @@ export class MissionScene extends Phaser.Scene {
   private clock!: FixedStep;
   private worldRenderer!: WorldRenderer;
   private hazards!: HazardRenderer;
-  private base!: BaseRenderer;
+  private titan!: TitanBelow;
   private effects!: EffectsRenderer;
   private backdrop!: Backdrop;
   private dust!: SpaceDust;
@@ -68,7 +74,7 @@ export class MissionScene extends Phaser.Scene {
     super('mission');
   }
 
-  create({ store, profile }: MenuData): void {
+  create({ store, profile, seamless = false }: MissionData): void {
     this.clock = new FixedStep();
     this.score = null;
     const world = new World({
@@ -84,16 +90,20 @@ export class MissionScene extends Phaser.Scene {
     this.dust = new SpaceDust(this);
     this.worldRenderer = new WorldRenderer(this, world);
     this.hazards = new HazardRenderer(this, world);
-    this.base = new BaseRenderer(this, mission.home);
+    this.titan = new TitanBelow(this);
     this.effects = new EffectsRenderer(this, world, profile.settings);
     const cam = this.cameras.main;
     cam.setBackgroundColor('#05060f');
     this.feel = new CameraDirector(cam, world, profile.settings);
+    this.feel.view = CAMERA.flight.view;
+    this.feel.lift = CALL_LIFT;
+    this.feel.startFrom(HANDOVER.zoom);
     this.sound_ = new BattleAudio(world, () => cam.worldView, false);
 
     this.session = {
-      world, mission, input, camera: cam, profile, store, paused: false,
+      seamless, world, mission, input, camera: cam, profile, store, paused: false,
       leave: () => {
+        this.scene.stop('landing');
         this.scene.stop('missionHud');
         this.scene.start('menu', { store, profile });
       },
@@ -123,15 +133,28 @@ export class MissionScene extends Phaser.Scene {
         mission.step(dt);
       });
       this.playScore(mission.score);
+      if (mission.landing !== null && !this.scene.isActive('landing')) this.land(cam);
     }
     this.feel.update(realDt, paused);
     this.worldRenderer.render();
     this.hazards.render(paused ? 0 : realDt * this.feel.timeScale);
-    this.base.update(paused ? 0 : realDt);
+    this.titan.update(cam, paused ? 0 : realDt);
     this.effects.update(realDt);
     this.backdrop.update(cam);
     this.dust.update(cam, realDt);
     this.sound_.update(realDt, paused);
+  }
+
+  /** Hands the picture over to the landing, exactly as it is now. */
+  private land(cam: Phaser.Cameras.Scene2D.Camera): void {
+    const { world, mission } = this.session;
+    const p = world.player;
+    const data: LandingData = {
+      tier: p.def.tier ?? 0, time: () => mission.landing ?? 0,
+      start: { bearing: mission.home.bearing, heading: p.angle, zoom: cam.zoom, offset: { x: (p.x - cam.midPoint.x) * cam.zoom, y: (p.y - cam.midPoint.y) * cam.zoom } },
+    };
+    this.scene.launch('landing', data);
+    this.worldRenderer.showShips = false;
   }
 
   private playScore(score: Score | null): void {

@@ -250,3 +250,13 @@ around one idea: playing is the easiest thing to do. See [modules/MENUS.md](modu
 - **Act I pays** the Falcon, 300 EXP and the first medal, and ends on a debrief.
 - **Nobody is human:** every character wears a suit. New names are in [STORY.md](STORY.md).
 - Not used, on purpose: loot boxes, punishing streaks, countdowns.
+
+## 17. v0.17 changes (the painted act)
+
+- **The Titan is the size of a city.** The opening is one shot over its hull in real
+  perspective; it never fits on the screen. No flash and no blackout before the mission.
+- **The home station** is the one from the hangar window, and it reaches to the horizon. Act I
+  ends with a guided landing on it. See [modules/STORY_FILMS.md](modules/STORY_FILMS.md).
+- **Painted suits:** the pilot and Commander Voss on the radio, and the pilot beside the ship
+  in the hangar, dressed by rank.
+- **Painted debris and traps** in every territory. The rules did not change.

@@ -78,6 +78,9 @@ export class WorldRenderer {
     this.boundary = scene.add.graphics().setDepth(DEPTH.portals - 1);
   }
 
+  /** Off once a film has taken the ships over. */
+  showShips = true;
+
   render(): void {
     const t = this.world.time;
     this.overlay.clear();
@@ -98,7 +101,7 @@ export class WorldRenderer {
     this.shipGlows.begin();
     this.flames.begin();
     const player = this.world.player;
-    for (const s of this.world.ships) {
+    for (const s of this.showShips ? this.world.ships : []) {
       if (!s.alive) {
         this.motion.forget(s.id);
         continue;

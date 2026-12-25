@@ -95,10 +95,17 @@ export class MissionHudScene extends Phaser.Scene {
     });
     this.layout();
 
-    // The cutscene ends in a white flash; it clears here.
+    if (session.seamless) {
+      // The controls come up gently over the picture the opening left.
+      this.cameras.main.setAlpha(0);
+      this.tweens.add({ targets: this.cameras.main, alpha: 1, duration: 1400, delay: 700 });
+      return;
+    }
+    this.cameras.main.setAlpha(1);
+    // Out of the dark, unless the opening runs straight into the mission.
     const { width, height } = this.scale;
-    const flash = this.add.rectangle(0, 0, width, height, 0xfffbe0).setOrigin(0).setDepth(COVER_DEPTH);
-    this.tweens.add({ targets: flash, alpha: 0, duration: 900, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
+    const cover = this.add.rectangle(0, 0, width, height, 0x000000).setOrigin(0).setDepth(COVER_DEPTH);
+    this.tweens.add({ targets: cover, alpha: 0, duration: 900, ease: 'Quad.easeOut', onComplete: () => cover.destroy() });
   }
 
   override update(time: number, deltaMs: number): void {
@@ -108,7 +115,7 @@ export class MissionHudScene extends Phaser.Scene {
     this.fire.setEnabled(mission.controls.fire);
     this.fire.update(time / 1000);
     this.pointers.draw(world, camera.worldView, width, height);
-    drawHullBar(this.hull, mission.naming ? null : world.player.hull / world.player.maxHull);
+    drawHullBar(this.hull, mission.naming || mission.landing !== null ? null : world.player.hull / world.player.maxHull);
     if (paused) return;
     const { home } = mission;
     this.gps.update(deltaMs / 1000, mission.gps && !this.over, home.bearing, home.distance, home.km, width, height);
@@ -195,7 +202,7 @@ export class MissionHudScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- the end
 
-  /** The screen goes dark while she is still flying. The scene that closes the act will take over from here. */
+  /** She is down. The screen goes dark over the pad, and the debrief comes up. */
   private finish(): void {
     if (this.over) return;
     this.over = true;
@@ -203,13 +210,13 @@ export class MissionHudScene extends Phaser.Scene {
     const { profile, store } = this.session;
     this.paid = finishActOne(profile);
     store.save(profile);
-    music.play(null);
     samples.fadeStage();
     const { width, height } = this.scale;
     const dark = this.add.rectangle(width / 2, height / 2, width * 2, height * 2, 0x000000).setDepth(COVER_DEPTH).setAlpha(0);
     this.tweens.add({
       targets: dark, alpha: 1, duration: DARK_MS, ease: 'Sine.easeIn',
       onComplete: () => {
+        music.play(null);
         this.session.paused = true;
         this.time.delayedCall(900, () => this.showEnd());
       },

@@ -7,8 +7,10 @@ import Phaser from 'phaser';
 import type { AlienId } from '../config/aliens';
 import { RANK_TIERS } from '../config/ranks';
 import type { ShipId } from '../config/ships';
+import { PIECES } from '../sim/hazards/HazardField';
 import { shieldStrength } from '../sim/combat';
 import type { Alien } from '../sim/types';
+import { DEVICE_KINDS, ROCK_LOOKS, deviceTexture, rockTexture } from './hazardTextures';
 
 export const TEX = {
   glow: 'fx-glow',
@@ -27,6 +29,16 @@ export const TEX = {
   studioLogo: 'studio-logo',
   commPanel: 'comm-panel',
   commander: 'commander',
+  /** Suited pilots standing, by rank: 1..3. */
+  suit: (rank: number) => `suit-hero-${rank}`,
+  portrait: (who: 'pilot' | 'voss') => `portrait-${who}`,
+  titanHull: 'titan-hull',
+  titanWound: 'titan-wound',
+  titanFull: 'titan-full',
+  titanTower: 'titan-tower',
+  stationHull: 'station-hull',
+  stationBay: 'station-bay',
+  traffic: (i: number) => `traffic-${i}`,
   /** Medal for a rank tier, 0..7. */
   medal: (tier: number) => `medal-${tier}`,
   revive: 'revive',
@@ -76,7 +88,8 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   scene.load.image(TEX.menu(1), 'assets/v1/menu_1.jpg');
   for (const layer of [2, 3, 4]) scene.load.image(TEX.menu(layer), `assets/v1/menu_${layer}.png`);
   scene.load.image(TEX.commPanel, 'assets/v1/comm_panel.png');
-  scene.load.image(TEX.commander, 'assets/v1/commander.png');
+  scene.load.image(TEX.commander, 'assets/v2/suit_voss.png');
+  preloadV2(scene);
   for (let t = 0; t < RANK_TIERS.length; t++) scene.load.image(TEX.medal(t), `assets/v1/medal_${t + 1}.png`);
   scene.load.image(TEX.revive, 'assets/v1/revive.png');
   scene.load.image(TEX.statsPanel, 'assets/v1/stats_panel.png');
@@ -91,6 +104,25 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   for (const part of ['head', 'body', 'tail'] as const) scene.load.image(TEX.leviathan(part), `assets/v1/boss_leviathan_${part}.png`);
   scene.load.image(TEX.tech, 'assets/item_alien_tech.png');
   scene.load.image(TEX.capsule, 'assets/item_powerup_capsule.png');
+}
+
+/** Ships seen around the station. */
+export const TRAFFIC = 6;
+
+function preloadV2(scene: Phaser.Scene): void {
+  const load = (key: string, file: string): void => void scene.load.image(key, `assets/v2/${file}`);
+  for (const rank of [1, 2, 3]) load(TEX.suit(rank), `suit_hero_${rank}.png`);
+  load(TEX.portrait('pilot'), 'portrait_hero_1.jpg');
+  load(TEX.portrait('voss'), 'portrait_voss.jpg');
+  load(TEX.titanHull, 'titan_hull.jpg');
+  load(TEX.titanWound, 'titan_wound.png');
+  load(TEX.titanFull, 'titan_full.png');
+  load(TEX.titanTower, 'titan_tower.png');
+  load(TEX.stationHull, 'station_hull.jpg');
+  load(TEX.stationBay, 'station_bay.png');
+  for (let i = 0; i < TRAFFIC; i++) load(TEX.traffic(i), `traffic_${i}.png`);
+  for (const look of ROCK_LOOKS) for (let i = 0; i < PIECES; i++) load(rockTexture(look, i), `${look}_${i}.png`);
+  for (const kind of DEVICE_KINDS) load(deviceTexture(kind), `${kind}.png`);
 }
 
 function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void): void {

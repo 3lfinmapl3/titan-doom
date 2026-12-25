@@ -10,7 +10,7 @@ player, the wingmen and the aliens alike.
 | `sim/systems/hazards.ts` | What they do: knocks, blocked shots, breaking, blasts, wires, wells, turrets |
 | `sim/systems/hazardSense.ts` | How aliens and wingmen steer around them, take cover and shoot pods |
 | `sim/director/HazardDirector.ts` | How much there is, and which devices, in campaign and Endless |
-| `render/HazardRenderer.ts`, `render/hazardTextures.ts` | How they look |
+| `render/HazardRenderer.ts`, `render/hazardTextures.ts` | How they look, and the names of their pictures |
 
 They are on when the World is made with `hazards: true` (`BattleScene`). A story mission sets
 its own territory and devices (`OpeningMission`). The field has its own random numbers, so
@@ -55,8 +55,9 @@ mines. Snipers and healers steer around everything and hide between shots; snipe
 fuel pods next to the player.
 
 ## Art
-Everything is drawn in code for now. A loaded texture named `hazard-<look>-<piece>` or
-`hazard-<device>` replaces the drawn one without a code change.
+Painted: five pieces for each look and one picture per device, named `hazard-<look>-<piece>` and
+`hazard-<device>`. `tools/process-art-v2.ps1` cuts them from the sheets in `ClaudeAssets/art_v2`
+and lightens the dark ones, so they read against space.
 
 ## Backdrops
 Three of the battle paintings have rocks painted into them. `Backdrop` darkens those, so

@@ -6,7 +6,7 @@ in when the fight turns, and survive.
 
 ## Status
 
-v0.15: ACT I of the story, a cutscene and a 7 to 8 minute first mission that adapts to the player. See `docs/` for the design and module notes.
+v0.17: ACT I of the story from the escape over the Titan to the landing at home, with a 7 to 8 minute mission that adapts to the player. See `docs/` for the design and module notes.
 The v0.4 portrait prototype is in [`legacy/`](legacy/).
 
 ## Running it
@@ -22,6 +22,7 @@ npm run android    # web build + debug APK in platform/android/
 
 # after new paintings land in ../art_v1 (strips watermark, crops, resizes into public/assets/v1)
 powershell -ExecutionPolicy Bypass -File tools/process-art.ps1
+powershell -ExecutionPolicy Bypass -File tools/process-art-v2.ps1
 ```
 
 ## Docs

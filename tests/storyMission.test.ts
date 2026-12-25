@@ -7,6 +7,7 @@ import type { ControlIntent } from '../src/sim/types';
 import { World } from '../src/sim/World';
 import { Dialogue, type Line } from '../src/story/Dialogue';
 import { OpeningMission } from '../src/story/OpeningMission';
+import { TOUCHDOWN_AT } from '../src/story/film/LandingFilm';
 import { BOOM_AT, CHASE_SECONDS, OpeningFilm, REVEAL_SECONDS } from '../src/story/OpeningFilm';
 import { OpeningPainter } from '../src/story/OpeningPainter';
 import { CAST, LINE_MAX, blip } from '../src/story/cast';
@@ -124,10 +125,10 @@ describe('opening mission', () => {
     expect(poor.world.stats.kills).toBeLessThan(good.world.stats.kills);
   });
 
-  it('ends in front of the base', () => {
+  it('lands her at the base before it ends', () => {
     const { mission } = fly(4, 'NOVA', willing);
-    expect(mission.home.distance).toBeGreaterThan(300);
-    expect(mission.home.distance).toBeLessThan(1000);
+    expect(mission.landing).toBeGreaterThan(TOUCHDOWN_AT + 1);
+    expect(mission.controls).toEqual({ stick: false, fire: false });
   });
 
   it('brings bigger squadrons to a better pilot', () => {

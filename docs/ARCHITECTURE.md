@@ -82,13 +82,13 @@ tampered or corrupted data.
 | `src/config` | All tuning numbers |
 | `src/core` | EventBus, seeded RNG, math |
 | `src/sim` | World, systems, combat rules, wave builder |
-| `src/story` | Story missions, dialogue, pixel art and cutscene painter |
+| `src/story` | Story missions, dialogue, the films' choreography, pixel art |
 | `src/render` | Sprites, effects, backdrop, generated textures |
 | `src/input` | Joystick, fire button, keyboard, InputHub |
 | `src/ui` | HUD widgets, hangar backdrop, doors, screen helpers, rename keyboard |
 | `src/meta` | Fleet and Store rules, orders, goals, story rewards |
 | `src/audio` | Synthesiser, recorded clips, sound recipes, streamed music, battle sound director |
-| `tools` | Art processing script |
+| `tools` | Art processing scripts |
 | `src/scenes` | Phaser scenes |
 | `src/platform` | Saves, profile, app lifecycle |
 | `tests` | Vitest unit tests (run headless, no Phaser) |

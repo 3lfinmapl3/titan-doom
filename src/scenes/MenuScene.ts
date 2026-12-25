@@ -11,6 +11,7 @@ import { COLORS } from '../config/display';
 import { music } from '../audio/Music';
 import { samples } from '../audio/Samples';
 import { launch as launchSound } from '../audio/sounds';
+import { tierOf } from '../config/ranks';
 import { SHIPS } from '../config/ships';
 import { findShip, readyToFly } from '../meta/fleet';
 import { ahead, closestGoal } from '../meta/goals';
@@ -70,7 +71,7 @@ export class MenuScene extends Phaser.Scene {
 
     this.buildLaunch(data, newcomer);
     this.buildSide(data, newcomer);
-    text(this, 40, height - 24, 'v0.16 TEST  ·  ELFINMAPLE ENTERTAINMENT', 15, COLORS.uiDim).setOrigin(0, 0.5);
+    text(this, 40, height - 24, 'v0.17 TEST  ·  ELFINMAPLE ENTERTAINMENT', 15, COLORS.uiDim).setOrigin(0, 0.5);
 
     if (reveal) {
       this.input.enabled = false;
@@ -103,7 +104,7 @@ export class MenuScene extends Phaser.Scene {
     const p = data.profile;
     const lead = findShip(p, p.lineup.lead);
     const type = lead?.type ?? 'falcon';
-    this.ship = new HangarShip(this, width * 0.47, height * 0.7, type, lead?.tier ?? 0, SHIPS[type].color);
+    this.ship = new HangarShip(this, width * 0.47, height * 0.7, type, lead?.tier ?? 0, SHIPS[type].color, tierOf(p.skill.rank.index));
 
     const w = LAUNCH.width;
     const x = width - w / 2 - 50;

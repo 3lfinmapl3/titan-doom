@@ -8,7 +8,7 @@ import { COLORS, DEPTH } from '../config/display';
 import { COMET, MINE, TURRET, WELL } from '../config/hazards';
 import type { Device, Rock } from '../sim/hazards/HazardField';
 import type { World } from '../sim/World';
-import { ensureDevice, ensureRock } from './hazardTextures';
+import { deviceTexture, rockTexture } from './hazardTextures';
 import { SpritePool } from './SpritePool';
 import { TEX } from './textures';
 
@@ -26,7 +26,7 @@ export class HazardRenderer {
   private readonly offs: (() => void)[];
   private clock = 0;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly world: World) {
+  constructor(scene: Phaser.Scene, private readonly world: World) {
     this.glows = new SpritePool(scene, DEPTH.portals + 1, Phaser.BlendModes.ADD);
     this.bodies = new SpritePool(scene, DEPTH.portals + 2);
     this.lines = scene.add.graphics().setDepth(DEPTH.portals).setBlendMode(Phaser.BlendModes.ADD);
@@ -59,7 +59,7 @@ export class HazardRenderer {
   }
 
   private rock(r: Rock, dt: number): void {
-    const { img } = this.bodies.get(r.id, ensureRock(this.scene, r.look, r.piece));
+    const { img } = this.bodies.get(r.id, rockTexture(r.look, r.piece));
     img.setPosition(r.x, r.y).setRotation(r.angle).setDisplaySize(r.radius * 2.3, r.radius * 2.3);
     if (r.flash > 0) img.setTint(0x4a4a4a).setTintMode(Phaser.TintModes.ADD);
     else {
@@ -87,7 +87,7 @@ export class HazardRenderer {
 
   private device(d: Device): void {
     const size = SIZE[d.kind];
-    const { img, created } = this.bodies.get(d.id, ensureDevice(this.scene, d.kind));
+    const { img, created } = this.bodies.get(d.id, deviceTexture(d.kind));
     if (created) img.setDisplaySize(size, size).setTintMode(Phaser.TintModes.MULTIPLY);
     img.setPosition(d.x, d.y).setRotation(d.kind === 'mine' || d.kind === 'wire' ? d.age * 0.5 : d.angle);
     const { img: glow } = this.glows.get(d.id, TEX.glow);

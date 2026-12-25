@@ -18,7 +18,8 @@
  * `timeScale`-shortened steps every frame, so slowed motion stays fluid.
  */
 import type Phaser from 'phaser';
-import { approach, clamp } from '../core/math';
+import { smooth } from '../core/ease';
+import { approach, clamp, lerp } from '../core/math';
 import type { SimEvents } from '../sim/events';
 import type { World } from '../sim/World';
 
@@ -43,6 +44,7 @@ const LOOK_MAX_X = 170;
 const LOOK_MAX_Y = 95;
 /** Share of zoom given up at full speed. */
 const SPEED_PULL = 0.07;
+const SETTLE_SECONDS = 2.6;
 const FOCUS_RATE = 3.2;
 const ZOOM_IN_RATE = 3.5;
 const ZOOM_OUT_RATE = 2.6;
@@ -74,6 +76,9 @@ export class CameraDirector {
   private killFocus: Target = { x: 0, y: 0 };
   private scale = 1;
   private zoom = 1;
+  /** Easing out of a picture given by `startFrom`: its zoom, and 0..1. */
+  private from = 1;
+  private settled = 1;
   private lookX = 0;
   private lookY = 0;
   private cx: number;
@@ -103,6 +108,14 @@ export class CameraDirector {
   /** Simulation time multiplier for this frame (eased). */
   get timeScale(): number {
     return this.hitStopLeft > 0 ? HIT_STOP_SCALE : this.scale;
+  }
+
+  /** Starts on a picture that is already on screen (ship in the middle, at this zoom) and eases out of it. */
+  startFrom(zoom: number): void {
+    this.from = zoom;
+    this.settled = 0;
+    this.zoom = this.view;
+    this.cy = this.world.player.y + this.lift;
   }
 
   /** Advance timers and the camera by real (unscaled) time. */
@@ -145,8 +158,15 @@ export class CameraDirector {
     const tz = framing ? killZoom : (close ? CLOSE_VIEW_ZOOM : this.view) * pull;
     this.zoom = approach(this.zoom, tz, tz > this.zoom ? ZOOM_IN_RATE : ZOOM_OUT_RATE, dt);
     if (Math.abs(this.zoom - tz) < 0.001) this.zoom = tz;
-    this.camera.setZoom(this.zoom);
-    this.camera.centerOn(this.cx, this.cy);
+    if (this.settled >= 1) {
+      this.camera.setZoom(this.zoom);
+      this.camera.centerOn(this.cx, this.cy);
+      return;
+    }
+    this.settled = Math.min(1, this.settled + dt / SETTLE_SECONDS);
+    const k = smooth(this.settled);
+    this.camera.setZoom(lerp(this.from, this.zoom, k));
+    this.camera.centerOn(lerp(p.x, this.cx, k), lerp(p.y, this.cy, k));
   }
 
   private killCam(e: SimEvents['killCam']): void {
