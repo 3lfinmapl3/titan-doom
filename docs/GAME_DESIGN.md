@@ -271,3 +271,5 @@ around one idea: playing is the easiest thing to do. See [modules/MENUS.md](modu
   home. The cadet's monologue is replaced by a wordless flight.
 - **Helmet lights** follow the visor and show feelings by brightness only.
 - **Comms panel:** the display fills its frame.
+- **New soundtrack** for the hangar, battles, bosses and all of Act I. The first recordings stay
+  as SOUNDTRACK: CLASSIC in Settings.

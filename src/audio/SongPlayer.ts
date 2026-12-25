@@ -19,17 +19,17 @@ interface Deck {
 }
 
 /** Songs are kept as blobs, which can seek even where the host can't serve ranges (Android). */
-const urls = new Map<Song, Promise<string>>();
+const urls = new Map<string, Promise<string>>();
 function urlOf(song: Song): Promise<string> {
-  let p = urls.get(song);
+  const file = `assets/${RECORDINGS[song].file}`;
+  let p = urls.get(file);
   if (!p) {
-    const file = `assets/v1/sfx/${RECORDINGS[song].file}`;
     p = fetch(file).then(async (r) => {
       if (!r.ok) throw new Error(`${file}: ${r.status}`);
       return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }));
     });
-    p.catch(() => urls.delete(song));
-    urls.set(song, p);
+    p.catch(() => urls.delete(file));
+    urls.set(file, p);
   }
   return p;
 }
@@ -44,13 +44,20 @@ export class SongPlayer {
   /** Changes on every start/stop, so a song that finishes downloading late is dropped. */
   private run = 0;
   private starting = false;
+  /** A song loaded and wound to its start, for cues that can't wait. */
+  private ready: { song: Song; el: HTMLAudioElement } | null = null;
+  private wanted: Song | null = null;
 
   /** `level`: loudness of this player's songs on the music bus. */
-  constructor(private list: Playlist, private readonly level: number) {}
+  constructor(private list: Playlist, public level: number) {}
 
   /** The song playing now. */
   get song(): Song | null {
     return this.deck?.turn.song ?? null;
+  }
+
+  get playing(): boolean {
+    return this.timer !== null;
   }
 
   /** Picks the next song and fetches it, so starting never waits for it. */
@@ -59,17 +66,23 @@ export class SongPlayer {
     void urlOf(this.upcoming.song).catch(() => undefined);
   }
 
-  setList(list: Playlist): void {
-    this.list = list;
-    this.skip();
+  /** Loads `song` and winds it to its start, so that it plays the moment it is called for. */
+  prepare(song: Song): void {
+    if (this.ready?.song === song) return;
+    this.ready = null;
+    this.wanted = song;
+    void urlOf(song).then((url) => {
+      if (this.wanted === song) this.ready = { song, el: open(url, RECORDINGS[song].from) };
+    }).catch(() => undefined);
   }
 
-  /** Forgets what was coming up; if playing, blends over to the playlist's next song now. */
-  skip(): void {
+  /** Changes what is played. If playing, goes over to the new list now. */
+  setList(list: Playlist, fadeOut = SWITCH_SECONDS, fadeIn = SWITCH_SECONDS): void {
+    this.list = list;
     this.upcoming = null;
     if (this.timer === null) return;
-    this.release(SWITCH_SECONDS);
-    this.fadeIn = SWITCH_SECONDS;
+    this.release(fadeOut);
+    this.fadeIn = fadeIn;
     this.tick();
   }
 
@@ -111,13 +124,13 @@ export class SongPlayer {
   private async cue(fadeIn: number): Promise<void> {
     const run = this.run;
     const turn = (this.upcoming ??= this.list.next());
+    const ready = this.take(turn);
     this.starting = true;
     try {
       const url = await urlOf(turn.song);
       const ctx = audio.ctx;
       if (run !== this.run || !ctx || this.timer === null) return;
-      const el = new Audio(url);
-      el.currentTime = turn.from;
+      const el = ready ?? open(url, turn.from);
       const src = ctx.createMediaElementSource(el);
       const gain = ctx.createGain();
       gain.gain.value = 0;
@@ -132,6 +145,14 @@ export class SongPlayer {
     } finally {
       if (run === this.run) this.starting = false;
     }
+  }
+
+  /** The prepared element, if it is the one wanted. An element can only be used once. */
+  private take(turn: Turn): HTMLAudioElement | null {
+    const { ready } = this;
+    if (ready?.song !== turn.song || turn.from !== RECORDINGS[turn.song].from) return null;
+    this.ready = null;
+    return ready.el;
   }
 
   /** Fades the current deck out and frees it. */
@@ -150,6 +171,14 @@ export class SongPlayer {
       d.el.load();
     }, seconds * 1000 + 100);
   }
+}
+
+function open(url: string, from: number): HTMLAudioElement {
+  const el = new Audio();
+  el.preload = 'auto';
+  el.src = url;
+  el.currentTime = from;
+  return el;
 }
 
 /** Equal-power fade from wherever the gain is now, so blends keep their loudness. */

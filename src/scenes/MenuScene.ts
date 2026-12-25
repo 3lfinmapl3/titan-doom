@@ -94,7 +94,7 @@ export class MenuScene extends Phaser.Scene {
 
     this.buildLaunch(data, newcomer);
     this.buildSide(data, newcomer);
-    text(this, 40, height - 24, 'v0.18 TEST  ·  ELFINMAPLE ENTERTAINMENT', 15, COLORS.uiDim).setOrigin(0, 0.5);
+    text(this, 40, height - 24, 'v0.18  ·  ELFINMAPLE ENTERTAINMENT', 15, COLORS.uiDim).setOrigin(0, 0.5);
 
     if (reveal) {
       this.input.enabled = false;

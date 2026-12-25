@@ -24,7 +24,7 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
 }
 
 /** One song on repeat. */
-class Repeat implements Playlist {
+export class Repeat implements Playlist {
   constructor(private readonly song: Song) {}
 
   next(): Turn {
@@ -65,11 +65,6 @@ export class Rotation implements Playlist {
 
   next(): Turn {
     return whole(this.order[this.at++ % this.order.length]!);
-  }
-
-  /** Makes `song` the next one; the rotation carries on after it. */
-  cue(song: Song): void {
-    this.at = this.order.indexOf(song);
   }
 }
 

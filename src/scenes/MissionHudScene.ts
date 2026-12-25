@@ -5,7 +5,6 @@
  * the ship's own messages.
  */
 import Phaser from 'phaser';
-import { music } from '../audio/Music';
 import { samples } from '../audio/Samples';
 import { COLORS, FONT, HUD_DEPTH } from '../config/display';
 import { FireButton } from '../input/FireButton';
@@ -216,7 +215,6 @@ export class MissionHudScene extends Phaser.Scene {
     this.tweens.add({
       targets: dark, alpha: 1, duration: DARK_MS, ease: 'Sine.easeIn',
       onComplete: () => {
-        music.play(null);
         this.session.paused = true;
         this.time.delayedCall(900, () => this.showEnd());
       },

@@ -6,16 +6,14 @@
  */
 import Phaser from 'phaser';
 import { FONT } from '../config/display';
+import { ACT_TITLE_SECONDS } from '../story/acts';
 
 const SIZE = 84;
 const PAD = 60;
 const GLOW = '#3dff8a';
-/** Seconds: letters arriving, staying, and dissolving. */
+/** Seconds: letters arriving, and dissolving once the act may begin (ACT_TITLE_SECONDS). */
 const IN = 1.5;
-const HOLD = 2;
 const OUT = 2.4;
-/** From the start until the scene behind may begin. */
-export const ACT_TITLE_SECONDS = IN + HOLD;
 
 export class ActTitle {
   constructor(scene: Phaser.Scene, text: string, depth: number, done: () => void) {

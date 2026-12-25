@@ -6,8 +6,8 @@
 import Phaser from 'phaser';
 import { music } from '../audio/Music';
 import { COLORS } from '../config/display';
-import { ACTS, actTitle } from '../story/acts';
-import { ACT_TITLE_SECONDS, ActTitle } from '../ui/ActTitle';
+import { ACT_TITLE_SECONDS, ACTS, actTitle } from '../story/acts';
+import { ActTitle } from '../ui/ActTitle';
 import { goTo, text, type MenuData } from '../ui/screen';
 import { escapeReel, pixelReel, type Reel } from './reels';
 

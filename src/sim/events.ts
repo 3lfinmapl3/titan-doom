@@ -33,7 +33,7 @@ export interface SimEvents {
   levelStarted: { level: number; waves: number; boss: string | null };
   levelComplete: { level: number };
   breakStarted: { reason: 'boss' | 'start' };
-  bossArrived: { name: string; intro: string };
+  bossArrived: { id: string; name: string; intro: string };
   signalWarning: { secondsLeft: number };
   signalRestored: Record<string, never>;
   shipLost: { id: EntityId; x: number; y: number };

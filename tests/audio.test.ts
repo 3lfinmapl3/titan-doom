@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BossSighting, CriticalCue, shareInView } from '../src/audio/cues';
-import { menuPlaylist, Rotation } from '../src/audio/playlist';
-import { BATTLE_SONGS, RECORDINGS, SONGS } from '../src/config/music';
+import { menuPlaylist, Repeat, Rotation } from '../src/audio/playlist';
+import { BATTLE_SETS, RECORDINGS, SONGS, STORY_CUES } from '../src/config/music';
+import { ACT_TITLE_SECONDS } from '../src/story/acts';
+import { BOOM_AT } from '../src/story/film/EscapeFilm';
 
 describe('critical hull alarm', () => {
   it('sounds once, reminds now and then, and stops when repaired', () => {
@@ -66,11 +68,23 @@ describe('playlists', () => {
     expect(first.size).toBe(SONGS.length);
   });
 
-  it('alternates the battle tracks and lets a boss jump the queue', () => {
-    const r = new Rotation(BATTLE_SONGS, () => 0.99);
+  it('takes the battle tracks in turn, and repeats a boss song', () => {
+    const r = new Rotation(BATTLE_SETS.classic.battle, () => 0.99);
     expect([r.next().song, r.next().song, r.next().song]).toEqual(['evilVsGood', 'titanHullBreak', 'evilVsGood']);
-    r.cue('titanHullBreak');
-    expect(r.next().song).toBe('titanHullBreak');
-    expect(r.next().song).toBe('evilVsGood');
+    const boss = new Repeat('boss');
+    expect([boss.next().song, boss.next().song]).toEqual(['boss', 'boss']);
+  });
+});
+
+describe('recordings', () => {
+  it('are long enough to blend', () => {
+    for (const { from, to } of Object.values(RECORDINGS)) {
+      expect(to - from).toBeGreaterThan(10);
+    }
+  });
+
+  it('break off exactly at the explosion', () => {
+    // The dread falls silent 35 s into its recording.
+    expect(RECORDINGS[STORY_CUES.void.song].from + ACT_TITLE_SECONDS + BOOM_AT).toBeCloseTo(34.95, 1);
   });
 });

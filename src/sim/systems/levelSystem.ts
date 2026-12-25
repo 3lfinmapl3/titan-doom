@@ -127,7 +127,7 @@ export class LevelSystem implements System {
     if (isBossWave && level.boss) {
       const b = BOSSES[level.boss.id as BossId];
       defs = [forgeBoss(b.id, level.boss.tier), ...b.escorts.map((id) => ALIENS[id])].map((d) => scaledDef(d, level.number, rankSteps));
-      world.bus.emit('bossArrived', { name: b.name, intro: b.intro });
+      world.bus.emit('bossArrived', { id: b.id, name: b.name, intro: b.intro });
       world.bus.emit('comm', { text: `BOSS WAVE INCOMING: ${b.name.toUpperCase()}`, priority: 'alert' });
     } else if (world.training) {
       defs = (TRAINING_WAVES[wave.number - 1] ?? []).map((id) => ALIENS[id]);

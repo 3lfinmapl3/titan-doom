@@ -12,7 +12,7 @@ import { uiConfirm } from '../audio/sounds';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
 import { FIRST_STEP } from '../tutorial/steps';
-import { MENU_SONG_LABEL, MENU_SONGS, SOUNDTRACKS } from '../config/music';
+import { MENU_SONG_LABEL, MENU_SONGS, SOUNDTRACK_LABEL, SOUNDTRACKS } from '../config/music';
 import { callsign, cleanName, flightTime } from '../platform/pilot';
 import { defaultProfile } from '../platform/profile';
 import { rankInfo } from '../sim/director/rank';
@@ -106,16 +106,15 @@ export class SettingsScene extends Phaser.Scene {
       this.data_.store.save(p);
       goTo(this, 'menu', this.data_);
     }, { width: 520, height: 70, fontSize: 22 }));
-    const recordings = s.soundtrack === 'recordings';
-    btn(right, 545, `SOUNDTRACK: ${recordings ? 'ORIGINAL' : 'SYNTH'}`, change(() => {
+    btn(right, 545, `SOUNDTRACK: ${SOUNDTRACK_LABEL[s.soundtrack]}`, change(() => {
       s.soundtrack = SOUNDTRACKS[(SOUNDTRACKS.indexOf(s.soundtrack) + 1) % SOUNDTRACKS.length]!;
       music.setSoundtrack(s.soundtrack);
     }), 0xffc21a);
-    if (recordings) btn(right, 635, `MENU MUSIC: ${MENU_SONG_LABEL[s.menuSong]}`, change(() => {
+    if (s.soundtrack === 'classic') btn(right, 635, `MENU MUSIC: ${MENU_SONG_LABEL[s.menuSong]}`, change(() => {
       s.menuSong = MENU_SONGS[(MENU_SONGS.indexOf(s.menuSong) + 1) % MENU_SONGS.length]!;
       music.setMenuSong(s.menuSong);
     }));
-    else items.push(text(this, right, 602, 'Music played by the game itself.', 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
+    else items.push(text(this, right, 602, s.soundtrack === 'score' ? 'Music played by the game itself.' : 'Written for the story, the hangar and battle.', 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
     const { story } = this.data_.profile;
     btn(right, 725, `STORY SCENES: ${story.look === 'pixel' ? 'PIXEL' : 'PAINTED'}`, change(() => {
       story.look = story.look === 'pixel' ? 'painted' : 'pixel';

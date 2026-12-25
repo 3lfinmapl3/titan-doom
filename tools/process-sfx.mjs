@@ -50,6 +50,10 @@ const MP3S = {
   battle_evil_vs_good: 'Game_Play_SOUND_TRACK_EVIL_VS_GOOD.mp3',
   battle_titan_hull_break: 'Game_Play_Titan_Hull_Break.mp3',
 };
+/** The soundtrack, from ClaudeAssets/music_v2. Copied as it is; the game does the cutting (src/config/music.ts). */
+const MUSIC_SOURCE = join(root, '..', 'music_v2');
+const MUSIC_DEST = join(root, 'public', 'assets', 'v2', 'music');
+const MUSIC = ['menu_theme', 'menu_theme_2', 'battle_1', 'battle_2', 'boss', 'a1_dread', 'a1_escape', 'a1_signal', 'a1_hunted', 'a1_home'];
 /** Anything quieter than this share of the peak counts as silence. */
 const SILENCE = 0.012;
 const FADE_IN = 0.004;
@@ -120,6 +124,8 @@ function convert(name, spec) {
 }
 
 mkdirSync(DEST, { recursive: true });
+mkdirSync(MUSIC_DEST, { recursive: true });
 for (const [name, spec] of Object.entries(WAVS)) convert(name, spec);
 for (const [name, from] of Object.entries(MP3S)) copyFileSync(join(SOURCE, from), join(DEST, `${name}.mp3`));
+for (const name of MUSIC) copyFileSync(join(MUSIC_SOURCE, `${name}.mp3`), join(MUSIC_DEST, `${name}.mp3`));
 process.stdout.write('Done.' + '\n');

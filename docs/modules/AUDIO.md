@@ -2,7 +2,7 @@
 
 Weapons, deaths, small UI ticks and the synth score are synthesised at
 runtime. The big moments and the game's soundtrack are recordings in
-`public/assets/v1/sfx`. Everything goes through
+`public/assets/v1/sfx` and `public/assets/v2/music`. Everything goes through
 the same two buses, so the volume settings cover both.
 
 | File | Job |
@@ -12,7 +12,7 @@ the same two buses, so the volume settings cover both.
 | `sounds.ts` | One function per thing that can happen (`waveIncoming()`, `doorClose(ms)`, `uiDeny()`...). Callers never know whether it is a recording or a synth recipe. Recordings have a synth fallback. |
 | `SongPlayer.ts`, `playlist.ts` | Streams recordings from a playlist and blends between them. |
 | `score/` | The synth score: `theory.ts` (notes, chords), `arrange.ts` (notation, bars to notes), `songs.ts` (the music), `Synth.ts` (instruments), `ScorePlayer.ts` (live playback). |
-| `Music.ts` | `music.play(track)`: `menu`, `battle`, `boss` or a story scene. Changes cross-fade. Knows which soundtrack is on; nobody else needs to. |
+| `Music.ts` | `music.play(track)`: `menu`, `battle`, `boss`, `titan` or a story scene. Changes cross-fade. Knows which soundtrack is on; nobody else needs to. |
 | `Ambience.ts` | The hum of the ship under a story mission. It comes forward when the music stops. |
 | `BattleAudio.ts`, `cues.ts` | Turns World events into sounds, runs the engine hum, and decides when the hull alarm and the boss sounds fire. |
 
@@ -65,18 +65,27 @@ boss songs are as loud as the recordings (about -18 dB RMS before the volume set
 story scenes 2 to 6 dB quieter. Busy sections take about 5% of one desktop CPU core.
 
 ## Recordings
-Used when Settings > SOUNDTRACK is ORIGINAL, the default. The story uses the synth score until its own recordings arrive; `ClaudeAssets/music_v2/PROMPTS.md` describes them.
+Settings > SOUNDTRACK has three choices: NEW (`recordings`, the default: menu, battle and story
+from `ClaudeAssets/music_v2`), CLASSIC (the first recordings; the story uses the synth score)
+and SYNTH. The TITAN keeps *Titan Hull Break*, and the victory and defeat stings their older
+sounds, until better recordings arrive.
 `config/music.ts` lists every recording with where it starts and where it hands
 over. Songs are streamed through media elements, because decoded they would
 take about 60 MB of memory each, and the next one is fetched while the current
 one plays.
 
-- **Menu:** the choice in Settings (`menuSong`). RANDOM MIX shuffles the five
+- **Menu:** the two hangar themes in turn. CLASSIC has a choice of its own in Settings
+  (`menuSong`): RANDOM MIX shuffles the five
   songs on every start, plays about 45 seconds of each and picks each up where
   it was left. A single song blends into its own beginning.
-- **Battle:** the two battle tracks in turn, starting with a random one, without
-  their quiet openings.
-- **Boss:** blends over to *Titan Hull Break* when the boss arrives.
+- **Battle:** the battle tracks in turn, starting with a random one, without quiet
+  openings. `battle_1` falls almost silent for 14 seconds, so it is played as two pieces.
+- **Boss:** blends over to `boss` (*Titan Hull Break* for the TITAN) and repeats it until the
+  level ends.
+- **Story:** `STORY_CUES` gives each scene its song, loudness and blends. `a1_dread` starts so
+  that it breaks off at the explosion, where `a1_escape` begins with its impact; the chase
+  jumps to where that recording's drums begin. Cues that can't wait are loaded ahead
+  (`SongPlayer.prepare`). The homecoming plays on through the debrief.
 
 ## Balance
 Effects have their own compressor, so a wild fight can't bury the music or push
@@ -87,7 +96,8 @@ about level with the loudest moments of a normal fight (around -23 dB RMS).
 ## Preparing recordings
 `node tools/process-sfx.mjs` reads `ClaudeAssets/art_v1/sfx`, trims silence,
 adds short fades, evens out loudness and writes 16-bit WAV. MP3s are copied.
-To add one: list it there, add it to `CLIPS`, then add a function to `sounds.ts`.
+The soundtrack is copied from `ClaudeAssets/music_v2` by the same tool; the cutting points are in
+`config/music.ts`. To add a clip: list it there, add it to `CLIPS`, then add a function to `sounds.ts`.
 
 ## Rules
 - **Unlock:** browsers allow audio only after a tap, so the studio card ends on
