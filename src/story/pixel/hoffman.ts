@@ -1,5 +1,5 @@
 /** Cmdr. Hoffman: a 96x96 bust for the comms panel. */
-import { PixelGrid, type Point, type Ramp } from './PixelGrid';
+import { pixels, type MakeGrid, type PixelGrid, type Point, type Ramp } from './PixelGrid';
 
 export type Mood = 'stern' | 'grief' | 'alert';
 export interface Face {
@@ -19,8 +19,8 @@ const INK = 0x07070f;
 
 const flip = (points: readonly Point[]): Point[] => points.map(([x, y]) => [95 - x, y]);
 
-export function drawHoffman({ mood, mouth, blink }: Face): PixelGrid {
-  const g = new PixelGrid(BUST, BUST);
+export function drawHoffman({ mood, mouth, blink }: Face, make: MakeGrid = pixels): PixelGrid {
+  const g = make(BUST, BUST);
   const both = (points: readonly Point[], ramp: Ramp): void => {
     g.poly(points, ramp);
     g.poly(flip(points), ramp, (u, v) => 0.36 - u * 0.15 - v * 0.25);

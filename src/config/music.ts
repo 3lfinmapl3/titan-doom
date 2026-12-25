@@ -1,4 +1,8 @@
-/** The soundtrack: every recording, where it should start and hand over, and the menu's song choices. */
+/** The two soundtracks, every recording, where it should start and hand over, and the menu's song choices. */
+
+/** The original score (src/audio/score), or the recordings below. */
+export type Soundtrack = 'score' | 'recordings';
+export const SOUNDTRACKS: readonly Soundtrack[] = ['score', 'recordings'];
 
 interface Recording {
   file: string;

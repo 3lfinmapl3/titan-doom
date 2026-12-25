@@ -19,6 +19,14 @@ export class PixelTexture {
   }
 }
 
+/** A permanent, smooth-scaled texture of a grid (the painted look). */
+export function gridTexture(scene: Phaser.Scene, key: string, g: PixelGrid): void {
+  const tex = scene.textures.createCanvas(key, g.width, g.height);
+  if (!tex) return;
+  tex.context.putImageData(new ImageData(g.data, g.width, g.height), 0, 0);
+  tex.refresh();
+}
+
 export interface Reduction {
   width: number;
   height: number;

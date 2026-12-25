@@ -1,6 +1,6 @@
 /** The player's cadet: a helmeted 96x96 bust for the comms panel. The face stays hidden, so it can be anyone. */
 import { BUST } from './hoffman';
-import { PixelGrid, type Ramp } from './PixelGrid';
+import { pixels, type MakeGrid, type PixelGrid, type Ramp } from './PixelGrid';
 
 const SHELL: Ramp = [0x1a2029, 0x36404d, 0x5b6876, 0x8d9aa6, 0xc3cdd4, 0xf0f5f7];
 const SUIT: Ramp = [0x0a0f17, 0x141d2a, 0x22303f, 0x354759, 0x51677a];
@@ -9,8 +9,8 @@ const CYAN = 0x38e8ff;
 const INK = 0x07070f;
 
 /** `light` 0..1 slides a reflection across the visor. */
-export function drawPilot(light: number): PixelGrid {
-  const g = new PixelGrid(BUST, BUST);
+export function drawPilot(light: number, make: MakeGrid = pixels): PixelGrid {
+  const g = make(BUST, BUST);
   // Flight suit, collar ring and harness.
   g.poly([[4, 96], [7, 84], [20, 77], [38, 72], [57, 72], [75, 77], [88, 84], [91, 96]], SUIT);
   g.poly([[24, 76], [31, 74], [40, 96], [31, 96]], SHELL, () => 0.25);

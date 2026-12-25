@@ -59,7 +59,7 @@ export class MissionHudScene extends Phaser.Scene {
     this.fire.setEnabled(false);
     input.add(this.joystick);
     input.add(this.fire);
-    this.comm = new StoryComm(this, session.mission.dialogue, () => callsign(session.profile.pilot), HUD_DEPTH.panels);
+    this.comm = new StoryComm(this, session.mission.dialogue, () => callsign(session.profile.pilot), HUD_DEPTH.panels, session.profile.story.look);
     this.hint = new StoryHint(this, HUD_DEPTH.controls + 5);
 
     this.pauseBtn = this.add.text(0, 0, 'II', { fontFamily: FONT, fontSize: '44px', color: COLORS.uiText })
@@ -175,6 +175,7 @@ export class MissionHudScene extends Phaser.Scene {
     doors.close(420, () => {
       this.session.paused = true;
       this.showCard();
+      music.play('home');
       doors.open(900, 500, () => (this.input.enabled = true));
     });
   }

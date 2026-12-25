@@ -64,7 +64,8 @@ function shoot(world: World, s: Ship, w: WeaponDef, m: ShotMods, angle: number, 
   world.spawnProjectile({
     team: 'hero', ownerId: s.id, kind: w.kind, x: at.x, y: at.y,
     vx: Math.cos(angle) * speed + s.vx * 0.3, vy: Math.sin(angle) * speed + s.vy * 0.3,
-    life: w.lifetime, radius: w.size * m.size, damage: w.damage * m.damage * (crit ? 2 : 1),
+    // The story shows the ship alone in open space: its shots fly on out of the picture.
+    life: w.lifetime * (world.scripted ? 1.7 : 1), radius: w.size * m.size, damage: w.damage * m.damage * (crit ? 2 : 1),
     pierceLeft: w.pierce ?? 0, homing: w.homing ?? 0, targetId: s.targetId,
     splash: m.splash, chain: w.chain ?? 0, chainRange: w.chainRange ?? 0,
     knockback: w.knockback * (crit ? 1.8 : 1), spin: w.spin, stagger: crit ? 0.6 : w.stagger,

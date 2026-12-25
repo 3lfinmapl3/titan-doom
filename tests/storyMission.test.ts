@@ -6,7 +6,8 @@ import type { ControlIntent } from '../src/sim/types';
 import { World } from '../src/sim/World';
 import { Dialogue, type Line } from '../src/story/Dialogue';
 import { OpeningMission } from '../src/story/OpeningMission';
-import { BOOM_AT, CHASE_SECONDS, OpeningPainter, REVEAL_SECONDS } from '../src/story/OpeningPainter';
+import { BOOM_AT, CHASE_SECONDS, OpeningFilm, REVEAL_SECONDS } from '../src/story/OpeningFilm';
+import { OpeningPainter } from '../src/story/OpeningPainter';
 import { commColumns, commRows } from '../src/story/pixel/commPanel';
 import { drawText, wrapText } from '../src/story/pixel/font';
 import { PixelGrid } from '../src/story/pixel/PixelGrid';
@@ -168,6 +169,36 @@ describe('opening cutscene', () => {
     }
     for (const t of [0, 3, CHASE_SECONDS - 0.05]) expect(p.chase(t).filled(210, 135)).toBe(true);
   });
+
+  it('lets every alien bolt fly right out of the picture', () => {
+    const film = new OpeningFilm(600);
+    let before = film.shots(0);
+    let left = 0;
+    for (let t = 0; t < CHASE_SECONDS; t += 1 / 120) {
+      const now = film.shots(t);
+      // Bolts leave the list oldest first.
+      if (now[0] && before[0] && now[0].size < before[0].size) {
+        const [x, y] = before[0].head;
+        expect(x < 0 || x > 600 || y < 0 || y > 270, `${x},${y}`).toBe(true);
+        left++;
+      }
+      before = now;
+    }
+    expect(left).toBeGreaterThan(10);
+  });
+
+  it('throws the Falcon clear without jumps, and flies it out of the picture', () => {
+    const film = new OpeningFilm(600);
+    let last = film.falcon(0.3)!;
+    for (let a = 0.3; a < REVEAL_SECONDS - BOOM_AT; a += 1 / 60) {
+      const p = film.falcon(a)!;
+      expect(Math.hypot(p.x - last.x, p.y - last.y)).toBeLessThan(18);
+      expect(Math.abs(p.heading - last.heading)).toBeLessThan(0.15);
+      last = p;
+    }
+    expect(last.x - 40 * last.scale).toBeGreaterThan(600);
+    expect(last.thrust).toBe(1);
+  });
 });
 
 describe('story progress', () => {
@@ -183,7 +214,7 @@ describe('story progress', () => {
     const { story: _s, ...old } = { ...defaultProfile(), exp: 900, bestLevel: 6, level: 6 };
     expect(isProfile(old)).toBe(false);
     const p = repairProfile(old);
-    expect(p.story).toEqual({ completed: 0, openingSeen: false });
+    expect(p.story).toEqual({ completed: 0, openingSeen: false, look: 'pixel' });
     expect([p.exp, p.level, p.pilot.id]).toEqual([900, 6, old.pilot.id]);
     expect(isNewcomer(p)).toBe(false);
   });

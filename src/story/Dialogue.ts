@@ -1,5 +1,6 @@
 /**
- * Plays lines of dialogue one after another: each types itself out, stays long
+ * Plays lines of dialogue one after another: each types itself out at the pace of
+ * speech, with a breath at commas and a pause between sentences, then stays long
  * enough to be read, then makes room for the next. A tap finishes the typing,
  * a second tap moves on.
  */
@@ -11,9 +12,22 @@ export interface Line {
   layout: CommLayout;
 }
 
-const TYPE_RATE = 32;
-const HOLD_BASE = 1.3;
-const HOLD_PER_CHAR = 0.028;
+const TYPE_RATE = 34;
+const PAUSE: Readonly<Record<string, number>> = { ',': 0.16, '.': 0.42, '!': 0.38, '?': 0.42 };
+const HOLD_BASE = 1.2;
+const HOLD_PER_CHAR = 0.02;
+
+/** Seconds at which each character of a line has been said. */
+export function speech(text: string): number[] {
+  let t = 0;
+  return Array.from(text, (ch, i) => {
+    t += 1 / TYPE_RATE;
+    const said = t;
+    // Only between words: not after the last one, and once for "...".
+    if (text[i + 1] === ' ') t += PAUSE[ch] ?? 0;
+    return said;
+  });
+}
 
 export class Dialogue {
   private readonly queue: Line[] = [];
@@ -21,6 +35,7 @@ export class Dialogue {
   /** Seconds the current line has been open. */
   age = 0;
   private skipped = false;
+  private timing: number[] = [];
 
   /** Puts a line in the queue; returns a check for "everything so far has been said". */
   say(line: Line): () => boolean {
@@ -34,7 +49,9 @@ export class Dialogue {
 
   get shown(): number {
     if (!this.current) return 0;
-    return this.skipped ? this.current.text.length : Math.min(this.current.text.length, Math.floor(this.age * TYPE_RATE));
+    if (this.skipped) return this.current.text.length;
+    const next = this.timing.findIndex((at) => at > this.age);
+    return next < 0 ? this.current.text.length : next;
   }
 
   tap(): void {
@@ -47,11 +64,12 @@ export class Dialogue {
     if (this.current) {
       this.age += dt;
       const n = this.current.text.length;
-      if (this.age > n / TYPE_RATE + HOLD_BASE + n * HOLD_PER_CHAR) this.current = null;
+      if (this.age > this.timing[n - 1]! + HOLD_BASE + n * HOLD_PER_CHAR) this.current = null;
     }
     if (!this.current && this.queue.length > 0) {
       this.current = this.queue.shift()!;
       this.age = 0;
+      this.timing = speech(this.current.text);
       this.skipped = false;
     }
   }

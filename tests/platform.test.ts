@@ -96,7 +96,7 @@ describe('profile validation and migration', () => {
 
   it('v4 -> v5: ranks start over, ships and money stay', () => {
     const { rank: _r, ...oldSkill } = newSkillRecord();
-    const { closeView: _c, menuSong: _m, ...settings } = defaultProfile().settings;
+    const { closeView: _c, menuSong: _m, soundtrack: _s, ...settings } = defaultProfile().settings;
     const v4 = { ...withShip(), exp: 500, tech: 9, settings, tutorial: { step: 'done', squadLesson: true },
       skill: { ...oldSkill, rating: 1400, rankIndex: 9, demoteCount: 0, promoProtectLevels: 1 } };
     const p = migrate(4, v4);
@@ -249,5 +249,18 @@ describe('EventBus', () => {
     off();
     bus.emit('ping', 2);
     expect(got).toEqual([1]);
+  });
+});
+
+describe('settings added in v0.14', () => {
+  it('are filled in on older saves, which keep everything else', () => {
+    const p = defaultProfile();
+    const { soundtrack: _s, ...settings } = p.settings;
+    const old = { ...p, tech: 9, settings: { ...settings, sfxVolume: 3 }, story: { completed: 1, openingSeen: true } };
+    const got = repairProfile(old);
+    expect(isProfile(got)).toBe(true);
+    expect(got.settings).toMatchObject({ soundtrack: 'score', sfxVolume: 3 });
+    expect(got.story).toEqual({ completed: 1, openingSeen: true, look: 'pixel' });
+    expect(got.tech).toBe(9);
   });
 });

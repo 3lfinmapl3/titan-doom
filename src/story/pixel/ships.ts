@@ -1,5 +1,5 @@
 /** Front views of the ships that chase or flee towards the camera. */
-import { PixelGrid, type Point, type Ramp } from './PixelGrid';
+import { pixels, type MakeGrid, type PixelGrid, type Point, type Ramp } from './PixelGrid';
 
 const STEEL: Ramp = [0x10151d, 0x222b36, 0x3a4654, 0x596878, 0x8495a3, 0xb9c8d1];
 const GLASS: Ramp = [0x07303f, 0x0d5a70, 0x1c91a6, 0x5cd3dc, 0xd8ffff];
@@ -8,8 +8,8 @@ const GLOW: Ramp = [0x5a0712, 0xa80f1f, 0xf0283a, 0xff7a6b, 0xffe3d0];
 const INK = 0x05060b;
 
 /** The Falcon from the front, 132x64. Drawn as a left half and mirrored. */
-export function drawFalconFront(): PixelGrid {
-  const g = new PixelGrid(132, 64);
+export function drawFalconFront(make: MakeGrid = pixels): PixelGrid {
+  const g = make(132, 64);
   const top = (points: readonly Point[], base: number): void => void g.poly(points, STEEL, (u, v) => base + u * 0.12 - v * 0.3);
   // Canted tail fin.
   top([[46, 3], [51, 4], [62, 27], [55, 30]], 0.5);
@@ -43,8 +43,8 @@ export function drawFalconFront(): PixelGrid {
 }
 
 /** A Stinger from the front, 84x64. `spin` flips the rotor blades. */
-export function drawStingerFront(spin: 0 | 1): PixelGrid {
-  const g = new PixelGrid(84, 64);
+export function drawStingerFront(spin: 0 | 1, make: MakeGrid = pixels): PixelGrid {
+  const g = make(84, 64);
   const rotor = (cx: number, cy: number, rx: number, ry: number): void => {
     g.ellipse(cx, cy, rx, ry, SHELL, (_u, v) => 0.85 - v * 0.4);
     g.ellipse(cx, cy, rx - 2, ry - 1.5, GLOW, () => 0.12);

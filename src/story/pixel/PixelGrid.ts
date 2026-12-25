@@ -19,6 +19,10 @@ export const lit: Shade = (u, v) => 0.5 - u * 0.28 - v * 0.3;
 /** A rounded form lit from the upper left. */
 export const round: Shade = (u, v) => 0.95 - Math.hypot(u + 0.35, v + 0.4) * 0.62;
 
+/** Makes the surface a drawing goes on: pixels by default, or SmoothGrid for the painted look. */
+export type MakeGrid = (width: number, height: number) => PixelGrid;
+export const pixels: MakeGrid = (w, h) => new PixelGrid(w, h);
+
 export class PixelGrid {
   /** RGBA bytes, row by row. */
   readonly data: Uint8ClampedArray<ArrayBuffer>;
@@ -72,8 +76,10 @@ export class PixelGrid {
     return this;
   }
 
-  /** Draws another grid centred on a point, scaled, turned (radians) or slanted (rows shift by `slant` per column). */
-  stamp(src: PixelGrid, cx: number, cy: number, { scale = 1, angle = 0, slant = 0 } = {}): this {
+  /**
+   * Draws another grid centred on a point, scaled, turned (radians) slanted (rows shift by
+   * `slant` per column) or narrowed across its own width (`squash`, for a rolling ship). */
+  stamp(src: PixelGrid, cx: number, cy: number, { scale = 1, angle = 0, slant = 0, squash = 1 } = {}): this {
     const cos = Math.cos(angle) / scale;
     const sin = Math.sin(angle) / scale;
     const reach = Math.ceil((Math.hypot(src.width, src.height) / 2) * scale) + 1;
@@ -82,7 +88,7 @@ export class PixelGrid {
     for (let y = Math.max(-reach, -oy); y <= reach && oy + y < this.height; y++) {
       for (let x = Math.max(-reach, -ox); x <= reach && ox + x < this.width; x++) {
         const v = y - Math.round(x * slant);
-        const sx = Math.floor(x * cos + v * sin + src.width / 2);
+        const sx = Math.floor((x * cos + v * sin) / squash + src.width / 2);
         const sy = Math.floor(v * cos - x * sin + src.height / 2);
         if (sx < 0 || sy < 0 || sx >= src.width || sy >= src.height) continue;
         const w = src.words[sy * src.width + sx]!;
@@ -130,6 +136,19 @@ export class PixelGrid {
     return this;
   }
 
+  /** Tears a hole with a glowing rim. */
+  hole(cx: number, cy: number, radius: number, glow: Ramp): this {
+    const reach = radius + 10;
+    for (let y = Math.floor(cy - reach); y <= cy + reach; y++) {
+      for (let x = Math.floor(cx - reach); x <= cx + reach; x++) {
+        const d = Math.hypot(x - cx, (y - cy) * 1.25) + (bayer(x * 3, y * 5) - 0.5) * 9;
+        if (d < radius) this.erase(x, y);
+        else if (d < radius + 4 && this.filled(x, y)) this.set(x, y, glow[d < radius + 2 ? 4 : 2]!);
+      }
+    }
+    return this;
+  }
+
   /** One-pixel outline around everything drawn so far. */
   outline(color: number): this {
     const edge: Point[] = [];
@@ -142,7 +161,7 @@ export class PixelGrid {
     return this;
   }
 
-  private region(x0: number, y0: number, x1: number, y1: number, hit: (x: number, y: number) => boolean, ramp: Ramp, shade: Shade, dither: number): this {
+  protected region(x0: number, y0: number, x1: number, y1: number, hit: (x: number, y: number) => boolean, ramp: Ramp, shade: Shade, dither: number): this {
     const w = Math.max(1, x1 - x0);
     const h = Math.max(1, y1 - y0);
     for (let y = Math.floor(y0); y <= y1; y++) {
@@ -159,7 +178,7 @@ export class PixelGrid {
 /** 0xRRGGBB as a little-endian RGBA pixel (every platform the game runs on). */
 const word = (color: number): number => (0xff000000 | ((color & 255) << 16) | (color & 0xff00) | (color >> 16)) >>> 0;
 
-function inside(points: readonly Point[], x: number, y: number): boolean {
+export function inside(points: readonly Point[], x: number, y: number): boolean {
   let hit = false;
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
     const [xi, yi] = points[i]!;

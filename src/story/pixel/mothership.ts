@@ -3,15 +3,15 @@
  * the TITAN on purpose: the player meets its shape long before its name.
  */
 import { Rng } from '../../core/rng';
-import { PixelGrid, bayer, type Ramp } from './PixelGrid';
+import { pixels, type MakeGrid, type PixelGrid, type Ramp } from './PixelGrid';
 
 export const MOTHERSHIP = { width: 380, height: 210, core: { x: 190, y: 108 }, unit: { x: 292, y: 136 } } as const;
 
 const HULL: Ramp = [0x05050b, 0x0c0c16, 0x171624, 0x262436, 0x3b364d, 0x5b5370];
 const GLOW: Ramp = [0x3a0511, 0x7d0a1a, 0xc9182c, 0xff4a46, 0xffb08a, 0xfff2d8];
 
-export function drawMothership(damaged: boolean, seed = 7): PixelGrid {
-  const g = new PixelGrid(MOTHERSHIP.width, MOTHERSHIP.height);
+export function drawMothership(damaged: boolean, make: MakeGrid = pixels, seed = 7): PixelGrid {
+  const g = make(MOTHERSHIP.width, MOTHERSHIP.height);
   const rng = new Rng(seed);
   const { x: cx, y: cy } = MOTHERSHIP.core;
 
@@ -86,17 +86,12 @@ export function drawMothership(damaged: boolean, seed = 7): PixelGrid {
     g.poly([[x - 16, uy - 4], [x + 15, uy - 5], [x + 13, uy + 6], [x - 14, uy + 7]], GLOW, (u, v) => 0.3 + v * 0.2 - Math.abs(u) * 0.1);
     g.line(x - 6, uy - 4, x - 6, uy + 6, HULL[1]!).line(x + 5, uy - 4, x + 5, uy + 6, HULL[1]!);
   }
-  if (damaged) {
-    for (let y = uy - 17; y <= uy + 17; y++) {
-      for (let x = ux - 14; x <= ux + 30; x++) {
-        const d = Math.hypot(x - ux - 8, (y - uy) * 1.25) + (bayer(x * 3, y * 5) - 0.5) * 9;
-        if (d < 14) g.erase(x, y);
-        else if (d < 18 && g.filled(x, y)) g.set(x, y, GLOW[d < 16 ? 4 : 2]!);
-      }
-    }
-  }
-  return g.outline(0x020207);
+  g.outline(0x020207);
+  return damaged ? blowUnit(g) : g;
 }
+
+/** Tears the right-hand unit open. */
+export const blowUnit = (g: PixelGrid): PixelGrid => g.hole(MOTHERSHIP.unit.x + 8, MOTHERSHIP.unit.y, 14, GLOW);
 
 function round3(u: number, v: number): number {
   return 1 - Math.hypot(u, v) * 0.7;

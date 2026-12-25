@@ -13,7 +13,7 @@ import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
 import { MenuTutor } from '../tutorial/MenuTutor';
 import { FIRST_STEP } from '../tutorial/steps';
-import { MENU_SONG_LABEL, MENU_SONGS } from '../config/music';
+import { MENU_SONG_LABEL, MENU_SONGS, SOUNDTRACKS } from '../config/music';
 import { callsign, cleanName, flightTime } from '../platform/pilot';
 import { defaultProfile } from '../platform/profile';
 import { rankInfo } from '../sim/director/rank';
@@ -100,20 +100,29 @@ export class SettingsScene extends Phaser.Scene {
       items.push(bar);
       items.push(new MetalButton(this, right + 200, y, '+', change(() => set(Math.min(10, get() + 1))), { width: 110, height: 70, fontSize: 36 }));
     };
-    volume(320, 'EFFECTS', () => s.sfxVolume, (v) => (s.sfxVolume = v));
-    volume(460, 'MUSIC', () => s.musicVolume, (v) => (s.musicVolume = v));
+    volume(310, 'EFFECTS', () => s.sfxVolume, (v) => (s.sfxVolume = v));
+    volume(435, 'MUSIC', () => s.musicVolume, (v) => (s.musicVolume = v));
     items.push(new MetalButton(this, pilotX, 795, 'REPLAY TUTORIAL', () => {
       const p = this.data_.profile;
       p.tutorial = { step: FIRST_STEP, squadLesson: false };
       this.data_.store.save(p);
       goTo(this, 'menu', this.data_);
     }, { width: 520, height: 70, fontSize: 22 }));
-    btn(right, 585, `MENU MUSIC: ${MENU_SONG_LABEL[s.menuSong]}`, change(() => {
+    const recordings = s.soundtrack === 'recordings';
+    btn(right, 545, `SOUNDTRACK: ${recordings ? 'RECORDINGS' : 'ORIGINAL SCORE'}`, change(() => {
+      s.soundtrack = SOUNDTRACKS[(SOUNDTRACKS.indexOf(s.soundtrack) + 1) % SOUNDTRACKS.length]!;
+      music.setSoundtrack(s.soundtrack);
+    }), 0xffc21a);
+    if (recordings) btn(right, 635, `MENU MUSIC: ${MENU_SONG_LABEL[s.menuSong]}`, change(() => {
       s.menuSong = MENU_SONGS[(MENU_SONGS.indexOf(s.menuSong) + 1) % MENU_SONGS.length]!;
       music.setMenuSong(s.menuSong);
+    }));
+    else items.push(text(this, right, 602, 'Written for this game. The story always uses it.', 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
+    const { story } = this.data_.profile;
+    btn(right, 725, `STORY SCENES: ${story.look === 'pixel' ? 'PIXEL' : 'PAINTED'}`, change(() => {
+      story.look = story.look === 'pixel' ? 'painted' : 'pixel';
     }), 0xffc21a);
-    const songNote = s.menuSong === 'mix' ? 'All five songs in a random order, about 45 seconds each.' : 'Plays this song on repeat.';
-    items.push(text(this, right, 635, songNote, 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
+    items.push(text(this, right, 782, 'Replay them from STORY in the menu.', 17, COLORS.uiDim).setOrigin(0.5, 0));
     this.buildPilot(pilotX, items);
     this.ui = this.add.container(0, 0, items);
   }
@@ -163,6 +172,7 @@ export class SettingsScene extends Phaser.Scene {
     store.save(profile);
     audio.setVolumes(profile.settings.sfxVolume, profile.settings.musicVolume);
     music.setMenuSong(profile.settings.menuSong);
+    music.setSoundtrack(profile.settings.soundtrack);
     music.play(null);
     this.input.enabled = false;
     this.cameras.main.fadeOut(900, 0, 0, 0);

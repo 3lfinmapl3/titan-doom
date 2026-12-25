@@ -23,6 +23,7 @@ export class BootScene extends Phaser.Scene {
     const profile = store.load();
     store.save(profile); // a new pilot's ID, or an older save in today's format
     audio.setVolumes(profile.settings.sfxVolume, profile.settings.musicVolume);
+    music.setSoundtrack(profile.settings.soundtrack);
     music.setMenuSong(profile.settings.menuSong);
     // WebViews may allow audio straight away; browsers wait for the first tap.
     audio.unlock();

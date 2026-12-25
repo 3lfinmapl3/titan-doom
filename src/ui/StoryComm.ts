@@ -4,16 +4,16 @@
  */
 import Phaser from 'phaser';
 import { radio, typeTick } from '../audio/sounds';
-import { PixelTexture } from '../render/pixelTexture';
 import type { Dialogue, Line } from '../story/Dialogue';
-import { COMM_SHAPE, drawComm, type CommLayout } from '../story/pixel/commPanel';
+import type { StoryLook } from '../platform/profile';
+import type { CommLayout } from '../story/pixel/commPanel';
+import { PaintedComm, PixelComm, commSize, type CommSkin } from './commSkins';
 
-const PIXEL: Readonly<Record<CommLayout, number>> = { call: 4, field: 3 };
 const REDRAW = 1 / 15;
 const OPEN_SECONDS = 0.16;
 
 export class StoryComm {
-  private readonly panels: Record<CommLayout, { tex: PixelTexture; image: Phaser.GameObjects.Image }>;
+  private readonly panels: Record<CommLayout, CommSkin>;
   private shownLine: Line | null = null;
   private openness = 0;
   private layoutNow: CommLayout = 'call';
@@ -22,20 +22,21 @@ export class StoryComm {
   private typed = 0;
   private visible = true;
 
-  constructor(scene: Phaser.Scene, private readonly dialogue: Dialogue, private readonly pilotName: () => string, depth: number) {
-    const make = (layout: CommLayout) => {
-      const { width, height } = COMM_SHAPE[layout];
-      const tex = new PixelTexture(scene, `story-comm-${layout}`, width, height);
-      const image = scene.add.image(0, 0, tex.key).setDepth(depth).setScale(PIXEL[layout]).setVisible(false).setInteractive();
-      image.on('pointerdown', () => dialogue.tap());
-      return { tex, image };
+  constructor(scene: Phaser.Scene, private readonly dialogue: Dialogue, private readonly pilotName: () => string, depth: number, look: StoryLook) {
+    const make = (layout: CommLayout): CommSkin => {
+      const skin = look === 'painted' ? new PaintedComm(scene, layout) : new PixelComm(scene, layout);
+      const { width, height } = commSize(layout);
+      const touch = scene.add.zone(0, 0, width, height).setInteractive();
+      touch.on('pointerdown', () => dialogue.tap());
+      skin.root.add(touch).setDepth(depth).setVisible(false);
+      return skin;
     };
     this.panels = { call: make('call'), field: make('field') };
   }
 
   layout(width: number, height: number): void {
-    this.panels.call.image.setPosition(width / 2, height - 56 - (COMM_SHAPE.call.height * PIXEL.call) / 2);
-    this.panels.field.image.setPosition(width / 2, 28 + (COMM_SHAPE.field.height * PIXEL.field) / 2);
+    this.panels.call.root.setPosition(width / 2, height - 56 - commSize('call').height / 2);
+    this.panels.field.root.setPosition(width / 2, 28 + commSize('field').height / 2);
   }
 
   setVisible(on: boolean): void {
@@ -57,10 +58,10 @@ export class StoryComm {
     this.openness = Phaser.Math.Clamp(this.openness + (line && this.visible ? dt : -dt) / OPEN_SECONDS, 0, 1);
 
     for (const key of ['call', 'field'] as const) {
-      const { image } = this.panels[key];
+      const { root } = this.panels[key];
       const on = key === this.layoutNow && this.openness > 0;
-      image.setVisible(on);
-      if (on) image.setScale(PIXEL[key], PIXEL[key] * this.openness);
+      root.setVisible(on);
+      if (on) root.setScale(1, this.openness);
     }
     if (!line) return;
     const shown = this.dialogue.shown;
@@ -71,9 +72,9 @@ export class StoryComm {
     this.redraw -= dt;
     if (this.redraw > 0) return;
     this.redraw = REDRAW;
-    this.panels[line.layout].tex.show(drawComm({
+    this.panels[line.layout].draw({
       layout: line.layout, speaker: line.speaker, name: line.speaker.who === 'hoffman' ? 'CMDR. HOFFMAN' : this.pilotName(),
       text: line.text, shown, age: this.dialogue.age, clock: this.clock,
-    }));
+    });
   }
 }

@@ -6,7 +6,7 @@ in when the fight turns, and survive.
 
 ## Status
 
-v0.13: the story's playable opening, from the pixel cutscene to the first mission's end. See `docs/` for the design and module notes.
+v0.14: the story's playable opening with a pixel and a painted look, and an original score. See `docs/` for the design and module notes.
 The v0.4 portrait prototype is in [`legacy/`](legacy/).
 
 ## Running it
@@ -36,4 +36,4 @@ powershell -ExecutionPolicy Bypass -File tools/process-art.ps1
 ## Stack
 
 TypeScript, Phaser 4, Vite, and a small hand-written Android WebView wrapper
-(no Gradle). Runs offline; no network access; battle audio is synthesised, big moments and menu songs are recordings.
+(no Gradle). Runs offline; no network access; the score and battle sounds are synthesised, big moments are recordings.

@@ -75,5 +75,7 @@ Tech are kept. Adds the `closeView` setting.
 
 ## Story progress
 
-`story = { completed, openingSeen }`: missions finished, and whether the opening can be
-skipped. Added in v0.13 without a new save version; older saves get the defaults.
+`story = { completed, openingSeen, look }`: missions finished, whether the opening can be
+skipped, and how story scenes are drawn (`pixel` or `painted`). `settings.soundtrack` is
+`score` or `recordings`. Added in v0.13 and v0.14 without a new save version; older saves
+get the defaults.

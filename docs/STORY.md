@@ -48,7 +48,7 @@ fights those ships, using tactics learned beside them.
 
 ## 4. The opening (decided, playable)
 
-Built in v0.13; see [STORY_MISSION.md](modules/STORY_MISSION.md).
+Built in v0.13, revised in v0.14; see [STORY_MISSION.md](modules/STORY_MISSION.md).
 
 First launch: the menu shows **Story**, **Credits**, **Settings** and **Exit**. The pilot
 ID is created as today, but no name is asked for. Tapping Story starts the scene, which
@@ -71,21 +71,25 @@ can be skipped once it has been seen.
 
 ### Dialogue
 
-The spoken text lives in `src/story/OpeningMission.ts`, with a few teaching lines added.
+The spoken text lives in `src/story/OpeningMission.ts`, with a few short lines in between.
 
-> **HOFFMAN:** Come in, Falcon. Am I audible to you?
+> **HOFFMAN:** Falcon, this is Command. Do you read?
 > *(three seconds of silence)*
-> **HOFFMAN:** Falcon, come in. Identify yourself, cadet, if that is really you.
+> **HOFFMAN:** Falcon, this is Commander Hoffman. Identify yourself.
 > *(name screen)*
-> **{PILOT}:** Cadet {pilot}, reporting from the mothership. I'm returning to base, sir.
-> **HOFFMAN:** ...Cadet. You are the only signal left. Your squad is gone.
-> **HOFFMAN:** I have no one to send you. You will have to make it home on your own.
+> **{PILOT}:** Cadet {pilot}, sir. I am clear of the mothership and returning to base.
+> **HOFFMAN:** Copy, cadet. Yours is the only signal on our board. The rest of your squad is gone.
+> **HOFFMAN:** I have no one left to send. You will have to bring her home alone. Command out.
 
-> *(first mine)* **{PILOT}:** A mine! Too close. If it blinks red, I keep my distance.
-> **HOFFMAN:** Watch out. Alien signals in your vicinity.
-> **{PILOT}:** I see them.
-> *(the pack)* **{PILOT}:** No, you don't.
+> *(first mine)* **{PILOT}:** Proximity mine! The hull is holding. I will keep my distance from the rest.
+> **HOFFMAN:** Cadet, be advised. Two hostiles closing from behind you.
+> **{PILOT}:** I have them on scope. Targeting online. Guns are hot.
+> *(the pack)* **{PILOT}:** No, you don't. Charging the Hellfire salvo.
 > **HOFFMAN:** Good work, cadet. You are out of the threat area. Return to base.
+> **{PILOT}:** Copy, Command. Coming home.
+
+**Voice:** short radio sentences, said once, no slang. Controls are taught by the arrows on
+screen, never by the characters.
 
 **Planted here, paid off later**
 - Why was a cadet inside a mothership? Hoffman sent that squad for the Alien Tech.

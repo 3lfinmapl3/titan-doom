@@ -24,7 +24,7 @@ export const MISSION_TITLE = 'SOLE SURVIVOR';
 /** What the player is being shown how to do. */
 export type Hint = 'steer' | 'fire' | 'charge';
 /** What the scene should play underneath. */
-export type Score = 'drone' | 'battle';
+export type Score = 'call' | 'drift' | 'hunted';
 
 /** Enough hull that the player sees a health bar run down. */
 const HUNTER: AlienDef = { ...ALIENS.stinger, hull: 170, damage: 4, speed: 520, dashSpeed: 720, flees: false, techChance: 0 };
@@ -33,6 +33,12 @@ const PACK_HULL = 420;
 const PACK_SIZE = 7;
 const PACK_SLOWMO = 0.22;
 const BEHIND = 1150;
+/**
+ * A ship flying tight circles can keep hunters orbiting just out of gun range
+ * for ever, so after a while they are drawn in: seconds until it starts, how
+ * near they get, and how the pull (units/s) grows.
+ */
+const STANDOFF = { after: 8, reach: 480, growth: 45, max: 320 } as const;
 const PACK_AHEAD = 1300;
 /** While the salvo is being taught, the pack hovers this far from the ship, wherever it flies. */
 const PACK_NEAR = 270;
@@ -51,7 +57,7 @@ export class OpeningMission {
   calling = true;
   /** The name screen should be open. */
   naming = false;
-  score: Score = 'drone';
+  score: Score = 'call';
   /** Time scale the scene should hold, or null for normal. */
   slowTo: number | null = null;
 
@@ -66,6 +72,7 @@ export class OpeningMission {
   /** Holding FIRE charges the salvo. */
   private charging = false;
   private flown = 0;
+  private hunterAge = 0;
   private clock = 0;
   /** 0..1: how much of the autopilot is still flying. */
   private autopilot = 1;
@@ -118,6 +125,7 @@ export class OpeningMission {
     // Nothing to collect in this mission, and the pack holds its fire.
     world.drops.length = 0;
     for (const a of this.pack) a.attackTimer = 9;
+    this.endStandoff(dt);
     if (this.hover) this.holdPack(this.hover, dt);
     // The salvo is its own lesson, later: until then holding FIRE only fires the cannons.
     if (!this.charging) p.charge = 0;
@@ -136,39 +144,40 @@ export class OpeningMission {
 
     // The call.
     yield wait(1.8);
-    yield this.hoffman('alert', 'Come in, Falcon. Am I audible to you?', 'call');
+    yield this.hoffman('alert', 'Falcon, this is Command. Do you read?', 'call');
     yield wait(3);
-    yield this.hoffman('stern', 'Falcon, come in. Identify yourself, cadet, if that is really you.', 'call');
+    yield this.hoffman('stern', 'Falcon, this is Commander Hoffman. Identify yourself.', 'call');
     if (this.name === null) {
       this.naming = true;
       yield until(() => !this.naming);
       yield wait(0.5);
     }
-    yield this.pilot(`Cadet ${this.pilotName}, reporting from the mothership. I'm returning to base, sir.`, 'call');
+    yield this.pilot(`Cadet ${this.pilotName}, sir. I am clear of the mothership and returning to base.`, 'call');
     yield wait(0.8);
-    yield this.hoffman('grief', '...Cadet. You are the only signal left. Your squad is gone.', 'call');
-    yield this.hoffman('grief', 'I have no one to send you. You will have to make it home on your own.', 'call');
+    yield this.hoffman('grief', 'Copy, cadet. Yours is the only signal on our board. The rest of your squad is gone.', 'call');
+    yield this.hoffman('grief', 'I have no one left to send. You will have to bring her home alone. Command out.', 'call');
     yield wait(1);
 
     // The stick.
+    this.score = 'drift';
     this.calling = false;
     controls.stick = true;
     this.hint = 'steer';
-    void this.pilot('Autopilot is failing. My hands, then. Left thumb on the stick, and fly.');
+    void this.pilot('Autopilot is offline. Switching to manual control.');
     this.flown = 0;
     yield until(() => this.flown > 420);
     this.hint = null;
-    yield this.pilot('There. She slides when I turn hard. I have to lead her into it.');
+    yield this.pilot('Manual control confirmed. She is damaged, but she responds.');
     yield wait(3);
 
     // The wreck field, and the mine nobody can avoid.
     field.start();
-    void this.pilot('Wreckage ahead. Steer around it.');
+    void this.pilot('Debris field ahead. Adjusting course.');
     yield wait(3);
     field.addMine(true);
     yield until(() => field.tripped > 0);
     yield wait(1.6);
-    void this.pilot("A mine! Too close. If it blinks red, I keep my distance.");
+    void this.pilot('Proximity mine! The hull is holding. I will keep my distance from the rest.');
     this.flown = 0;
     for (let i = 0; i < 4; i++) {
       field.addMine(false, 1300 + i * 260, 0.5);
@@ -178,17 +187,17 @@ export class OpeningMission {
     yield wait(1);
 
     // Hunters from behind: the trigger.
-    this.score = 'battle';
-    yield this.hoffman('alert', 'Watch out, cadet. Alien signals in your vicinity.');
+    this.score = 'hunted';
+    yield this.hoffman('alert', 'Cadet, be advised. Two hostiles closing from behind you.');
     this.hunters(2);
-    void this.pilot('I see them. Hold FIRE. The guns find the target on their own.');
+    void this.pilot('I have them on scope. Targeting online. Guns are hot.');
     controls.fire = true;
     this.hint = 'fire';
     this.kills = 0;
     yield until(() => this.kills >= 1);
     this.hint = null;
     yield until(() => this.kills >= 2);
-    void this.pilot('Two more on my tail.');
+    void this.pilot('Two down. Two more on approach.');
     this.hunters(2);
     yield until(() => this.kills >= 4);
     yield wait(1.4);
@@ -202,7 +211,7 @@ export class OpeningMission {
     this.charging = true;
     this.salvo = false;
     this.hint = 'charge';
-    void this.pilot("No, you don't. Hold FIRE until the salvo is ready, then let go.");
+    void this.pilot("No, you don't. Charging the Hellfire salvo.");
     yield until(() => this.salvo);
     this.hint = null;
     this.slowTo = null;
@@ -224,6 +233,7 @@ export class OpeningMission {
     // Home.
     controls.fire = false;
     yield this.hoffman('stern', 'Good work, cadet. You are out of the threat area. Return to base.');
+    yield this.pilot('Copy, Command. Coming home.');
     controls.stick = false;
     this.world.level.phase = 'victory';
     this.world.level.timer = 1;
@@ -242,11 +252,25 @@ export class OpeningMission {
   /** Stingers that come up from behind the ship, off screen. */
   private hunters(count: number): void {
     const p = this.world.player;
+    this.hunterAge = 0;
     const speed = Math.hypot(p.vx, p.vy);
     const back = (speed > 40 ? Math.atan2(p.vy, p.vx) : p.angle) + Math.PI;
     for (let i = 0; i < count; i++) {
       const a = back + (i - (count - 1) / 2) * 0.35;
       this.world.spawnAlien(HUNTER, p.x + Math.cos(a) * BEHIND, p.y + Math.sin(a) * BEHIND, { waveId: null, warping: false, angle: a + Math.PI });
+    }
+  }
+
+  private endStandoff(dt: number): void {
+    const { player: p, aliens } = this.world;
+    this.hunterAge += dt;
+    const pull = Math.min(STANDOFF.max, (this.hunterAge - STANDOFF.after) * STANDOFF.growth);
+    if (pull <= 0) return;
+    for (const a of aliens) {
+      const d = Math.hypot(p.x - a.x, p.y - a.y);
+      if (a.def !== HUNTER || !a.alive || d <= STANDOFF.reach) continue;
+      a.x += ((p.x - a.x) / d) * pull * dt;
+      a.y += ((p.y - a.y) / d) * pull * dt;
     }
   }
 

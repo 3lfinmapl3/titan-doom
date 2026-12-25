@@ -19,7 +19,7 @@
  */
 import { MODE_ORDER, type DifficultyMode } from '../config/difficulty';
 import { MAX_SLOTS, MAX_STOCK, MAX_TIER, NAME_PATTERN, START_SLOTS, SUPPLY_SLOTS } from '../config/economy';
-import { MENU_SONGS, type MenuSong } from '../config/music';
+import { MENU_SONGS, SOUNDTRACKS, type MenuSong, type Soundtrack } from '../config/music';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIP_ORDER, SHIPS, type ShipId } from '../config/ships';
 import { LOADOUT_SIZE, SHIP_SPECIALS } from '../config/specials';
@@ -38,6 +38,8 @@ export interface Settings {
   /** 0..10 */
   sfxVolume: number;
   musicVolume: number;
+  soundtrack: Soundtrack;
+  /** Used when the soundtrack is the recordings. */
   menuSong: MenuSong;
   /** Battle camera: true = the zoomed-in view. */
   closeView: boolean;
@@ -68,12 +70,16 @@ export interface SpecialKit {
   loadout: string[];
 }
 
+export type StoryLook = 'pixel' | 'painted';
+
 /** Where the pilot is in the story. */
 export interface StoryProgress {
   /** Missions completed, in order. */
   completed: number;
   /** The opening cutscene has been watched once, so it can be skipped. */
   openingSeen: boolean;
+  /** How story scenes are drawn. */
+  look: StoryLook;
 }
 
 export interface Profile {
@@ -115,7 +121,7 @@ const emptySpecials = (): Record<ShipId, SpecialKit> =>
   Object.fromEntries(SHIP_ORDER.map((id) => [id, { owned: [], loadout: [] }])) as unknown as Record<ShipId, SpecialKit>;
 
 export const defaultSettings = (): Settings => ({
-  screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true, sfxVolume: 8, musicVolume: 6, menuSong: 'mix', closeView: false,
+  screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true, sfxVolume: 8, musicVolume: 6, soundtrack: 'score', menuSong: 'mix', closeView: false,
 });
 
 /** A brand-new pilot: no ships yet (the Falcon is free in the Store), 3 Alien Tech. */
@@ -137,7 +143,7 @@ export const defaultProfile = (): Profile => ({
   specials: emptySpecials(),
   skill: newSkillRecord(),
   tutorial: { step: FIRST_STEP, squadLesson: false },
-  story: { completed: 0, openingSeen: false },
+  story: { completed: 0, openingSeen: false, look: 'pixel' },
 });
 
 /**
@@ -160,6 +166,7 @@ function isSettings(s: unknown): s is Settings {
     typeof s.screenShake === 'boolean' && typeof s.hitStop === 'boolean' && typeof s.killCam === 'boolean' &&
     typeof s.emergencyCalls === 'boolean' && typeof s.closeView === 'boolean' && typeof s.mode === 'string' && (MODE_ORDER as readonly string[]).includes(s.mode) &&
     isInt(s.sfxVolume, 0, 10) && isInt(s.musicVolume, 0, 10) &&
+    typeof s.soundtrack === 'string' && (SOUNDTRACKS as readonly string[]).includes(s.soundtrack) &&
     typeof s.menuSong === 'string' && (MENU_SONGS as readonly string[]).includes(s.menuSong)
   );
 }
@@ -208,7 +215,8 @@ export function isProfile(data: unknown): data is Profile {
     isSkillRecord(data.skill) &&
     isObject(data.tutorial) && typeof data.tutorial.step === 'string' && STEP_IDS.includes(data.tutorial.step) &&
     typeof data.tutorial.squadLesson === 'boolean' &&
-    isObject(data.story) && isInt(data.story.completed, 0, MAX_MISSIONS) && typeof data.story.openingSeen === 'boolean'
+    isObject(data.story) && isInt(data.story.completed, 0, MAX_MISSIONS) && typeof data.story.openingSeen === 'boolean' &&
+    (data.story.look === 'pixel' || data.story.look === 'painted')
   );
 }
 
@@ -231,9 +239,9 @@ export function migrate(from: number, data: unknown): unknown {
 
 function migrateOlder(from: number, data: Record<string, unknown>): unknown {
   if (from === 6 || from === 7) return data;
-  if (from === 5) return { ...data, settings: isObject(data.settings) ? { ...data.settings, menuSong: 'mix' } : null };
+  if (from === 5) return { ...data, settings: isObject(data.settings) ? { ...data.settings, soundtrack: 'score', menuSong: 'mix' } : null };
   if (from === 3 || from === 4) {
-    const settings = isObject(data.settings) ? { ...data.settings, closeView: false, menuSong: 'mix' } : null;
+    const settings = isObject(data.settings) ? { ...data.settings, closeView: false, soundtrack: 'score', menuSong: 'mix' } : null;
     // v3 -> v4: everyone goes through the new recruit tutorial once.
     const tutorial = from === 3 ? { step: FIRST_STEP, squadLesson: false } : data.tutorial;
     return { ...data, settings, tutorial, skill: upgradeSkillRecord(data.skill) ?? newSkillRecord() };
@@ -336,7 +344,7 @@ export function repairProfile(data: unknown): Profile {
   // A step that no longer exists: whoever owns a ship has been through it.
   const step = typeof t.step === 'string' && STEP_IDS.includes(t.step) ? t.step : p.fleet.length > 0 ? DONE : FIRST_STEP;
   p.tutorial = { step, squadLesson: t.squadLesson === true };
-  if (isObject(data.story)) p.story = { completed: int(data.story.completed, 0, MAX_MISSIONS, 0), openingSeen: data.story.openingSeen === true };
+  if (isObject(data.story)) p.story = { completed: int(data.story.completed, 0, MAX_MISSIONS, 0), openingSeen: data.story.openingSeen === true, look: data.story.look === 'painted' ? 'painted' : 'pixel' };
   return p;
 }
 

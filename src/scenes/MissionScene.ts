@@ -8,7 +8,6 @@
  */
 import Phaser from 'phaser';
 import { BattleAudio } from '../audio/BattleAudio';
-import { drone } from '../audio/Drone';
 import { music } from '../audio/Music';
 import { InputHub } from '../input/InputHub';
 import { KeyboardControls } from '../input/KeyboardControls';
@@ -93,7 +92,6 @@ export class MissionScene extends Phaser.Scene {
       mission.destroy();
       this.feel.destroy();
       this.sound_.destroy();
-      drone.stop(0.8);
     });
     this.scene.launch('missionHud', this.session);
   }
@@ -124,13 +122,7 @@ export class MissionScene extends Phaser.Scene {
   private playScore(score: Score): void {
     if (score === this.score) return;
     this.score = score;
-    if (score === 'battle') {
-      drone.stop(2);
-      music.play('battle');
-    } else {
-      music.play(null);
-      drone.start(3);
-    }
+    music.play(score);
   }
 
   private onResize(size: Phaser.Structs.Size): void {
