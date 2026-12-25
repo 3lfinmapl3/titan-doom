@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src tests",
+    "lint": "eslint src tests tools/style-test",
     "test": "vitest run",
     "android": "npm run build && powershell -NoProfile -ExecutionPolicy Bypass -File platform/android/build.ps1"
   },

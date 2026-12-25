@@ -30,6 +30,7 @@ powershell -ExecutionPolicy Bypass -File tools/process-art.ps1
 - [Architecture](docs/ARCHITECTURE.md) and [code workflow](docs/WORKFLOW.md)
 - Modules: [tutorial](docs/modules/TUTORIAL.md), [fleet and store](docs/modules/FLEET.md), [audio](docs/modules/AUDIO.md), [menus](docs/modules/MENUS.md), [simulation](docs/modules/SIMULATION.md), [squad](docs/modules/SQUAD.md), [ranks](docs/modules/RANKS.md), [weapons](docs/modules/WEAPONS.md), [spawning](docs/modules/SPAWNING.md), [input](docs/modules/INPUT.md), [saves](docs/modules/SAVES.md)
 - [Game design](docs/GAME_DESIGN.md)
+- [Story](docs/STORY.md) and [story art](docs/modules/STORY_ART.md)
 - [Threat Director (adaptive difficulty and ranking)](docs/THREAT_DIRECTOR.md)
 - [Art requests](docs/ART_REQUESTS.md)
 
