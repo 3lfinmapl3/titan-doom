@@ -63,8 +63,11 @@ interface Target {
 export class CameraDirector {
   /** Story missions: hold time at this speed until set back to null. */
   slowTo: number | null = null;
-  /** Story missions: how far above the middle of the screen the ship is held, in world units. */
+  /** Story missions: how far above the middle of the screen the ship is held, in world units. Negative: below. */
   lift = 0;
+  /** Story missions: how close the camera sits, and how much further it leans the way the ship flies. */
+  view = 1;
+  reach = 1;
   private killCamLeft = 0;
   private killCamCooldown = 4;
   private hitStopLeft = 0;
@@ -126,10 +129,10 @@ export class CameraDirector {
     const p = this.world.player;
     const framing = this.killCamLeft > 0;
     const close = this.settings.closeView;
-    const killZoom = close ? KILL_CAM_CLOSE_ZOOM : KILL_CAM_ZOOM;
+    const killZoom = close ? KILL_CAM_CLOSE_ZOOM : Math.max(KILL_CAM_ZOOM, this.view * 1.25);
     const flying = p.status === 'active';
-    this.lookX = approach(this.lookX, flying ? clamp(p.vx * LOOK_AHEAD, -LOOK_MAX_X, LOOK_MAX_X) : 0, LOOK_RATE, dt);
-    this.lookY = approach(this.lookY, flying ? clamp(p.vy * LOOK_AHEAD, -LOOK_MAX_Y, LOOK_MAX_Y) : 0, LOOK_RATE, dt);
+    this.lookX = approach(this.lookX, flying ? clamp(p.vx * LOOK_AHEAD * this.reach, -LOOK_MAX_X * this.reach, LOOK_MAX_X * this.reach) : 0, LOOK_RATE, dt);
+    this.lookY = approach(this.lookY, flying ? clamp(p.vy * LOOK_AHEAD * this.reach, -LOOK_MAX_Y * this.reach, LOOK_MAX_Y * this.reach) : 0, LOOK_RATE, dt);
     const pull = flying ? 1 - SPEED_PULL * Math.min(1, Math.hypot(p.vx, p.vy) / p.def.speed) : 1;
     // Frame the player and the kill, but never push the player out of shot.
     const reachX = (this.camera.width / 2 / killZoom) * 0.55;
@@ -139,7 +142,7 @@ export class CameraDirector {
     const rate = framing ? FOCUS_RATE : close ? FOLLOW_RATE_CLOSE : FOLLOW_RATE;
     this.cx = approach(this.cx, tx, rate, dt);
     this.cy = approach(this.cy, ty, rate, dt);
-    const tz = framing ? killZoom : (close ? CLOSE_VIEW_ZOOM : 1) * pull;
+    const tz = framing ? killZoom : (close ? CLOSE_VIEW_ZOOM : this.view) * pull;
     this.zoom = approach(this.zoom, tz, tz > this.zoom ? ZOOM_IN_RATE : ZOOM_OUT_RATE, dt);
     if (Math.abs(this.zoom - tz) < 0.001) this.zoom = tz;
     this.camera.setZoom(this.zoom);

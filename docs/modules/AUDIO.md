@@ -1,7 +1,7 @@
 # Audio (`src/audio`)
 
-Weapons, deaths, small UI ticks and the original score are synthesised at
-runtime. The big moments and the older soundtrack are recordings in
+Weapons, deaths, small UI ticks and the synth score are synthesised at
+runtime. The big moments and the game's soundtrack are recordings in
 `public/assets/v1/sfx`. Everything goes through
 the same two buses, so the volume settings cover both.
 
@@ -11,7 +11,7 @@ the same two buses, so the volume settings cover both.
 | `Samples.ts` | Recorded clips: the list with file, level and minimum gap, loading, playing, fading out. |
 | `sounds.ts` | One function per thing that can happen (`waveIncoming()`, `doorClose(ms)`, `uiDeny()`...). Callers never know whether it is a recording or a synth recipe. Recordings have a synth fallback. |
 | `SongPlayer.ts`, `playlist.ts` | Streams recordings from a playlist and blends between them. |
-| `score/` | The original score: `theory.ts` (notes, chords), `arrange.ts` (notation, bars to notes), `songs.ts` (the music), `Synth.ts` (instruments), `ScorePlayer.ts` (live playback). |
+| `score/` | The synth score: `theory.ts` (notes, chords), `arrange.ts` (notation, bars to notes), `songs.ts` (the music), `Synth.ts` (instruments), `ScorePlayer.ts` (live playback). |
 | `Music.ts` | `music.play(track)`: `menu`, `battle`, `boss` or a story scene. Changes cross-fade. Knows which soundtrack is on; nobody else needs to. |
 | `BattleAudio.ts`, `cues.ts` | Turns World events into sounds, runs the engine hum, and decides when the hull alarm and the boss sounds fire. |
 
@@ -39,7 +39,7 @@ Clips marked `stage` in `Samples.ts` belong to the screen they started on.
 `BattleAudio.silence/destroy`), so a six-second landing swell never follows the
 player into the next level.
 
-## Original score
+## Synth score
 Played live, so it adds almost nothing to the download. One theme runs through it all.
 
 | Song | Plays |
@@ -60,7 +60,7 @@ boss songs are as loud as the recordings (about -18 dB RMS before the volume set
 story scenes 2 to 6 dB quieter. Busy sections take about 5% of one desktop CPU core.
 
 ## Recordings
-Used when Settings > SOUNDTRACK is RECORDINGS. The story always uses the score.
+Used when Settings > SOUNDTRACK is ORIGINAL, the default. The story's quiet scenes always use the synth score; its last fight plays the battle recordings.
 `config/music.ts` lists every recording with where it starts and where it hands
 over. Songs are streamed through media elements, because decoded they would
 take about 60 MB of memory each, and the next one is fetched while the current

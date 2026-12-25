@@ -1,12 +1,11 @@
 /**
  * MissionHudScene: the screen layer over a story mission. Controls appear only
- * when the mission hands them over, a pixel arrow shows what to do with them,
- * and the comms panel carries the dialogue. Ends behind the blast doors.
+ * when the mission hands them over, an arrow shows what to do with them,
+ * the GPS points home, and the comms panel carries the dialogue. Ends in the dark.
  */
 import Phaser from 'phaser';
 import { music } from '../audio/Music';
 import { samples } from '../audio/Samples';
-import * as sfx from '../audio/sounds';
 import { COLORS, FONT, HUD_DEPTH } from '../config/display';
 import { FireButton } from '../input/FireButton';
 import { VirtualJoystick } from '../input/VirtualJoystick';
@@ -14,14 +13,16 @@ import { callsign, cleanName, defaultCallsign } from '../platform/pilot';
 import { drawHullBar } from '../ui/BattleWidgets';
 import { Doors } from '../ui/Doors';
 import { EdgePointers } from '../ui/EdgePointers';
+import { GpsPointer } from '../ui/GpsPointer';
 import { MetalButton } from '../ui/MetalButton';
 import { RenameOverlay } from '../ui/RenameOverlay';
 import { StoryComm } from '../ui/StoryComm';
 import { StoryHint } from '../ui/StoryHint';
-import { MISSION_TITLE } from '../story/OpeningMission';
 import type { MissionSession } from './MissionScene';
 
-const DOOR_DEPTH = 200;
+const COVER_DEPTH = 200;
+/** How slowly the last picture fades. */
+const DARK_MS = 2600;
 
 export class MissionHudScene extends Phaser.Scene {
   private session!: MissionSession;
@@ -30,6 +31,7 @@ export class MissionHudScene extends Phaser.Scene {
   private comm!: StoryComm;
   private hint!: StoryHint;
   private pointers!: EdgePointers;
+  private gps!: GpsPointer;
   private hull!: Phaser.GameObjects.Graphics;
   private pauseBtn!: Phaser.GameObjects.Text;
   private pauseMenu: Phaser.GameObjects.Container | null = null;
@@ -50,6 +52,7 @@ export class MissionHudScene extends Phaser.Scene {
     const { world, input } = session;
 
     this.pointers = new EdgePointers(this, HUD_DEPTH.pointers);
+    this.gps = new GpsPointer(this, HUD_DEPTH.pointers);
     this.hull = this.add.graphics().setDepth(HUD_DEPTH.panels);
     this.joystick = new VirtualJoystick(this, HUD_DEPTH.controls);
     this.fire = new FireButton(this, HUD_DEPTH.controls, () => ({
@@ -77,7 +80,7 @@ export class MissionHudScene extends Phaser.Scene {
 
     // The cutscene ends in a white flash; it clears here.
     const { width, height } = this.scale;
-    const flash = this.add.rectangle(0, 0, width, height, 0xfffbe0).setOrigin(0).setDepth(DOOR_DEPTH);
+    const flash = this.add.rectangle(0, 0, width, height, 0xfffbe0).setOrigin(0).setDepth(COVER_DEPTH);
     this.tweens.add({ targets: flash, alpha: 0, duration: 900, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
   }
 
@@ -88,9 +91,12 @@ export class MissionHudScene extends Phaser.Scene {
     this.fire.setEnabled(mission.controls.fire);
     this.fire.update(time / 1000);
     this.pointers.draw(world, camera.worldView, width, height);
-    drawHullBar(this.hull, mission.controls.stick ? world.player.hull / world.player.maxHull : null);
+    drawHullBar(this.hull, mission.naming ? null : world.player.hull / world.player.maxHull);
     if (paused) return;
-    this.comm.setVisible(!this.naming);
+    const { home } = mission;
+    this.gps.update(deltaMs / 1000, mission.gps && !this.over, home.bearing, home.distance, home.km, width, height);
+    this.comm.setVisible(!this.naming && !this.over);
+    this.comm.setHeld(mission.calling);
     this.comm.update(deltaMs / 1000);
     this.hint.update(deltaMs / 1000, this.over ? null : mission.hint, {
       stick: this.joystick.rest, fire: { x: this.fire.x, y: this.fire.y }, charged: world.player.charge >= 1,
@@ -156,12 +162,12 @@ export class MissionHudScene extends Phaser.Scene {
     this.over = true;
     this.input.enabled = false;
     samples.fadeStage();
-    new Doors(this, DOOR_DEPTH).close(360, () => this.session.leave());
+    new Doors(this, COVER_DEPTH).close(360, () => this.session.leave());
   }
 
   // ---------------------------------------------------------------- the end
 
-  /** The doors shut on the battle and open on what comes next. */
+  /** The screen goes dark while she is still flying. The scene that closes the act will take over from here. */
   private finish(): void {
     if (this.over) return;
     this.over = true;
@@ -170,32 +176,28 @@ export class MissionHudScene extends Phaser.Scene {
     profile.story.completed = Math.max(profile.story.completed, 1);
     store.save(profile);
     music.play(null);
-    sfx.levelCleared();
-    const doors = new Doors(this, DOOR_DEPTH);
-    doors.close(420, () => {
-      this.session.paused = true;
-      this.showCard();
-      music.play('home');
-      doors.open(900, 500, () => (this.input.enabled = true));
+    samples.fadeStage();
+    const { width, height } = this.scale;
+    const dark = this.add.rectangle(width / 2, height / 2, width * 2, height * 2, 0x000000).setDepth(COVER_DEPTH).setAlpha(0);
+    this.tweens.add({
+      targets: dark, alpha: 1, duration: DARK_MS, ease: 'Sine.easeIn',
+      onComplete: () => {
+        this.session.paused = true;
+        this.time.delayedCall(900, () => this.showEnd());
+      },
     });
   }
 
-  private showCard(): void {
+  private showEnd(): void {
     const { width, height } = this.scale;
-    const line = (y: number, s: string, size: number, color: string): Phaser.GameObjects.Text =>
-      this.add.text(0, y, s, { fontFamily: FONT, fontSize: `${size}px`, color, align: 'center' }).setOrigin(0.5);
-    const name = line(-70, MISSION_TITLE, 92, '#f1fbff');
-    name.setShadow(0, 0, '#38e8ff', 22, true, true);
-    this.add.container(width / 2, height / 2, [
-      this.add.rectangle(0, 0, width * 2, height * 2, 0x03050b).setInteractive(),
-      line(-190, 'CHAPTER ONE  ·  MISSION ONE', 26, COLORS.uiDim),
-      name,
-      line(30, `${callsign(this.session.profile.pilot)} MADE IT HOME.`, 30, COLORS.comm),
-      line(110, 'NEXT: SECOND CHANCE. COMING SOON.', 24, COLORS.warn),
-      new MetalButton(this, 0, 250, 'CONTINUE', () => {
+    this.input.enabled = true;
+    const end = this.add.container(width / 2, height / 2, [
+      this.add.text(0, -60, 'TO BE CONTINUED', { fontFamily: FONT, fontSize: '44px', color: COLORS.uiText }).setOrigin(0.5),
+      new MetalButton(this, 0, 90, 'MENU', () => {
         this.input.enabled = false;
-        new Doors(this, DOOR_DEPTH).close(360, () => this.session.leave());
-      }, { width: 420, accent: 0xffc21a }),
-    ]).setDepth(HUD_DEPTH.overlay);
+        this.session.leave();
+      }, { width: 360, accent: 0x44556a }),
+    ]).setDepth(COVER_DEPTH + 1).setAlpha(0);
+    this.tweens.add({ targets: end, alpha: 1, duration: 900 });
   }
 }

@@ -72,7 +72,7 @@ export class MenuScene extends Phaser.Scene {
     if (host()) item('EXIT', () => host()?.exit(), 0x44556a);
 
     if (newcomer) text(this, width - 40, height - 50, `PILOT ID  ${p.pilot.id}`, 18, COLORS.uiDim).setOrigin(1, 0.5);
-    text(this, 40, height - 50, 'v0.14 TEST  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
+    text(this, 40, height - 50, 'v0.15 TEST  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
 
     if (reveal) {
       this.input.enabled = false;

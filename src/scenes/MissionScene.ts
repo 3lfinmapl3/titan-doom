@@ -14,6 +14,7 @@ import { KeyboardControls } from '../input/KeyboardControls';
 import type { Profile } from '../platform/profile';
 import type { SaveStore } from '../platform/SaveStore';
 import { Backdrop } from '../render/Backdrop';
+import { BaseRenderer } from '../render/BaseRenderer';
 import { CameraDirector } from '../render/CameraDirector';
 import { DebrisRenderer } from '../render/DebrisRenderer';
 import { EffectsRenderer } from '../render/EffectsRenderer';
@@ -21,12 +22,21 @@ import { SpaceDust } from '../render/SpaceDust';
 import { WorldRenderer } from '../render/WorldRenderer';
 import { newSkillRecord } from '../sim/director/SkillRecord';
 import { World } from '../sim/World';
-import { OpeningMission, type Score } from '../story/OpeningMission';
+import { OpeningMission, type Score, type Shot } from '../story/OpeningMission';
 import type { MenuData } from '../ui/screen';
 import { FixedStep, unzoomedView } from './FixedStep';
 
 /** Keeps the ship clear of the big comms panel. */
-const CALL_LIFT = 300;
+const CALL_LIFT = -170;
+/**
+ * How close the camera sits, and how far it leans the way the ship flies (1 =
+ * as in the campaign). Closer than the campaign, so the ship reads well on a
+ * small phone. In flight it leans ahead to show what's coming; in a fight
+ * hardly at all, because the enemy is on the ship's tail.
+ */
+const CAMERA: Readonly<Record<Shot, { view: number; lean: number }>> = {
+  flight: { view: 1.32, lean: 1.7 }, fight: { view: 1.15, lean: 0.4 }, arrival: { view: 0.85, lean: 1 },
+};
 
 /** Shared with MissionHudScene. */
 export interface MissionSession {
@@ -37,7 +47,7 @@ export interface MissionSession {
   profile: Profile;
   store: SaveStore<Profile>;
   paused: boolean;
-  /** Switches to the menu; the HUD has already closed the doors. */
+  /** Switches to the menu; the HUD has already covered the screen. */
   leave(): void;
 }
 
@@ -46,6 +56,7 @@ export class MissionScene extends Phaser.Scene {
   private clock!: FixedStep;
   private worldRenderer!: WorldRenderer;
   private debris!: DebrisRenderer;
+  private base!: BaseRenderer;
   private effects!: EffectsRenderer;
   private backdrop!: Backdrop;
   private dust!: SpaceDust;
@@ -73,6 +84,7 @@ export class MissionScene extends Phaser.Scene {
     this.dust = new SpaceDust(this);
     this.worldRenderer = new WorldRenderer(this, world);
     this.debris = new DebrisRenderer(this, mission.field, world);
+    this.base = new BaseRenderer(this, mission.home);
     this.effects = new EffectsRenderer(this, world, profile.settings);
     const cam = this.cameras.main;
     cam.setBackgroundColor('#05060f');
@@ -103,6 +115,8 @@ export class MissionScene extends Phaser.Scene {
     if (!paused) {
       mission.update(realDt);
       this.feel.slowTo = mission.slowTo;
+      this.feel.view = CAMERA[mission.shot].view;
+      this.feel.reach = CAMERA[mission.shot].lean;
       this.feel.lift = mission.calling ? CALL_LIFT : 0;
       this.clock.run(realDt, this.feel.timeScale, (dt) => {
         world.step({ dt, intent: mission.steer(input.read()), view: unzoomedView(cam) });
@@ -113,13 +127,14 @@ export class MissionScene extends Phaser.Scene {
     this.feel.update(realDt, paused);
     this.worldRenderer.render();
     this.debris.render(paused ? 0 : realDt * this.feel.timeScale);
+    this.base.update(paused ? 0 : realDt);
     this.effects.update(realDt);
     this.backdrop.update(cam);
     this.dust.update(cam, realDt);
     this.sound_.update(realDt, paused);
   }
 
-  private playScore(score: Score): void {
+  private playScore(score: Score | null): void {
     if (score === this.score) return;
     this.score = score;
     music.play(score);

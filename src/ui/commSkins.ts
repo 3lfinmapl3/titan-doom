@@ -5,9 +5,10 @@
 import Phaser from 'phaser';
 import { FONT } from '../config/display';
 import { PixelTexture, gridTexture } from '../render/pixelTexture';
-import { COMM_SHAPE, drawComm, type CommLayout, type CommView } from '../story/pixel/commPanel';
+import { COMM_SHAPE, drawComm, speakerColor, type CommLayout, type CommView } from '../story/pixel/commPanel';
 import { drawHoffman, talkingFace, type Face, type Mood } from '../story/pixel/hoffman';
 import { drawPilot } from '../story/pixel/pilot';
+import { SIGN_FPS, SIGN_FRAMES, drawSign, type Sign } from '../story/pixel/signal';
 import { smooth } from '../story/pixel/SmoothGrid';
 
 const PIXEL: Readonly<Record<CommLayout, number>> = { call: 4, field: 3 };
@@ -67,7 +68,7 @@ export class PaintedComm implements CommSkin {
     this.face = scene.add.image(px, 0, '__WHITE');
     this.sheen = scene.add.rectangle(px, 0, this.side, 26, EDGE, 0.07);
     const x = px + this.side / 2 + pad * 1.6;
-    const size = layout === 'call' ? 34 : 24;
+    const size = layout === 'call' ? 36 : 30;
     const top = -h / 2 + pad + (layout === 'call' ? 16 : 6);
     this.name = scene.add.text(x, top, '', { fontFamily: FONT, fontSize: `${size * 0.8}px`, color: '#ffd27a' });
     this.line = scene.add.text(x, top + size * 1.5, '', { fontFamily: FONT, fontSize: `${size}px`, color: '#e6faff', lineSpacing: 8, wordWrap: { width: w / 2 - x - pad * 1.5 } });
@@ -79,7 +80,8 @@ export class PaintedComm implements CommSkin {
 
   draw(v: CommView): void {
     const talking = v.shown < v.text.length;
-    const key = v.speaker.who === 'hoffman' ? this.hoffman(v.clock, talking, v.speaker.mood) : this.pilot(v.clock);
+    const s = v.speaker;
+    const key = s.who === 'hoffman' ? this.hoffman(v.clock, talking, s.mood) : s.who === 'pilot' ? this.pilot(v.clock) : this.sign(s.sign, v.clock);
     const { crop } = COMM_SHAPE[this.layout];
     const k = this.face.setTexture(key).width / 96;
     // Crop to the panel's part of the bust, then centre that part.
@@ -89,7 +91,7 @@ export class PaintedComm implements CommSkin {
     // The picture settles as the line opens.
     this.face.setAlpha(v.age < 0.3 ? 0.35 + 0.65 * Math.abs(Math.sin(v.age * 34)) : 1);
     this.sheen.y = ((v.clock * 70) % (this.side - 26)) - this.side / 2 + 13;
-    this.name.setText(v.name).setColor(v.speaker.who === 'hoffman' ? '#ffd27a' : '#7fe9ff');
+    this.name.setText(v.name).setColor(`#${speakerColor(s).toString(16).padStart(6, '0')}`);
     // Wrap the whole line first, so words don't jump rows while it is typed.
     const rows = this.line.runWordWrap(v.text).split('\n').map((r) => r.trimEnd());
     let left = v.shown;
@@ -108,6 +110,13 @@ export class PaintedComm implements CommSkin {
   private hoffmanKey(face: Face): string {
     const key = `painted-hoffman-${face.mood}-${face.mouth}-${face.blink}`;
     if (!this.scene.textures.exists(key)) gridTexture(this.scene, key, drawHoffman(face, smooth(FACE_SCALE, FACE_GRAIN)));
+    return key;
+  }
+
+  private sign(sign: Sign, clock: number): string {
+    const frame = Math.floor(clock * SIGN_FPS) % SIGN_FRAMES;
+    const key = `painted-sign-${sign}-${frame}`;
+    if (!this.scene.textures.exists(key)) gridTexture(this.scene, key, drawSign(sign, frame, smooth(FACE_SCALE, FACE_GRAIN)));
     return key;
   }
 

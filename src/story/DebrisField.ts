@@ -1,12 +1,13 @@
 /**
  * The wreck field: broken alien ships to steer around, and mines that go off
- * when the ship comes close. Nothing here costs hull: wreckage knocks the ship
- * aside, and mines only throw it.
+ * when the ship comes close. Wreckage knocks the ship aside, and mines throw it;
+ * with `harm` set, both cost hull as well.
  *
  * The field travels with the player. Pieces left behind come round again ahead
  * of the ship, so it never runs out, whichever way the player flies.
  */
 import { clamp } from '../core/math';
+import { damageShip } from '../sim/combat';
 import type { World } from '../sim/World';
 
 export interface Wreck {
@@ -35,36 +36,41 @@ export interface Mine {
 }
 
 export const WRECK_LOOKS = 5;
-const PIECES = 16;
 const AHEAD = 1450;
 const BEHIND = 1750;
 const FUSE = 0.4;
 const BUMP_GAP = 0.35;
 const BLAST = 250;
+/** Hull lost at `harm` 1. */
+const BUMP_DAMAGE = 2.5;
+const MINE_DAMAGE = 11;
 
 export class DebrisField {
   readonly wrecks: Wreck[] = [];
   readonly mines: Mine[] = [];
   /** Mines that have gone off so far. */
   tripped = 0;
-  private open = false;
+  /** Mines the player got past, and hard knocks against wreckage. */
+  cleared = 0;
+  bumps = 0;
+  /** 0 = only shoves, 1 = full damage. */
+  harm = 0;
+  /** Seconds between new mines ahead of the ship, or null for none. */
+  mineEvery: number | null = null;
+  private count = 0;
   private bump = 0;
+  private mineTimer = 0;
 
   constructor(private readonly world: World) {}
 
-  /** Fills the space ahead. */
-  start(): void {
-    this.open = true;
-    for (let i = 0; i < PIECES; i++) {
+  /** How many pieces drift around the ship. New ones appear ahead; spare ones are left behind. */
+  setCount(count: number): void {
+    this.count = count;
+    for (let i = this.wrecks.length; i < count; i++) {
       const rng = this.world.rng;
       const at = this.ahead(AHEAD + rng.range(0, 1500), 0.75);
       this.wrecks.push({ ...at, vx: rng.range(-22, 22), vy: rng.range(-22, 22), radius: rng.range(38, 92), angle: rng.range(0, 6.28), spin: rng.range(-0.4, 0.4), look: rng.int(0, WRECK_LOOKS - 1) });
     }
-  }
-
-  /** No new pieces: what is out there drifts off behind the ship. */
-  stop(): void {
-    this.open = false;
   }
 
   addMine(seeks: boolean, distance = AHEAD, spread = 0.3): void {
@@ -82,13 +88,17 @@ export class DebrisField {
   update(dt: number): void {
     const p = this.world.player;
     this.bump -= dt;
+    if (this.mineEvery !== null && (this.mineTimer -= dt) <= 0) {
+      this.mineTimer = this.mineEvery;
+      this.addMine(false, AHEAD, 0.45);
+    }
     for (let i = this.wrecks.length - 1; i >= 0; i--) {
       const w = this.wrecks[i]!;
       w.x += w.vx * dt;
       w.y += w.vy * dt;
       w.angle += w.spin * dt;
-      if (Math.hypot(w.x - p.x, w.y - p.y) > (this.open ? BEHIND + 1300 : BEHIND)) {
-        if (this.open) Object.assign(w, this.ahead(AHEAD + this.world.rng.range(0, 500), 0.7));
+      if (Math.hypot(w.x - p.x, w.y - p.y) > (this.wrecks.length <= this.count ? BEHIND + 1300 : BEHIND)) {
+        if (this.wrecks.length <= this.count) Object.assign(w, this.ahead(AHEAD + this.world.rng.range(0, 500), 0.7));
         else this.wrecks.splice(i, 1);
         continue;
       }
@@ -122,7 +132,14 @@ export class DebrisField {
     w.spin = clamp(w.spin + (this.world.rng.chance(0.5) ? 0.5 : -0.5), -1.2, 1.2);
     if (this.bump > 0 || into > -60) return;
     this.bump = BUMP_GAP;
-    this.world.bus.emit('shipHit', { id: p.id, x: p.x - nx * p.def.radius, y: p.y - ny * p.def.radius, damage: 0 });
+    this.bumps++;
+    this.hurt(BUMP_DAMAGE, p.x - nx * p.def.radius, p.y - ny * p.def.radius);
+  }
+
+  private hurt(damage: number, x: number, y: number): void {
+    const p = this.world.player;
+    if (this.harm > 0) damageShip(this.world, p, damage * this.harm);
+    else this.world.bus.emit('shipHit', { id: p.id, x, y, damage: 0 });
   }
 
   /** True once the mine is gone. */
@@ -140,7 +157,9 @@ export class DebrisField {
     }
     if (m.fuse === null) {
       if (d < m.trigger) m.fuse = FUSE;
-      return !m.seeks && d > BEHIND + 900;
+      const gone = !m.seeks && d > BEHIND + 900;
+      if (gone) this.cleared++;
+      return gone;
     }
     m.fuse -= dt;
     if (m.fuse > 0) return false;
@@ -151,7 +170,7 @@ export class DebrisField {
     if (d < BLAST * 1.3) {
       p.vx += (dx / d) * 420;
       p.vy += (dy / d) * 420;
-      bus.emit('shipHit', { id: p.id, x: p.x, y: p.y, damage: 0 });
+      this.hurt(MINE_DAMAGE, p.x, p.y);
     }
     return true;
   }

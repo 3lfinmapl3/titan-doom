@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COMMS_RANGE } from '../src/config/arena';
 import { defaultProfile, isNewcomer, isProfile, repairProfile } from '../src/platform/profile';
+import { Rng } from '../src/core/rng';
 import { newSkillRecord } from '../src/sim/director/SkillRecord';
 import type { ControlIntent } from '../src/sim/types';
 import { World } from '../src/sim/World';
@@ -11,10 +12,15 @@ import { OpeningPainter } from '../src/story/OpeningPainter';
 import { commColumns, commRows } from '../src/story/pixel/commPanel';
 import { drawText, wrapText } from '../src/story/pixel/font';
 import { PixelGrid } from '../src/story/pixel/PixelGrid';
+import { squadron } from '../src/story/squadrons';
 import { ScriptRunner, until, wait, type Script } from '../src/story/script';
 import { viewAround } from './helpers';
 
 const DT = 1 / 60;
+
+const scripted = (seed: number): World => new World({
+  leadShip: 'falcon', squad: [], level: 1, mode: 'adaptive', emergencyCalls: false, skill: newSkillRecord(), tech: 0, now: 1, seed, scripted: true,
+});
 
 interface Flight {
   world: World;
@@ -26,10 +32,8 @@ interface Flight {
 }
 
 /** Flies the mission with a pilot function until it ends or time runs out. */
-function fly(seed: number, name: string | null, pilot: (m: OpeningMission, w: World, t: number) => ControlIntent, limit = 240): Flight {
-  const world = new World({
-    leadShip: 'falcon', squad: [], level: 1, mode: 'adaptive', emergencyCalls: false, skill: newSkillRecord(), tech: 0, now: 1, seed, scripted: true,
-  });
+function fly(seed: number, name: string | null, pilot: (m: OpeningMission, w: World, t: number) => ControlIntent, limit = 700): Flight {
+  const world = scripted(seed);
   const mission = new OpeningMission(world, name);
   const lines: Line[] = [];
   const hints = new Set<string>();
@@ -51,7 +55,11 @@ function fly(seed: number, name: string | null, pilot: (m: OpeningMission, w: Wo
 
 /** Does what the arrow says. */
 const willing = (m: OpeningMission, w: World, t: number): ControlIntent => ({
-  moveX: Math.sin(t * 0.5) * 0.6, moveY: -0.8, fire: m.hint === 'charge' ? w.player.charge < 1 : true,
+  moveX: Math.sin(t * 0.5) * 0.6, moveY: -0.8, fire: m.hint === 'charge' ? w.player.charge < 1 : Math.sin(t * 2) > -0.3,
+});
+/** Barely shoots and never dodges. */
+const clumsy = (m: OpeningMission, w: World, t: number): ControlIntent => ({
+  moveX: Math.sin(t * 0.3) * 0.4, moveY: -0.5, fire: m.hint === 'charge' ? w.player.charge < 1 : Math.sin(t * 2) > 0.55,
 });
 
 describe('opening mission', () => {
@@ -60,7 +68,9 @@ describe('opening mission', () => {
       const f = fly(seed, null, willing);
       expect(f.done, `seed ${seed}`).toBe(true);
       expect([...f.hints]).toEqual(['steer', 'fire', 'charge']);
-      expect(f.world.stats.kills).toBe(11);
+      expect(f.world.stats.kills).toBeGreaterThan(40);
+      expect(f.seconds / 60).toBeGreaterThan(7);
+      expect(f.seconds / 60).toBeLessThan(8.5);
       expect(f.mission.field.tripped).toBeGreaterThan(0);
       expect(f.world.aliens.some((a) => a.alive)).toBe(false);
     }
@@ -83,13 +93,49 @@ describe('opening mission', () => {
     expect(f.mission.controls).toEqual({ stick: true, fire: false });
   });
 
-  it('never costs the ship, and mines do no damage', () => {
+  it('starts at half hull, and the first mine always leaves a fifth', () => {
+    for (const seed of [1, 2, 3]) {
+      const world = scripted(seed);
+      const m = new OpeningMission(world, 'NOVA');
+      expect(world.player.hull / world.player.maxHull).toBeCloseTo(0.5);
+      for (let t = 0; t < 90 && !m.controls.stick; t += DT) {
+        m.update(DT);
+        world.step({ dt: DT, intent: m.steer({ moveX: 1, moveY: 1, fire: false }), view: viewAround(world) });
+        m.step(DT);
+      }
+      expect(m.controls.stick).toBe(true);
+      expect(world.player.hull / world.player.maxHull).toBeCloseTo(0.2);
+    }
+  });
+
+  it('never shoots the player down during the lessons', () => {
     // Under fire without shooting back for a long time.
-    const f = fly(8, 'NOVA', (m, _w, t) => ({ moveX: Math.sin(t), moveY: -1, fire: m.controls.fire && t > 150 && m.hint !== 'charge' }), 260);
-    expect(f.world.stats.shipsLost).toBe(0);
+    const f = fly(8, 'NOVA', (_m, _w, t) => ({ moveX: Math.sin(t), moveY: -1, fire: false }), 260);
+    expect(f.mission.controls.fire).toBe(true);
+    expect(f.world.stats.revivesUsed).toBe(0);
     expect(f.world.player.hull).toBeGreaterThan(0);
-    const g = fly(8, 'NOVA', willing);
-    expect(g.world.player.hull).toBeGreaterThan(0);
+  });
+
+  it('goes easier on a clumsy pilot, who still gets home', () => {
+    const good = fly(1, 'NOVA', willing);
+    const poor = fly(1, 'NOVA', clumsy);
+    expect(poor.done).toBe(true);
+    expect(poor.world.stats.revivesUsed).toBeLessThan(7);
+    expect(poor.mission.monitor.toughness).toBeLessThan(good.mission.monitor.toughness);
+    expect(poor.world.stats.kills).toBeLessThan(good.world.stats.kills);
+  });
+
+  it('ends in front of the base', () => {
+    const { mission } = fly(4, 'NOVA', willing);
+    expect(mission.home.distance).toBeGreaterThan(300);
+    expect(mission.home.distance).toBeLessThan(1000);
+  });
+
+  it('brings bigger squadrons to a better pilot', () => {
+    const hull = (t: number): number => squadron(3, t, false, new Rng(1)).reduce((s, d) => s + d.hull, 0);
+    expect(hull(1)).toBeGreaterThan(hull(0.5) * 1.3);
+    expect(hull(0.5)).toBeGreaterThan(hull(0) * 1.3);
+    expect(squadron(3, 0.5, true, new Rng(1)).length).toBeGreaterThan(squadron(3, 0.5, false, new Rng(1)).length);
   });
 
   it('leaves comms range without consequence', () => {
@@ -115,7 +161,7 @@ describe('opening mission', () => {
   });
 
   it('gives the controls only when it is time', () => {
-    const world = new World({ leadShip: 'falcon', squad: [], level: 1, mode: 'adaptive', emergencyCalls: false, skill: newSkillRecord(), tech: 0, now: 1, seed: 1, scripted: true });
+    const world = scripted(1);
     const m = new OpeningMission(world, 'NOVA');
     const pressed = m.steer({ moveX: 1, moveY: 1, fire: true });
     expect(pressed.fire).toBe(false);

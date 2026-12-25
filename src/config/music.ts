@@ -1,8 +1,8 @@
 /** The two soundtracks, every recording, where it should start and hand over, and the menu's song choices. */
 
-/** The original score (src/audio/score), or the recordings below. */
-export type Soundtrack = 'score' | 'recordings';
-export const SOUNDTRACKS: readonly Soundtrack[] = ['score', 'recordings'];
+/** The recordings below (the game's own music), or the synthesized score (src/audio/score). */
+export type Soundtrack = 'recordings' | 'score';
+export const SOUNDTRACKS: readonly Soundtrack[] = ['recordings', 'score'];
 
 interface Recording {
   file: string;

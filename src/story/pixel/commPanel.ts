@@ -2,16 +2,27 @@
  * The story's comms panel: who is speaking, their portrait, and the line as it
  * types itself out. Drawn into a PixelGrid; the HUD shows it as a texture.
  *
- * - `call`: the big panel for conversations while nothing else is going on.
- * - `field`: a smaller one for lines during play.
+ * - `call`: the big panel, dropping in from the top while nothing else is going on.
+ * - `field`: a smaller one at the bottom for lines during play, clear of what's ahead.
  */
 import { GLYPH_WIDTH, LINE_HEIGHT, drawText, wrapText } from './font';
 import { drawHoffman, talkingFace, type Mood } from './hoffman';
 import { drawPilot } from './pilot';
 import { PixelGrid } from './PixelGrid';
+import { SIGN_FPS, SIGN_LOOK, drawSign, type Sign } from './signal';
 
 export type CommLayout = 'call' | 'field';
-export type Speaker = { who: 'hoffman'; mood: Mood } | { who: 'pilot' };
+export type Speaker = { who: 'hoffman'; mood: Mood } | { who: 'pilot' } | { who: 'system'; sign: Sign };
+
+/** Colour of the speaker's name. */
+export const speakerColor = (s: Speaker): number => (s.who === 'hoffman' ? 0xffd27a : s.who === 'pilot' ? 0x7fe9ff : SIGN_LOOK[s.sign].color);
+
+function portrait(v: CommView): PixelGrid {
+  const s = v.speaker;
+  if (s.who === 'system') return drawSign(s.sign, Math.floor(v.clock * SIGN_FPS));
+  if (s.who === 'pilot') return drawPilot((v.clock * 0.35) % 1);
+  return drawHoffman(talkingFace(v.clock, v.shown < v.text.length, s.mood));
+}
 
 export interface CommView {
   layout: CommLayout;
@@ -54,8 +65,7 @@ export function drawComm(v: CommView): PixelGrid {
   g.rect(0, 0, 14, 3, EDGE).rect(width - 14, height - 3, 14, 3, EDGE);
 
   g.rect(5, 5, crop.w, crop.h, 0x0c2238);
-  const talking = v.shown < v.text.length;
-  const face = v.speaker.who === 'hoffman' ? drawHoffman(talkingFace(v.clock, talking, v.speaker.mood)) : drawPilot((v.clock * 0.35) % 1);
+  const face = portrait(v);
   for (let row = 0; row < crop.h; row++) {
     // A bad signal: rows slip sideways while a line opens.
     const slip = v.age < 0.28 && Math.sin(row * 1.7 + Math.floor(v.clock * 20) * 9) > 0.35 ? 4 : 0;
@@ -67,7 +77,7 @@ export function drawComm(v: CommView): PixelGrid {
   const x = 5 + crop.w + TEXT_GAP;
   const top = v.layout === 'call' ? 13 : 9;
   const plot = (color: number) => (px: number, py: number) => g.set(px, py, color);
-  drawText(v.name, x, top, plot(v.speaker.who === 'hoffman' ? 0xffd27a : 0x7fe9ff));
+  drawText(v.name, x, top, plot(speakerColor(v.speaker)));
   let left = v.shown;
   wrapText(v.text, commColumns(v.layout)).forEach((line, i) => {
     drawText(line.slice(0, Math.max(0, left)), x, top + 15 + i * LINE_HEIGHT, plot(0xd9f6ff));

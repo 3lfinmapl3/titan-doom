@@ -1,8 +1,7 @@
 /**
- * What plays where. The game has two soundtracks: the original score, played
- * live by the synthesizer (audio/score), and the recordings it began with. The
- * player picks one in Settings; the story always uses the score, because only
- * the score is written for its scenes.
+ * What plays where. The game's soundtrack is its recordings. A synthesized
+ * score (audio/score) can be picked in Settings instead. The quiet story scenes
+ * always use the score, because only it has pieces written for them.
  *
  * Everything outside this folder only names a part of the game (`play('menu')`)
  * and never needs to know which soundtrack is on.
@@ -21,7 +20,7 @@ const isRecorded = (id: TrackId | null): id is 'menu' | 'battle' | 'boss' => id 
 
 export class Music {
   private track: TrackId | null = null;
-  private soundtrack: Soundtrack = 'score';
+  private soundtrack: Soundtrack = 'recordings';
   private menuSong: MenuSong = 'mix';
   private readonly score = new ScorePlayer();
   private nextBattle: 'battle1' | 'battle2' = 'battle1';

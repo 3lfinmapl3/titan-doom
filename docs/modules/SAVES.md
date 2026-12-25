@@ -56,6 +56,8 @@ the device. When a real-money purchase exists, its entitlement must come from
 Google Play's purchase records, not from this save.
 
 ## Versions
+v10 (v0.15): the recordings are the soundtrack again; everything else is kept.
+
 v9 (v0.14): story scenes switch to the painted look; everything else is kept.
 
 v8 (v0.12): pilot ID and name, service record.
@@ -79,4 +81,4 @@ Tech are kept. Adds the `closeView` setting.
 
 `story = { completed, openingSeen, look }`: missions finished, whether the opening can be
 skipped, and how story scenes are drawn (`pixel` or `painted`). `settings.soundtrack` is
-`score` or `recordings`. Older saves get the defaults.
+`recordings` (default) or `score`. Older saves get the defaults.

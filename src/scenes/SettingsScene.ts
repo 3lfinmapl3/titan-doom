@@ -109,7 +109,7 @@ export class SettingsScene extends Phaser.Scene {
       goTo(this, 'menu', this.data_);
     }, { width: 520, height: 70, fontSize: 22 }));
     const recordings = s.soundtrack === 'recordings';
-    btn(right, 545, `SOUNDTRACK: ${recordings ? 'RECORDINGS' : 'ORIGINAL SCORE'}`, change(() => {
+    btn(right, 545, `SOUNDTRACK: ${recordings ? 'ORIGINAL' : 'SYNTH'}`, change(() => {
       s.soundtrack = SOUNDTRACKS[(SOUNDTRACKS.indexOf(s.soundtrack) + 1) % SOUNDTRACKS.length]!;
       music.setSoundtrack(s.soundtrack);
     }), 0xffc21a);
@@ -117,7 +117,7 @@ export class SettingsScene extends Phaser.Scene {
       s.menuSong = MENU_SONGS[(MENU_SONGS.indexOf(s.menuSong) + 1) % MENU_SONGS.length]!;
       music.setMenuSong(s.menuSong);
     }));
-    else items.push(text(this, right, 602, 'Written for this game. The story always uses it.', 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
+    else items.push(text(this, right, 602, 'Music played by the game itself.', 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
     const { story } = this.data_.profile;
     btn(right, 725, `STORY SCENES: ${story.look === 'pixel' ? 'PIXEL' : 'PAINTED'}`, change(() => {
       story.look = story.look === 'pixel' ? 'painted' : 'pixel';

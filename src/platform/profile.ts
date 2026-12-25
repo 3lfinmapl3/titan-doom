@@ -107,7 +107,7 @@ export interface Profile {
   story: StoryProgress;
 }
 
-export const PROFILE_VERSION = 9;
+export const PROFILE_VERSION = 10;
 /** What Berserk rounds cost before v7, paid back on upgrade. */
 const BERSERK_REFUND = 12;
 export const MAX_SQUAD = 4;
@@ -121,7 +121,7 @@ const emptySpecials = (): Record<ShipId, SpecialKit> =>
   Object.fromEntries(SHIP_ORDER.map((id) => [id, { owned: [], loadout: [] }])) as unknown as Record<ShipId, SpecialKit>;
 
 export const defaultSettings = (): Settings => ({
-  screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true, sfxVolume: 8, musicVolume: 6, soundtrack: 'score', menuSong: 'mix', closeView: false,
+  screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true, sfxVolume: 8, musicVolume: 6, soundtrack: 'recordings', menuSong: 'mix', closeView: false,
 });
 
 /** A brand-new pilot: no ships yet (the Falcon is free in the Store), 3 Alien Tech. */
@@ -238,12 +238,16 @@ export function migrate(from: number, data: unknown): unknown {
 }
 
 function migrateOlder(from: number, data: Record<string, unknown>): unknown {
-  // v8 -> v9: painted became the standard look; 'pixel' was only ever stored as the old default.
-  if (from === 8) return isObject(data.story) ? { ...data, story: { ...data.story, look: 'painted' } } : data;
+  // v8 and v9 could only hold 'score' as the default of the time; the recordings are the soundtrack again.
+  if (from === 8 || from === 9) {
+    const next = { ...data, settings: isObject(data.settings) ? { ...data.settings, soundtrack: 'recordings' } : null };
+    // v8 -> v9: painted became the standard look; 'pixel' was only ever stored as the old default.
+    return from === 8 && isObject(data.story) ? { ...next, story: { ...data.story, look: 'painted' } } : next;
+  }
   if (from === 6 || from === 7) return data;
-  if (from === 5) return { ...data, settings: isObject(data.settings) ? { ...data.settings, soundtrack: 'score', menuSong: 'mix' } : null };
+  if (from === 5) return { ...data, settings: isObject(data.settings) ? { ...data.settings, soundtrack: 'recordings', menuSong: 'mix' } : null };
   if (from === 3 || from === 4) {
-    const settings = isObject(data.settings) ? { ...data.settings, closeView: false, soundtrack: 'score', menuSong: 'mix' } : null;
+    const settings = isObject(data.settings) ? { ...data.settings, closeView: false, soundtrack: 'recordings', menuSong: 'mix' } : null;
     // v3 -> v4: everyone goes through the new recruit tutorial once.
     const tutorial = from === 3 ? { step: FIRST_STEP, squadLesson: false } : data.tutorial;
     return { ...data, settings, tutorial, skill: upgradeSkillRecord(data.skill) ?? newSkillRecord() };

@@ -14,6 +14,8 @@ export interface Line {
 
 const TYPE_RATE = 34;
 const PAUSE: Readonly<Record<string, number>> = { ',': 0.16, '.': 0.42, '!': 0.38, '?': 0.42 };
+/** Trailing off: every dot of a "...." takes its time. */
+const DOT = 0.26;
 const HOLD_BASE = 1.2;
 const HOLD_PER_CHAR = 0.02;
 
@@ -21,9 +23,9 @@ const HOLD_PER_CHAR = 0.02;
 export function speech(text: string): number[] {
   let t = 0;
   return Array.from(text, (ch, i) => {
-    t += 1 / TYPE_RATE;
+    t += ch === '.' && (text[i + 1] === '.' || text[i - 1] === '.') ? DOT : 1 / TYPE_RATE;
     const said = t;
-    // Only between words: not after the last one, and once for "...".
+    // Only between words, so not after the last one.
     if (text[i + 1] === ' ') t += PAUSE[ch] ?? 0;
     return said;
   });

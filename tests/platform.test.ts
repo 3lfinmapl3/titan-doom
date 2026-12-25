@@ -259,7 +259,7 @@ describe('settings added in v0.14', () => {
     const old = { ...p, tech: 9, settings: { ...settings, sfxVolume: 3 }, story: { completed: 1, openingSeen: true } };
     const got = repairProfile(old);
     expect(isProfile(got)).toBe(true);
-    expect(got.settings).toMatchObject({ soundtrack: 'score', sfxVolume: 3 });
+    expect(got.settings).toMatchObject({ soundtrack: 'recordings', sfxVolume: 3 });
     expect(got.story).toEqual({ completed: 1, openingSeen: true, look: 'painted' });
     expect(got.tech).toBe(9);
   });
@@ -269,5 +269,12 @@ describe('settings added in v0.14', () => {
     p.story = { completed: 1, openingSeen: true, look: 'pixel' };
     expect(migrate(8, p)).toEqual({ ...p, story: { ...p.story, look: 'painted' } });
     expect(repairProfile(p).story.look).toBe('pixel');
+  });
+
+  it('puts the recordings back on once for saves from v8 and v9', () => {
+    const p = defaultProfile();
+    const old = { ...p, settings: { ...p.settings, soundtrack: 'score' as const } };
+    for (const from of [8, 9]) expect(migrate(from, old)).toEqual(p);
+    expect(repairProfile(old).settings.soundtrack).toBe('score');
   });
 });

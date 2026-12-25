@@ -48,7 +48,9 @@ fights those ships, using tactics learned beside them.
 
 ## 4. The opening (decided, playable)
 
-Built in v0.13, revised in v0.14; see [STORY_MISSION.md](modules/STORY_MISSION.md).
+Built in v0.13, rebuilt in v0.15 as the playable part of **ACT I: The Escape**; see
+[STORY_MISSION.md](modules/STORY_MISSION.md). It runs 7 to 8 minutes. One more cutscene
+closes the act; its content is still to be decided.
 
 First launch: the menu shows **Story**, **Credits**, **Settings** and **Exit**. The pilot
 ID is created as today, but no name is asked for. Tapping Story starts the scene, which
@@ -56,40 +58,40 @@ can be skipped once it has been seen.
 
 | # | What happens | Player control |
 |---|---|---|
-| 1 | Black. Deep space fades in. A slow pan across drifting alien wreckage and strange objects. Calm, eerie music. | None |
-| 2 | The alien mothership comes into view. Silence. | None |
-| 3 | **BOOM.** One of its units blows out. The Falcon bursts from the fire in slow motion, sliding, nearly out of control. | None |
-| 4 | Front view: the Falcon flies at the camera with two aliens close behind. | None |
-| 5 | An explosion flash hides the cut to the normal top view. Autopilot. | None |
-| 6 | The comms panel lights up: Hoffman. The name screen opens while the ship flies on. | Types a name |
-| 7 | Hoffman breaks the news about the squad. The panel closes. | None |
-| 8 | The joystick slides in. A blinking pixel arrow shows the drag. Free flight for 5 seconds. | Steer |
-| 9 | Debris and mines. The first mine always trips in slow motion, with no damage. A few more to steer through. | Steer |
-| 10 | Two aliens arrive from behind. FIRE appears. Easy kills, health bars visible, then two more. | Steer + fire |
-| 11 | A pack gathers ahead. Hold FIRE to charge, release the salvo, wipe them all out in slow motion. | Full attack |
-| 12 | Area clear. The game slows as it does at level end, and the hangar doors close on the next scene. | None |
+| 1 | Cutscene: deep space, the mothership, the BOOM, the Falcon's escape, the chase. | None |
+| 2 | The flash clears on the normal top view. Autopilot, hull at 50%. The comms panel drops down: "Reconnecting....", then "Connected". | None |
+| 3 | The commander calls twice into silence. The Falcon answers and gives a name. | Types a name |
+| 4 | The yellow GPS arrow appears in the north, with the distance to the base. | None |
+| 5 | The autopilot flies into a mine nobody can avoid. Hull 20%. "Disabling auto-pilot." | None |
+| 6 | The stick is handed over, then wreckage and avoidable mines. | Steer |
+| 7 | "What happened to the allies?" | Steer |
+| 8 | First mob: cannons, then the burst on a pack in slow motion, then both. | Steer, fire, burst |
+| 9 | Alone. The cadet talks to nobody while the wreckage gets thicker. Hits now cost hull. | Full |
+| 10 | Second mob: squadron after squadron, each made for how the player did in the last. | Full |
+| 11 | The base comes into view and the screen goes dark. No doors. | None |
 
 ### Dialogue
 
-The spoken text lives in `src/story/OpeningMission.ts`, with a few short lines in between.
+The spoken text lives in `src/story/OpeningMission.ts`.
 
-> **HOFFMAN:** Falcon, this is Command. Do you read?
-> *(three seconds of silence)*
-> **HOFFMAN:** Falcon, this is Commander Hoffman. Identify yourself.
-> *(name screen)*
-> **{PILOT}:** Cadet {pilot}, sir. I am clear of the mothership and returning to base.
-> **HOFFMAN:** Copy, cadet. Yours is the only signal on our board. The rest of your squad is gone.
-> **HOFFMAN:** I have no one left to send. You will have to bring her home alone. Command out.
+> **COMMS:** Reconnecting.... / Connected
+> **HOFFMAN:** Team, come in. Can anyone hear me? *(silence)* Team, please respond!
+> **{PILOT}:** Falcon reporting, close proximity from enemy territory.
+> **HOFFMAN:** Good lord! Cadet, identify yourself! *(name screen)*
+> **{PILOT}:** Cadet {pilot} responding, sir!
+> **HOFFMAN:** Good! Follow your GPS to the base station safely, cadet!
+> *(the mine)* **WARNING:** Critical Health. Disabling auto-pilot.
+> **{PILOT}:** Commander.... what happened to the allies?
+> **HOFFMAN:** . . . *(frowning)* I- it's just you, cadet. Unfortunately.
+> **{PILOT}:** . . . oh
+> **HOFFMAN:** Cadet! Enemy mob inbound on your tail, careful!
+> *(first mob beaten)* **HOFFMAN:** Great job on the defense. The GPS should bring you home. Just follow along and be safe.
+> *(alone)* **{PILOT}:** I cannot believe it.... / Lucy.... Edgar.... Lieutenant Deeshaw? All dead? /
+> ..... I had a bad feeling about this mission. / Not only did I lose them.... I barely escaped myself. /
+> I..... I couldn't save them. / I should not have escaped...
 
-> *(first mine)* **{PILOT}:** Proximity mine! The hull is holding. I will keep my distance from the rest.
-> **HOFFMAN:** Cadet, be advised. Two hostiles closing from behind you.
-> **{PILOT}:** I have them on scope. Targeting online. Guns are hot.
-> *(the pack)* **{PILOT}:** No, you don't. Charging the Hellfire salvo.
-> **HOFFMAN:** Good work, cadet. You are out of the threat area. Return to base.
-> **{PILOT}:** Copy, Command. Coming home.
-
-**Voice:** short radio sentences, said once, no slang. Controls are taught by the arrows on
-screen, never by the characters.
+**Voice:** as written by the game's author. Controls are taught by the arrows on screen,
+never by the characters. Dots are typed one by one.
 
 **Planted here, paid off later**
 - Why was a cadet inside a mothership? Hoffman sent that squad for the Alien Tech.

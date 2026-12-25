@@ -1,55 +1,64 @@
 /**
- * Mission 1, "Sole Survivor": the playable half of the opening.
+ * Mission 1 of "ACT I: The Escape", the playable half of the opening.
  *
- * The Falcon has just escaped the mothership. Hoffman calls, the player gives
- * a name, and the controls arrive one at a time: stick, then trigger, then the
- * charged salvo. The script below is the whole mission, in order.
+ * The Falcon has just escaped the mothership, half wrecked. The radio finds the
+ * commander, a mine takes the autopilot, and the player learns to steer, to
+ * fire and to use the burst on the way home, then fights off everything that
+ * follows. The script below is the whole mission, in order. It runs 7 to 8
+ * minutes and ends as the screen goes dark in front of the base.
  *
  * Engine-free. The scene steps the world, calls `step` for every simulation
  * step and `update` once per frame in real time (so slow motion doesn't slow
  * the dialogue), and reads the public fields to know what to show.
  */
-import { ALIENS, type AlienDef } from '../config/aliens';
-import { killAlien } from '../sim/combat';
-import type { Alien, ControlIntent } from '../sim/types';
+import type { AlienDef } from '../config/aliens';
+import { clamp } from '../core/math';
+import type { ControlIntent } from '../sim/types';
 import type { World } from '../sim/World';
+import { BURST_SLOWMO, BurstLesson } from './BurstLesson';
 import { DebrisField } from './DebrisField';
 import { Dialogue } from './Dialogue';
+import { Homeward } from './Homeward';
+import { PilotMonitor } from './PilotMonitor';
 import type { CommLayout } from './pixel/commPanel';
 import type { Mood } from './pixel/hoffman';
+import type { Sign } from './pixel/signal';
 import { ScriptRunner, until, wait, type Script, type Wait } from './script';
-
-export const MISSION_TITLE = 'SOLE SURVIVOR';
+import { breather, leftovers, squadron, TRAINER } from './squadrons';
 
 /** What the player is being shown how to do. */
 export type Hint = 'steer' | 'fire' | 'charge';
 /** What the scene should play underneath. */
-export type Score = 'call' | 'drift' | 'hunted';
+export type Score = 'call' | 'drift' | 'hunted' | 'battle';
+/** How the camera should frame the ship. */
+export type Shot = 'flight' | 'fight' | 'arrival';
 
-/** Enough hull that the player sees a health bar run down. */
-const HUNTER: AlienDef = { ...ALIENS.stinger, hull: 170, damage: 4, speed: 520, dashSpeed: 720, flees: false, techChance: 0 };
-/** Too tough for the cannons, until the salvo breaks them. */
-const PACK_HULL = 420;
-const PACK_SIZE = 7;
-const PACK_SLOWMO = 0.22;
-const BEHIND = 1150;
+/** Shares of full hull: after the escape, and after the mine. */
+const HULL_AT_START = 0.5;
+const HULL_AFTER_MINE = 0.2;
+/** Nobody is shot down while still learning: until the last fight the hull never drops below this share. */
+const HULL_FLOOR = 0.15;
+/** The ship patches itself up: seconds without a hit, share of hull per second, and the most it can do. */
+const REPAIR = { after: 4, rate: 0.022, upTo: 0.5 } as const;
+const SPAWN_BEHIND = 1150;
 /**
- * A ship flying tight circles can keep hunters orbiting just out of gun range
- * for ever, so after a while they are drawn in: seconds until it starts, how
- * near they get, and how the pull (units/s) grows.
+ * Hunters may not circle out of gun range for ever, or fall behind a ship that
+ * runs. Each is drawn in: seconds after it appears, how near it gets, and how
+ * the pull (units/s) grows.
  */
-const STANDOFF = { after: 8, reach: 480, growth: 45, max: 320 } as const;
-const PACK_AHEAD = 1300;
-/** While the salvo is being taught, the pack hovers this far from the ship, wherever it flies. */
-const PACK_NEAR = 270;
-const PACK_FAR = 310;
-const PACK_RING = 72;
-/** Nobody is shot down while still learning which button fires: the hull never drops below this share. */
-const HULL_FLOOR = 0.35;
+const PULL = { after: 3, reach: 480, growth: 60, max: 340 } as const;
+/**
+ * The final squadron comes once the mission has run this long (seconds), so a
+ * quick player gets a longer last fight. It always lasts between `least` and `most`.
+ */
+const HUNT = { until: 425, least: 140, most: 215 } as const;
+const APPROACH_SECONDS = 4.6;
 
 export class OpeningMission {
   readonly dialogue = new Dialogue();
   readonly field: DebrisField;
+  readonly home: Homeward;
+  readonly monitor: PilotMonitor;
   /** Controls the player has been given. */
   readonly controls = { stick: false, fire: false };
   hint: Hint | null = null;
@@ -57,35 +66,45 @@ export class OpeningMission {
   calling = true;
   /** The name screen should be open. */
   naming = false;
-  score: Score = 'call';
+  /** The GPS shows the way to the base. */
+  gps = false;
+  score: Score | null = 'call';
+  shot: Shot = 'flight';
   /** Time scale the scene should hold, or null for normal. */
   slowTo: number | null = null;
 
   private readonly runner: ScriptRunner;
-  private readonly pack: Alien[] = [];
-  /** Centre of the hovering pack; null while it moves freely. */
-  private hover: { x: number; y: number } | null = null;
-  private readonly packDef: AlienDef = { ...HUNTER, hull: PACK_HULL, speed: 260 };
+  private readonly burst: BurstLesson;
   private readonly offs: (() => void)[];
   private kills = 0;
   private salvo = false;
   /** Holding FIRE charges the salvo. */
   private charging = false;
+  /** The ship can be shot down. */
+  private mortal = false;
+  private repairing = false;
+  private untouched = 0;
   private flown = 0;
-  private hunterAge = 0;
   private clock = 0;
-  /** 0..1: how much of the autopilot is still flying. */
-  private autopilot = 1;
+  /** Who flies while the player can't: the autopilot, nobody, or the autopilot on its way into the base. */
+  private autopilot: 'cruise' | 'off' | 'dock' = 'cruise';
 
   /** `name` is null for a pilot who hasn't been asked yet. */
   constructor(private readonly world: World, private name: string | null) {
     this.field = new DebrisField(world);
+    this.home = new Homeward(world);
+    this.monitor = new PilotMonitor(world, this.field);
+    this.burst = new BurstLesson(world);
     this.runner = new ScriptRunner(this.script());
-    world.player.angle = world.player.aim = -Math.PI / 2;
-    world.player.vy = -world.player.def.speed * 0.6;
+    const p = world.player;
+    p.angle = p.aim = -Math.PI / 2;
+    p.vy = -p.def.speed * 0.6;
+    p.hull = p.maxHull * HULL_AT_START;
     this.offs = [
       world.bus.on('alienKilled', () => this.kills++),
       world.bus.on('heavyFired', () => (this.salvo = true)),
+      world.bus.on('shipHit', () => (this.untouched = 0)),
+      world.bus.on('shipDestroyed', () => this.monitor.onDown()),
     ];
   }
 
@@ -105,13 +124,14 @@ export class OpeningMission {
 
   /** What the ship does with the player's input: autopilot at first, then only the controls handed over. */
   steer(input: ControlIntent): ControlIntent {
-    const sway = Math.sin(this.clock * 0.8) * 0.16;
-    const a = this.controls.stick ? 0 : this.autopilot;
-    return {
-      moveX: this.controls.stick ? input.moveX : sway * a,
-      moveY: this.controls.stick ? input.moveY : -0.6 * a,
-      fire: this.controls.fire && input.fire,
-    };
+    const fire = this.controls.fire && input.fire;
+    if (this.controls.stick) return { moveX: input.moveX, moveY: input.moveY, fire };
+    if (this.autopilot === 'off') return { moveX: 0, moveY: 0, fire };
+    if (this.autopilot === 'dock') {
+      const push = clamp((this.home.distance - 600) / 500, 0, 0.95);
+      return { moveX: Math.cos(this.home.bearing) * push, moveY: Math.sin(this.home.bearing) * push, fire };
+    }
+    return { moveX: Math.sin(this.clock * 0.8) * 0.16, moveY: -0.6, fire };
   }
 
   /** After every simulation step. */
@@ -120,14 +140,20 @@ export class OpeningMission {
     const p = world.player;
     this.clock += dt;
     this.field.update(dt);
+    this.home.update(dt);
+    this.burst.step(dt);
+    this.monitor.step(dt);
     if (this.controls.stick && Math.hypot(p.thrustX, p.thrustY) > 0.2) this.flown += Math.hypot(p.vx, p.vy) * dt;
-    if (p.status === 'active') p.hull = Math.max(p.hull, p.maxHull * HULL_FLOOR);
-    // Nothing to collect in this mission, and the pack holds its fire.
+    this.untouched += dt;
+    if (p.status === 'active') {
+      const share = p.hull / p.maxHull;
+      if (this.repairing && this.untouched > REPAIR.after && share < REPAIR.upTo) p.hull = Math.min(REPAIR.upTo, share + REPAIR.rate * dt) * p.maxHull;
+      if (!this.mortal) p.hull = Math.max(p.hull, p.maxHull * HULL_FLOOR);
+    }
+    // Nothing to collect in this mission.
     world.drops.length = 0;
-    for (const a of this.pack) a.attackTimer = 9;
-    this.endStandoff(dt);
-    if (this.hover) this.holdPack(this.hover, dt);
-    // The salvo is its own lesson, later: until then holding FIRE only fires the cannons.
+    this.drawIn(dt);
+    // The burst is its own lesson, later: until then holding FIRE only fires the cannons.
     if (!this.charging) p.charge = 0;
   }
 
@@ -140,103 +166,196 @@ export class OpeningMission {
   // ---------------------------------------------------------------- the mission
 
   private *script(): Script {
-    const { controls, field } = this;
+    yield* this.reconnect();
+    yield* this.mine();
+    yield* this.steerLesson();
+    yield* this.badNews();
+    yield* this.firstMob();
+    yield* this.alone();
+    yield* this.hunt();
+    yield* this.approach();
+  }
 
-    // The call.
-    yield wait(1.8);
-    yield this.hoffman('alert', 'Falcon, this is Command. Do you read?', 'call');
-    yield wait(3);
-    yield this.hoffman('stern', 'Falcon, this is Commander Hoffman. Identify yourself.', 'call');
+  private *reconnect(): Script {
+    yield wait(2.4);
+    yield this.system('search', 'Reconnecting....', 'call');
+    yield wait(0.7);
+    yield this.system('linked', 'Connected', 'call');
+    yield wait(0.9);
+    yield this.hoffman('alert', 'Team, come in. Can anyone hear me?', 'call');
+    yield wait(3.8);
+    yield this.hoffman('alert', 'Team, please respond!', 'call');
+    yield wait(0.6);
+    yield this.pilot('Falcon reporting, close proximity from enemy territory.', 'call');
+    yield this.hoffman('alert', 'Good lord! Cadet, identify yourself!', 'call');
     if (this.name === null) {
       this.naming = true;
       yield until(() => !this.naming);
       yield wait(0.5);
     }
-    yield this.pilot(`Cadet ${this.pilotName}, sir. I am clear of the mothership and returning to base.`, 'call');
-    yield wait(0.8);
-    yield this.hoffman('grief', 'Copy, cadet. Yours is the only signal on our board. The rest of your squad is gone.', 'call');
-    yield this.hoffman('grief', 'I have no one left to send. You will have to bring her home alone. Command out.', 'call');
-    yield wait(1);
-
-    // The stick.
-    this.score = 'drift';
+    yield this.pilot(`Cadet ${this.pilotName} responding, sir!`, 'call');
+    yield this.hoffman('stern', 'Good! Follow your GPS to the base station safely, cadet!', 'call');
     this.calling = false;
-    controls.stick = true;
-    this.hint = 'steer';
-    void this.pilot('Autopilot is offline. Switching to manual control.');
-    this.flown = 0;
-    yield until(() => this.flown > 420);
-    this.hint = null;
-    yield this.pilot('Manual control confirmed. She is damaged, but she responds.');
-    yield wait(3);
+    yield wait(0.6);
+    this.gps = true;
+  }
 
-    // The wreck field, and the mine nobody can avoid.
-    field.start();
-    void this.pilot('Debris field ahead. Adjusting course.');
-    yield wait(3);
+  /** The autopilot flies straight into it. */
+  private *mine(): Script {
+    const { field, world } = this;
+    const p = world.player;
+    this.score = 'drift';
+    yield wait(4);
+    field.setCount(10);
+    yield wait(2.5);
     field.addMine(true);
     yield until(() => field.tripped > 0);
-    yield wait(1.6);
-    void this.pilot('Proximity mine! The hull is holding. I will keep my distance from the rest.');
-    this.flown = 0;
-    for (let i = 0; i < 4; i++) {
-      field.addMine(false, 1300 + i * 260, 0.5);
-      yield until(() => this.flown > 750 * (i + 1), 6);
-    }
-    field.stop();
-    yield wait(1);
+    this.autopilot = 'off';
+    const damage = p.hull - p.maxHull * HULL_AFTER_MINE;
+    p.hull -= damage;
+    world.bus.emit('shipHit', { id: p.id, x: p.x, y: p.y, damage });
+    yield wait(1.8);
+    yield this.system('alarm', 'Critical Health. Disabling auto-pilot.');
+  }
 
-    // Hunters from behind: the trigger.
+  private *steerLesson(): Script {
+    const { field, controls } = this;
+    controls.stick = true;
+    this.hint = 'steer';
+    this.flown = 0;
+    yield until(() => this.flown > 700);
+    this.hint = null;
+    this.repairing = true;
+    this.monitor.begin();
+    // Room to get used to her, then the first things to steer around.
+    yield wait(7);
+    field.setCount(18);
+    field.mineEvery = 7;
+    yield wait(34);
+    field.mineEvery = null;
+    field.setCount(10);
+    this.monitor.judge();
+  }
+
+  private *badNews(): Script {
+    yield this.pilot('Commander.... what happened to the allies?');
+    yield wait(1);
+    yield this.hoffman('grief', '. . .');
+    yield wait(0.5);
+    yield this.hoffman('grief', "I- it's just you, cadet. Unfortunately.");
+    yield wait(1.2);
+    yield this.pilot('. . . oh');
+    yield wait(3);
     this.score = 'hunted';
-    yield this.hoffman('alert', 'Cadet, be advised. Two hostiles closing from behind you.');
-    this.hunters(2);
-    void this.pilot('I have them on scope. Targeting online. Guns are hot.');
+    void this.hoffman('alert', 'Cadet! Enemy mob inbound on your tail, careful!');
+    yield wait(1.5);
+  }
+
+  /** Cannons, then the burst, then both. */
+  private *firstMob(): Script {
+    const { controls, field, burst } = this;
+    this.shot = 'fight';
+    field.setCount(0);
+    this.monitor.begin(9, TRAINER.hull * 9);
+    this.kills = 0;
+    this.spawn([TRAINER, TRAINER]);
     controls.fire = true;
     this.hint = 'fire';
-    this.kills = 0;
     yield until(() => this.kills >= 1);
     this.hint = null;
     yield until(() => this.kills >= 2);
-    void this.pilot('Two down. Two more on approach.');
-    this.hunters(2);
-    yield until(() => this.kills >= 4);
-    yield wait(1.4);
+    yield wait(1.5);
+    this.spawn([TRAINER, TRAINER, TRAINER]);
+    yield until(() => this.kills >= 5);
+    yield wait(1.5);
 
-    // The pack: the charged salvo.
-    this.gatherPack();
-    yield until(() => this.packDistance() < PACK_FAR + 40, 9);
-    this.hover = this.packCentre();
-    this.slowTo = PACK_SLOWMO;
+    burst.gather((distance, spread) => field.ahead(distance, spread));
+    yield until(() => burst.close, 9);
+    burst.hold();
+    this.slowTo = BURST_SLOWMO;
     this.world.player.heavyCooldown = 0;
     this.charging = true;
     this.salvo = false;
     this.hint = 'charge';
-    void this.pilot("No, you don't. Charging the Hellfire salvo.");
     yield until(() => this.salvo);
     this.hint = null;
     this.slowTo = null;
-    this.hover = null;
-    this.packDef.speed = 45;
-    for (const a of this.pack) a.hull = Math.min(a.hull, 12);
-    yield wait(0.35);
-    this.world.bus.emit('killCam', { ...this.packCentre(), reason: 'story' });
-    yield until(() => this.pack.every((a) => !a.alive), 2.2);
-    // Whatever the missiles missed goes up with the rest.
-    for (const a of this.pack) {
-      if (!a.alive) continue;
-      this.world.bus.emit('explosion', { x: a.x, y: a.y, radius: 120, color: a.def.color, friendly: true });
-      killAlien(this.world, a, this.world.player.id);
-      yield wait(0.12);
-    }
-    yield wait(1.6);
+    yield* burst.breakUp();
+    yield wait(2.5);
 
-    // Home.
-    controls.fire = false;
-    yield this.hoffman('stern', 'Good work, cadet. You are out of the threat area. Return to base.');
-    yield this.pilot('Copy, Command. Coming home.');
-    controls.stick = false;
+    // Now with everything she has.
+    this.kills = 0;
+    this.spawn([TRAINER, TRAINER, TRAINER, TRAINER]);
+    yield until(() => this.kills >= 4);
+    this.monitor.judge();
+    yield wait(1.6);
+    this.shot = 'flight';
+    this.score = 'drift';
+    yield this.hoffman('stern', 'Great job on the defense. The GPS should bring you home. Just follow along and be safe.');
+  }
+
+  /** The pilot talks to nobody, and the wreckage keeps coming. */
+  private *alone(): Script {
+    const { field } = this;
+    yield wait(3);
+    field.harm = 1;
+    field.setCount(24);
+    field.mineEvery = 6;
+    this.monitor.begin();
+    yield wait(7);
+    yield this.pilot('I cannot believe it....');
+    yield wait(4);
+    yield this.pilot('Lucy.... Edgar.... Lieutenant Deeshaw? All dead?');
+    yield wait(8);
+    field.mineEvery = 4.5;
+    yield this.pilot('..... I had a bad feeling about this mission.');
+    yield wait(7);
+    yield this.pilot('Not only did I lose them.... I barely escaped myself.');
+    yield wait(7);
+    field.mineEvery = 3.5;
+    yield this.pilot("I..... I couldn't save them.");
+    yield wait(5);
+    yield this.pilot('I should not have escaped...');
+    yield wait(7);
+    field.mineEvery = null;
+    this.monitor.judge();
+  }
+
+  /** Squadron after squadron, each made for how the last one went. */
+  private *hunt(): Script {
+    const { world, field, monitor } = this;
+    this.score = 'battle';
+    this.shot = 'fight';
+    this.mortal = true;
+    field.setCount(7);
+    const last = this.clock + clamp(HUNT.until - this.clock, HUNT.least, HUNT.most);
+    for (let n = 0, final = false; !final; n++) {
+      final = this.clock > last;
+      const enemies = squadron(n, monitor.toughness, final, world.rng);
+      monitor.begin(enemies.length, enemies.reduce((sum, d) => sum + d.hull, 0));
+      this.spawn(enemies);
+      const rest = final ? 0 : leftovers(monitor.toughness);
+      yield until(() => world.aliens.filter((a) => a.alive).length <= rest);
+      monitor.judge();
+      if (!final) yield wait(breather(monitor.toughness));
+    }
+    yield until(() => world.player.status === 'active');
+    this.mortal = false;
+    this.controls.fire = false;
+  }
+
+  /** The base comes into view, and the act ends before she gets there. */
+  private *approach(): Script {
+    this.score = null;
+    this.shot = 'arrival';
+    this.field.setCount(0);
+    yield wait(1.6);
+    this.home.arrive();
+    this.controls.stick = false;
+    this.autopilot = 'dock';
+    yield wait(APPROACH_SECONDS);
     this.world.level.phase = 'victory';
-    this.world.level.timer = 1;
+    this.world.level.timer = 0.1;
   }
 
   // ---------------------------------------------------------------- lines and enemies
@@ -249,69 +368,32 @@ export class OpeningMission {
     return until(this.dialogue.say({ speaker: { who: 'pilot' }, text, layout }));
   }
 
-  /** Stingers that come up from behind the ship, off screen. */
-  private hunters(count: number): void {
+  /** The ship's own computer. */
+  private system(sign: Sign, text: string, layout: CommLayout = 'field'): Wait {
+    return until(this.dialogue.say({ speaker: { who: 'system', sign }, text, layout }));
+  }
+
+  /** Aliens that come up from behind the ship, off screen. */
+  private spawn(defs: readonly AlienDef[]): void {
     const p = this.world.player;
-    this.hunterAge = 0;
     const speed = Math.hypot(p.vx, p.vy);
     const back = (speed > 40 ? Math.atan2(p.vy, p.vx) : p.angle) + Math.PI;
-    for (let i = 0; i < count; i++) {
-      const a = back + (i - (count - 1) / 2) * 0.35;
-      this.world.spawnAlien(HUNTER, p.x + Math.cos(a) * BEHIND, p.y + Math.sin(a) * BEHIND, { waveId: null, warping: false, angle: a + Math.PI });
-    }
-  }
-
-  private endStandoff(dt: number): void {
-    const { player: p, aliens } = this.world;
-    this.hunterAge += dt;
-    const pull = Math.min(STANDOFF.max, (this.hunterAge - STANDOFF.after) * STANDOFF.growth);
-    if (pull <= 0) return;
-    for (const a of aliens) {
-      const d = Math.hypot(p.x - a.x, p.y - a.y);
-      if (a.def !== HUNTER || !a.alive || d <= STANDOFF.reach) continue;
-      a.x += ((p.x - a.x) / d) * pull * dt;
-      a.y += ((p.y - a.y) / d) * pull * dt;
-    }
-  }
-
-  /** A tight bunch, straight ahead. */
-  private gatherPack(): void {
-    const { player: p } = this.world;
-    const at = this.field.ahead(PACK_AHEAD, 0);
-    const heading = Math.atan2(p.y - at.y, p.x - at.x);
-    for (let i = 0; i < PACK_SIZE; i++) {
-      const ring = i === 0 ? 0 : PACK_RING;
-      const a = (i / (PACK_SIZE - 1)) * Math.PI * 2;
-      this.pack.push(this.world.spawnAlien(this.packDef, at.x + Math.cos(a) * ring, at.y + Math.sin(a) * ring, { waveId: null, warping: false, angle: heading }));
-    }
-  }
-
-  /** Keeps the pack bunched up in sight: never on top of the ship, never out of reach. */
-  private holdPack(c: { x: number; y: number }, dt: number): void {
-    const p = this.world.player;
-    const dx = c.x - p.x;
-    const dy = c.y - p.y;
-    const d = Math.max(1, Math.hypot(dx, dy));
-    const want = d < PACK_NEAR ? PACK_NEAR : Math.max(Math.min(d, PACK_FAR), d - 1400 * dt);
-    c.x = p.x + (dx / d) * want;
-    c.y = p.y + (dy / d) * want;
-    this.pack.forEach((a, i) => {
-      const ring = i === 0 ? 0 : PACK_RING + Math.sin(this.clock * 6 + i * 2) * 8;
-      const at = (i / (PACK_SIZE - 1)) * Math.PI * 2 + this.clock * 0.5;
-      a.x = c.x + Math.cos(at) * ring;
-      a.y = c.y + Math.sin(at) * ring;
-      a.vx = a.vy = 0;
+    defs.forEach((def, i) => {
+      const a = back + (i - (defs.length - 1) / 2) * Math.min(0.35, 1.9 / defs.length);
+      const d = SPAWN_BEHIND + (i % 3) * 90;
+      this.world.spawnAlien(def, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { waveId: null, warping: false, angle: a + Math.PI });
     });
   }
 
-  private packCentre(): { x: number; y: number } {
-    const n = Math.max(1, this.pack.length);
-    return { x: this.pack.reduce((s, a) => s + a.x, 0) / n, y: this.pack.reduce((s, a) => s + a.y, 0) / n };
-  }
-
-  private packDistance(): number {
-    const { player: p } = this.world;
-    const c = this.packCentre();
-    return Math.hypot(c.x - p.x, c.y - p.y);
+  private drawIn(dt: number): void {
+    const { player: p, aliens } = this.world;
+    if (p.status !== 'active') return;
+    for (const a of aliens) {
+      const pull = Math.min(PULL.max, (a.age - PULL.after) * PULL.growth);
+      const d = Math.hypot(p.x - a.x, p.y - a.y);
+      if (pull <= 0 || !a.alive || d <= PULL.reach) continue;
+      a.x += ((p.x - a.x) / d) * pull * dt;
+      a.y += ((p.y - a.y) / d) * pull * dt;
+    }
   }
 }
