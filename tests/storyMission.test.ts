@@ -12,6 +12,7 @@ import { BOOM_AT, CHASE_SECONDS, OpeningFilm, REVEAL_SECONDS } from '../src/stor
 import { OpeningPainter } from '../src/story/OpeningPainter';
 import { CAST, LINE_MAX, blip } from '../src/story/cast';
 import { PixelGrid } from '../src/story/pixel/PixelGrid';
+import { moodLight, settle } from '../src/story/visor';
 import { squadron } from '../src/story/squadrons';
 import { ScriptRunner, until, wait, type Script } from '../src/story/script';
 import { viewAround } from './helpers';
@@ -147,7 +148,7 @@ describe('opening mission', () => {
 
   it('uses the chosen name, and fits every line in its panel', () => {
     const { lines } = fly(1, null, willing);
-    expect(lines.some((l) => l.text.includes('Cadet NOVA'))).toBe(true);
+    expect(lines.some((l) => l.text === "Commander Voss... it's me, NOVA...")).toBe(true);
     const longest = fly(1, 'W'.repeat(12), willing).lines;
     for (const l of [...lines, ...longest]) {
       expect(l.text.length, l.text).toBeLessThanOrEqual(LINE_MAX);
@@ -172,12 +173,38 @@ describe('opening mission', () => {
     expect(notes).toEqual(['Reconnecting', 'Connected', 'Critical Health. Disabling auto-pilot.']);
   });
 
+  it('changes the music with the story: calm, hunted, calm, hunted, silence, home', () => {
+    const scores: (string | null)[] = [];
+    fly(6, 'NOVA', (m, w, t) => {
+      if (scores[scores.length - 1] !== m.score) scores.push(m.score);
+      return willing(m, w, t);
+    });
+    expect(scores).toEqual(['calm', 'hunted', 'calm', 'hunted', null, 'home']);
+  });
+
   it('gives the controls only when it is time', () => {
     const world = scripted(1);
     const m = new OpeningMission(world, 'NOVA');
     const pressed = m.steer({ moveX: 1, moveY: 1, fire: true });
     expect(pressed.fire).toBe(false);
     expect(pressed.moveY).toBeLessThan(0);
+  });
+});
+
+describe('visor light', () => {
+  it('shows grief by burning low, never by going past full', () => {
+    const over = (mood: 'calm' | 'stern' | 'alert' | 'grief'): number[] => Array.from({ length: 200 }, (_, i) => moodLight(mood, i * 0.07, i % 2 === 0).lamp);
+    expect(Math.max(...over('grief'))).toBeLessThan(Math.min(...over('calm')) * 0.6);
+    for (const mood of ['calm', 'stern', 'alert', 'grief'] as const) {
+      expect(Math.max(...over(mood))).toBeLessThanOrEqual(1);
+      expect(Math.min(...over(mood))).toBeGreaterThan(0.05);
+    }
+  });
+
+  it('sinks into grief slowly and flares up fast', () => {
+    const [low, high] = [{ lamp: 0.2, spill: 0.1 }, { lamp: 1, spill: 0.6 }];
+    expect(settle(high, low, 0.1).lamp).toBeGreaterThan(0.7);
+    expect(settle(low, high, 0.1).lamp).toBeGreaterThan(0.8);
   });
 });
 

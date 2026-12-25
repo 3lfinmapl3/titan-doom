@@ -8,6 +8,7 @@
  */
 import Phaser from 'phaser';
 import { BattleAudio } from '../audio/BattleAudio';
+import { Ambience } from '../audio/Ambience';
 import { music } from '../audio/Music';
 import { InputHub } from '../input/InputHub';
 import { KeyboardControls } from '../input/KeyboardControls';
@@ -68,7 +69,9 @@ export class MissionScene extends Phaser.Scene {
   private dust!: SpaceDust;
   private feel!: CameraDirector;
   private sound_!: BattleAudio;
-  private score: Score | null = null;
+  private ambience!: Ambience;
+  /** What is playing; undefined before the first look. */
+  private score: Score | null | undefined;
 
   constructor() {
     super('mission');
@@ -76,7 +79,7 @@ export class MissionScene extends Phaser.Scene {
 
   create({ store, profile, seamless = false }: MissionData): void {
     this.clock = new FixedStep();
-    this.score = null;
+    this.score = undefined;
     const world = new World({
       leadShip: 'falcon', squad: [], level: 1, mode: 'adaptive', emergencyCalls: false,
       // A throwaway record: the story never counts towards rank.
@@ -99,6 +102,7 @@ export class MissionScene extends Phaser.Scene {
     this.feel.lift = CALL_LIFT;
     this.feel.startFrom(HANDOVER.zoom);
     this.sound_ = new BattleAudio(world, () => cam.worldView, false);
+    this.ambience = new Ambience();
 
     this.session = {
       seamless, world, mission, input, camera: cam, profile, store, paused: false,
@@ -114,6 +118,7 @@ export class MissionScene extends Phaser.Scene {
       mission.destroy();
       this.feel.destroy();
       this.sound_.destroy();
+      this.ambience.destroy();
     });
     this.scene.launch('missionHud', this.session);
   }
@@ -143,6 +148,7 @@ export class MissionScene extends Phaser.Scene {
     this.backdrop.update(cam);
     this.dust.update(cam, realDt);
     this.sound_.update(realDt, paused);
+    this.ambience.update(this.score === null, paused);
   }
 
   /** Hands the picture over to the landing, exactly as it is now. */

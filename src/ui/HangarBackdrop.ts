@@ -4,7 +4,7 @@
  *   1 starfield and planets  ->  2 station (outside the bay)  ->
  *   3 hangar interior (open bay door)  ->  4 foreground frame and railings.
  *
- * Layers drift with the pointer (parallax) and on their own; ships fly past
+ * Layers move against each other as the phone is tilted (Gaze.ts) and drift on their own; ships fly past
  * outside the bay door; warning lights blink. `calm` mode dims it for
  * sub-screens so panels stay readable.
  */
@@ -12,6 +12,7 @@ import Phaser from 'phaser';
 import { SHIP_ORDER } from '../config/ships';
 import { flyby } from '../audio/sounds';
 import { TEX } from '../render/textures';
+import { Gaze } from './Gaze';
 
 interface Layer {
   img: Phaser.GameObjects.Image;
@@ -26,14 +27,15 @@ export class HangarBackdrop {
   /** Blinking glows over the painted warning lamps, placed as fractions of the foreground layer. */
   private readonly lights: { img: Phaser.GameObjects.Image; fx: number; fy: number }[] = [];
   private frame!: Phaser.GameObjects.Image;
-  private px = 0;
-  private py = 0;
+  private bay!: Layer;
+  private readonly gaze: Gaze;
   private flyTimer = 1.5;
   /** Seconds before another fly-by may be heard. */
   private hush = 6;
 
   constructor(private readonly scene: Phaser.Scene, private readonly calm = false) {
     const { width, height } = scene.scale;
+    this.gaze = new Gaze(scene);
     // Cover the screen with a little margin for parallax movement.
     const cover = (key: string, extra: number) => {
       const tex = scene.textures.get(key).getSourceImage();
@@ -50,6 +52,7 @@ export class HangarBackdrop {
     // Flyers pass between the station and the hangar wall.
     for (let i = 0; i < 3; i++) this.flyers.push(scene.add.image(-500, 0, TEX.ship(SHIP_ORDER[0]!, 0)).setVisible(false));
     add(TEX.menu(3), 0.06, 1.1);
+    this.bay = this.layers[this.layers.length - 1]!;
     this.frame = add(TEX.menu(4), 0.1, 1.14);
 
     // Blinking warning lights along the foreground railing.
@@ -60,19 +63,22 @@ export class HangarBackdrop {
     }
 
     if (calm) scene.add.rectangle(width / 2, height / 2, width, height, 0x03050c, 0.62);
-    scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      this.px = (p.x / width - 0.5) * 2;
-      this.py = (p.y / height - 0.5) * 2;
-    });
+  }
+
+  /** How far the hangar floor has moved on the screen, and where the player looks (-1..1). */
+  get view(): { shiftX: number; shiftY: number; x: number; y: number } {
+    const { bay, gaze } = this;
+    return { shiftX: bay.img.x - bay.baseX, shiftY: bay.img.y - bay.baseY, x: gaze.x, y: gaze.y };
   }
 
   update(time: number, dt: number): void {
     const { width, height } = this.scene.scale;
     const t = time / 1000;
+    this.gaze.update(dt);
     for (const l of this.layers) {
       const sway = Math.sin(t * 0.25 + l.depth * 40) * l.depth * 120;
-      l.img.x = Phaser.Math.Linear(l.img.x, l.baseX - this.px * l.depth * width + sway, 0.06);
-      l.img.y = Phaser.Math.Linear(l.img.y, l.baseY - this.py * l.depth * height * 0.6, 0.06);
+      l.img.x = l.baseX - this.gaze.x * l.depth * width + sway;
+      l.img.y = l.baseY - this.gaze.y * l.depth * height * 0.6;
     }
     const f = this.frame;
     for (const l of this.lights) l.img.setPosition(f.x + (l.fx - 0.5) * f.displayWidth, f.y + (l.fy - 0.5) * f.displayHeight);

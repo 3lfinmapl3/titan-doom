@@ -192,7 +192,7 @@ const CHASE: Song = {
   ] }],
 };
 
-const CALL: Song = {
+const CALM: Song = {
   bpm: 62, loop: 0,
   sections: [
     { name: 'signal', bars: 4, chords: 'Dm Bb F C', layers: [
@@ -200,20 +200,6 @@ const CALL: Song = {
     ] },
     { name: 'loss', bars: 8, chords: THEME_CHORDS, layers: [
       { inst: 'pad', pad: 'A3', vel: 0.8 }, { inst: 'piano', tune: THEME }, { inst: 'piano', steps: ['0_______2_______'], oct: 3, vel: 0.5 }, { inst: 'strings', tune: THEME_LOW, vel: 0.55 }, { inst: 'sub', steps: ['0_______________'], oct: 1, vel: 0.7 },
-    ] },
-  ],
-};
-
-const DRIFT: Song = {
-  bpm: 94, loop: 0,
-  sections: [
-    { name: 'scan', bars: 8, chords: 'Dm Dm Gm Gm Bb Bb A A', layers: [
-      { inst: 'pad', pad: 'A3', vel: 0.8 }, { inst: 'pluck', steps: ['0.2.4.2.3.2.5.2.'], oct: 3, vel: 0.9 }, { inst: 'sub', steps: ['0_____0_________'], oct: 1 }, { inst: 'tick', steps: ['x.-.x.-.x.-.x.-o'] },
-      { inst: 'kick', steps: ['x.....o.........'], vel: 0.6 }, { inst: 'bell', tune: '-/6 A5/1 F5/1 | -/6 D5/1 G5/1 | -/6 F5/1 D5/1 | -/4 E5/2 C#5/2', vel: 0.7 },
-    ] },
-    { name: 'wary', bars: 8, chords: 'Dm Dm Gm Gm Bb Bb A A', layers: [
-      { inst: 'pad', pad: 'A3' }, { inst: 'pluck', steps: ['0.2.4.2.3.2.5.2.', '3.2.4.2.5.4.3.2.'], oct: 3 }, { inst: 'bass', steps: ['0_..0_..0_....0_'], oct: 1, vel: 0.6 }, { inst: 'tick', steps: ['x-o-x-o-x-o-x-oo'] },
-      { inst: 'kick', steps: ['x.....o.x.......'], vel: 0.7 }, { inst: 'tom', steps: ['................', '..........o.o.x.'], vel: 0.7 }, { inst: 'strings', tune: 'D5/4 | F5/4 | G5/4 | D5/4 | F5/4 | D5/4 | E5/4 | C#5/4', vel: 0.6 },
     ] },
   ],
 };
@@ -233,7 +219,7 @@ const HOME: Song = {
 
 export const SONGBOOK = {
   menu: MENU, battle1: BATTLE_1, battle2: BATTLE_2, boss: BOSS,
-  void: VOID, escape: ESCAPE, chase: CHASE, call: CALL, drift: DRIFT, hunted: HUNTED, home: HOME,
+  void: VOID, escape: ESCAPE, chase: CHASE, calm: CALM, hunted: HUNTED, home: HOME,
 } as const satisfies Record<string, Song>;
 export type SongId = keyof typeof SONGBOOK;
 
@@ -242,5 +228,5 @@ export type SongId = keyof typeof SONGBOOK;
  * were balanced against; the story's quiet scenes sit well below them.
  */
 export const SONG_LEVEL: Readonly<Record<SongId, number>> = {
-  menu: 1, battle1: 0.72, battle2: 0.78, boss: 0.66, void: 0.66, escape: 0.8, chase: 0.58, call: 0.45, drift: 0.6, hunted: 0.72, home: 0.45,
+  menu: 1, battle1: 0.72, battle2: 0.78, boss: 0.66, void: 0.66, escape: 0.8, chase: 0.58, calm: 0.5, hunted: 0.72, home: 0.45,
 };

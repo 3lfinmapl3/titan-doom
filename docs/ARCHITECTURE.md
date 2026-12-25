@@ -83,7 +83,7 @@ tampered or corrupted data.
 | `src/core` | EventBus, seeded RNG, math |
 | `src/sim` | World, systems, combat rules, wave builder |
 | `src/story` | Story missions, dialogue, the films' choreography, pixel art |
-| `src/render` | Sprites, effects, backdrop, generated textures |
+| `src/render` | Sprites, effects, backdrop, generated textures; `ship3d` builds the 3D ships |
 | `src/input` | Joystick, fire button, keyboard, InputHub |
 | `src/ui` | HUD widgets, hangar backdrop, doors, screen helpers, rename keyboard |
 | `src/meta` | Fleet and Store rules, orders, goals, story rewards |

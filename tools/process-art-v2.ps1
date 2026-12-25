@@ -167,12 +167,6 @@ $b = Open-Art 'debris_titan'; [ArtOps2]::KeyGreen($b); [ArtOps2]::FadeFoot($b, [
 Convert-Sheet 'traps' @('fuel', 'mine', 'wire', 'well', 'turret', $null) 192 $false 1.15 @{ turret = 90 }
 
 Write-Host 'Suits'
-foreach ($i in 1..3) {
-  $b = Open-Art "suit_hero_$i"
-  $r = [ArtOps2]::Bounds($b, 0, 0, $b.Width, $b.Height, 24)
-  Save-Art $b (New-Object System.Drawing.Rectangle $r[0], $r[1], $r[2], $r[3]) ([int](720 * $r[2] / $r[3])) 720 "suit_hero_$i.png"
-  $b.Dispose()
-}
 $b = Open-Art 'suit_voss'
 Save-Square $b 0 0 $b.Width $b.Height 640 'suit_voss.png'
 $b.Dispose()

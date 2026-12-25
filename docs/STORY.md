@@ -63,43 +63,48 @@ can be skipped once it has been seen.
 |---|---|---|
 | 1 | One shot: low over the hull of the city-sized Titan, the BOOM, the Falcon thrown out and caught, the chase between the towers. The camera climbs until it looks straight down. | None |
 | 2 | That is the normal top view: the hull slides away below until its torn edge passes. Autopilot, hull at 50%. The painted comms panel drops down: "Reconnecting....", then "Connected". Calls themselves appear on a hologram. | None |
-| 3 | The commander calls twice into silence. The Falcon answers and gives a name. | Types a name |
-| 4 | The yellow GPS arrow appears in the north, with the distance to the base. | None |
-| 5 | The autopilot flies into a mine nobody can avoid. Hull 20%. "Disabling auto-pilot." | None |
-| 6 | The stick is handed over, then wreckage and avoidable mines. | Steer |
-| 7 | "What happened to the allies?" | Steer |
-| 8 | First mob: cannons, then the burst on a pack in slow motion, then both. | Steer, fire, burst |
-| 9 | Alone. The cadet talks to nobody while the wreckage gets thicker. Hits now cost hull. | Full |
-| 10 | Second mob: squadron after squadron, each made for how the player did in the last. | Full |
+| 3 | The commander calls into silence. The Falcon answers, and confirms who is flying her. | Types a name |
+| 4 | The autopilot flies into a mine nobody can avoid. Hull 20%. "Disabling auto-pilot." | None |
+| 5 | The stick is handed over and the yellow GPS arrow appears, with the distance to the base. Wreckage and avoidable mines. | Steer |
+| 6 | Voss asks for the artifact, and won't say what became of the team. | Steer |
+| 7 | "Enemy mob inbound..." The music turns. First mob: cannons, then the burst on a pack in slow motion, then both. | Steer, fire, burst |
+| 8 | Calm again. The cadet asks once more and understands. Then half a minute of flight without a word, through rocks and comets. Hits now cost hull. | Full |
+| 9 | "Multiple enemy mobs inbound." Squadron after squadron, each made for how the player did in the last. | Full |
+| 10 | The music stops. Only the hum of the ship, until the commander says welcome home and a warm, hopeful track begins. | Steer |
 | 11 | Beacons light the way and two patrol ships fall in. The station fills the horizon, the same one seen from the hangar window. She lands on her pad and the screen goes dark. No doors. | None |
-| 12 | The debrief: the mission's numbers, the Falcon, 300 EXP and the first medal. CONTINUE leads to the hangar, where the pilot stands beside her. | None |
+| 12 | The debrief: the mission's numbers, the Falcon, 300 EXP and the first medal. CONTINUE leads to the hangar, where she is parked. | None |
 
 ### Dialogue
 
 The spoken text lives in `src/story/OpeningMission.ts`.
 
-> **COMMS:** Reconnecting.... / Connected
-> **VOSS:** Team, come in. Can anyone hear me? *(silence)* Team, please respond!
-> **{PILOT}:** Falcon reporting, close proximity from enemy territory.
-> **VOSS:** Good lord! Cadet, identify yourself! *(name screen)*
-> **{PILOT}:** Cadet {pilot} responding, sir!
-> **VOSS:** Good! Follow your GPS to the base station safely, cadet!
-> *(the mine)* **WARNING:** Critical Health. Disabling auto-pilot.
-> **{PILOT}:** Commander.... what happened to the allies?
-> **VOSS:** . . . *(frowning)* I- it's just you, cadet. Unfortunately.
-> **{PILOT}:** . . . oh
-> **VOSS:** Cadet! Enemy mob inbound on your tail, careful!
-> *(first mob beaten)* **VOSS:** Great job on the defense. The GPS should bring you home. Just follow along and be safe.
-> *(alone)* **{PILOT}:** I cannot believe it.... / Lark.... Ember.... Lieutenant Sorrel? All dead? /
-> ..... I had a bad feeling about this mission. / Not only did I lose them.... I barely escaped myself. /
-> I..... I couldn't save them. / I should not have escaped...
+> **COMMS:** Reconnecting... / Connected
+> **VOSS:** ...I think I got a line. / Team... is anyone there on the line? Anyone...? *(pause)*
+> Check in, team? Anyone on the line..... please...
+> **{PILOT}:** Falcon reporting on the line, Commander!
+> **VOSS:** Falcon...? Good gracious.... *(pause)* Please confirm your identity, Falcon.... *(name screen)*
+> **{PILOT}:** Commander Voss... it's me, {pilot}...
+> **VOSS:** {pilot}, are you okay?
+> *(the mine)* **COMMS:** Critical Health. Disabling auto-pilot.
+> **{PILOT}:** I am okay, Commander... Falcon has taken quite the damage.
+> *(steering)* **VOSS:** Were you able to procure the artifact, Cadet? *(pause)*
+> **{PILOT}:** Unfortunately, no... *(pause)* Anything from the others in the team, Commander? *(pause)*
+> **VOSS:** I think it is better if you made it to base safely first, Cadet.
+> **{PILOT}:** Commander....
+> **COMMS:** Enemy mob inbound... *(adrenaline music; first mob; then calm again)*
+> **VOSS:** Careful, Cadet. There might be more where those came from.
+> **{PILOT}:** Commander... about the team. Please....
+> **VOSS:** {pilot}.... *(long pause)*
+> **{PILOT}:** Understood.
+> **COMMS:** Multiple enemy mobs inbound. *(the same music; the last fight; silence)*
+> **VOSS:** Welcome back home... {pilot}. *(homecoming music, through the landing)*
 
 **Voice:** as written by the game's author. Controls are taught by the arrows on screen,
 never by the characters. Dots are typed one by one.
 
 **Planted here, paid off later**
 - Why was a cadet inside a mothership? Voss sent that squad for the Alien Tech.
-- Voss never asks what happened to the squad. They already knew the risk.
+- Voss asks for the artifact before anything else, and won't answer about the squad.
 - The explosion, the camera and the first lines come back after the choice (section 6).
 
 ## 5. Chapters (proposed)

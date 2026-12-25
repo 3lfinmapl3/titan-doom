@@ -23,11 +23,15 @@ Painted is the standard look; Settings > STORY SCENES can switch the opening to 
 
 Nobody is human, and nobody takes a helmet off. `story/cast.ts` holds every speaker's name,
 colours and text sound. `ui/SuitPortrait.ts` shows the painted portrait with its dark visor and draws
-the light behind it: four moods (`VISOR_MOODS`), brighter while speaking.
+two curved lamps on it that follow the glass. They never move or tilt: that looked like a
+cartoon. `story/visor.ts` shows a mood by light alone:
 
-In the menu hangar the pilot stands beside the ship in one of three suits: patched together
-for cadets and ensigns, issued from Flight Officer, decorated from Commodore
-(`suitOf` in `ui/HangarShip.ts`).
+| Mood | Light |
+|---|---|
+| calm | Steady |
+| stern | Full, with hardly any spill on the glass |
+| alert | A quick, fine shimmer |
+| grief | Burns down to embers, slowly. Speaking barely lifts it. |
 
 Painted suits for Rook, Barrow, Quayle, Ash and Marlow are in `ClaudeAssets/art_v2`. They come
 into the game when those characters speak.

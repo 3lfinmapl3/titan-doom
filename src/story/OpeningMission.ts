@@ -28,7 +28,7 @@ import { breather, leftovers, squadron, TRAINER } from './squadrons';
 /** What the player is being shown how to do. */
 export type Hint = 'steer' | 'fire' | 'charge';
 /** What the scene should play underneath. */
-export type Score = 'call' | 'drift' | 'hunted' | 'battle' | 'home';
+export type Score = 'calm' | 'hunted' | 'home';
 /** How the camera should frame the ship. */
 export type Shot = 'flight' | 'fight' | 'arrival';
 
@@ -60,6 +60,12 @@ const PULL = { after: 3, reach: 480, growth: 60, max: 340 } as const;
 const HUNT = { until: 425, least: 140, most: 215 } as const;
 /** One thing to use against each squadron. */
 const HUNT_DEVICES = ['fuel', 'fuel', 'turret', 'fuel', 'well'] as const;
+/** Beats between lines, seconds: a breath, an answer that doesn't come, and the way on without a word. */
+const PAUSE = 1.5;
+const LONG_PAUSE = 4.5;
+const SILENT_FLIGHT = 26;
+/** How long it stays quiet after the last fight. */
+const STANDSTILL = 6;
 /** The autopilot turns her towards the base before the station takes over. */
 const LINE_UP_SECONDS = 2.6;
 
@@ -79,7 +85,8 @@ export class OpeningMission {
   naming = false;
   /** The GPS shows the way to the base. */
   gps = false;
-  score: Score | null = 'call';
+  /** null = nothing but the sound of space. */
+  score: Score | null = 'calm';
   shot: Shot = 'flight';
   /** Time scale the scene should hold, or null for normal. */
   slowTo: number | null = null;
@@ -190,7 +197,7 @@ export class OpeningMission {
     yield* this.steerLesson();
     yield* this.badNews();
     yield* this.firstMob();
-    yield* this.alone();
+    yield* this.understood();
     yield* this.hunt();
     yield* this.approach();
   }
@@ -203,32 +210,28 @@ export class OpeningMission {
     yield wait(1.9);
     this.radio = null;
     yield wait(0.5);
-    yield this.voss('alert', 'Team, come in. Can anyone hear me?', 'call');
-    yield wait(3.8);
-    yield this.voss('alert', 'Team, please respond!', 'call');
-    yield wait(0.6);
-    yield this.pilot('Falcon reporting, close proximity from enemy territory.', 'call', 'alert');
-    yield this.voss('alert', 'Good lord! Cadet, identify yourself!', 'call');
+    yield this.voss('calm', '...I think I got a line.', 'call');
+    yield this.voss('alert', 'Team... is anyone there on the line? Anyone...?', 'call');
+    yield wait(PAUSE);
+    yield this.voss('alert', 'Check in, team? Anyone on the line..... please...', 'call');
+    yield this.pilot('Falcon reporting on the line, Commander!', 'call', 'alert');
+    yield this.voss('alert', 'Falcon...? Good gracious....', 'call');
+    yield wait(PAUSE);
+    yield this.voss('stern', 'Please confirm your identity, Falcon....', 'call');
     if (this.name === null) {
       this.naming = true;
       yield until(() => !this.naming);
       yield wait(0.5);
     }
-    yield this.pilot(`Cadet ${this.pilotName} responding, sir!`, 'call');
-    yield this.voss('stern', 'Good! Follow your GPS to the base station safely, cadet!', 'call');
+    yield this.pilot(`Commander Voss... it's me, ${this.pilotName}...`, 'call');
+    yield this.voss('alert', `${this.pilotName}, are you okay?`, 'call');
     this.calling = false;
-    yield wait(0.6);
-    this.gps = true;
   }
 
-  /** The autopilot flies straight into it. */
+  /** The answer never comes: the autopilot flies straight into it. */
   private *mine(): Script {
     const { field, world } = this;
     const p = world.player;
-    this.score = 'drift';
-    yield wait(4);
-    field.setCount(10);
-    yield wait(2.5);
     field.addMine(true);
     yield until(() => field.tripped > 0);
     this.autopilot = 'off';
@@ -237,12 +240,16 @@ export class OpeningMission {
     world.bus.emit('shipHit', { id: p.id, x: p.x, y: p.y, damage });
     yield wait(1.8);
     this.radio = { text: 'Critical Health. Disabling auto-pilot.', waiting: false, alert: true };
-    yield wait(2.8);
+    yield wait(3.4);
+    this.radio = null;
+    yield wait(0.4);
+    yield this.pilot('I am okay, Commander... Falcon has taken quite the damage.', 'field', 'alert');
   }
 
   private *steerLesson(): Script {
     const { field, controls } = this;
     controls.stick = true;
+    this.gps = true;
     this.hint = 'steer';
     this.flown = 0;
     yield until(() => this.flown > 700);
@@ -250,27 +257,27 @@ export class OpeningMission {
     this.repairing = true;
     this.monitor.begin();
     // Room to get used to her, then the first things to steer around.
-    yield wait(7);
+    yield wait(6);
     field.setCount(18);
     field.mineEvery = 7;
-    yield wait(34);
+    yield wait(32);
     field.mineEvery = null;
     field.setCount(10);
     this.monitor.judge();
+    yield wait(3);
   }
 
   private *badNews(): Script {
-    yield this.pilot('Commander.... what happened to the allies?');
-    yield wait(1);
-    yield this.voss('grief', '. . .');
-    yield wait(0.5);
-    yield this.voss('grief', "I- it's just you, cadet. Unfortunately.");
-    yield wait(1.2);
-    yield this.pilot('. . . oh', 'field', 'grief');
-    yield wait(3);
-    this.score = 'hunted';
-    void this.voss('alert', 'Cadet! Enemy mob inbound on your tail, careful!');
-    yield wait(1.5);
+    yield this.voss('stern', 'Were you able to procure the artifact, Cadet?');
+    yield wait(PAUSE);
+    yield this.pilot('Unfortunately, no...', 'field', 'grief');
+    yield wait(PAUSE);
+    yield this.pilot('Anything from the others in the team, Commander?');
+    yield wait(PAUSE * 1.5);
+    yield this.voss('grief', 'I think it is better if you made it to base safely first, Cadet.');
+    yield this.pilot('Commander....', 'field', 'grief');
+    this.warn('Enemy mob inbound...');
+    yield wait(2.6);
   }
 
   /** Cannons, then the burst, then both. */
@@ -314,46 +321,38 @@ export class OpeningMission {
     yield until(() => this.kills >= 4);
     this.monitor.judge();
     yield wait(1.6);
+    this.radio = null;
     this.shot = 'flight';
-    this.score = 'drift';
-    yield this.voss('stern', 'Great job on the defense. The GPS should bring you home. Just follow along and be safe.');
+    this.score = 'calm';
+    yield wait(1.6);
   }
 
-  /** Out of the Titan's reach: its wreckage thins out and gives way to rocks and comets. The pilot talks to nobody. */
-  private *alone(): Script {
+  /** What the commander can't say. Then a stretch without a word, out of the Titan's reach. */
+  private *understood(): Script {
     const { field } = this;
-    yield wait(3);
+    yield this.voss('stern', 'Careful, Cadet. There might be more where those came from.');
+    yield this.pilot('Commander... about the team. Please....', 'field', 'alert');
+    yield this.voss('grief', `${this.pilotName}....`);
+    yield wait(LONG_PAUSE);
+    yield this.pilot('Understood.', 'field', 'grief');
+    yield wait(PAUSE);
+    // Its wreckage gives way to rocks and comets, and hits begin to cost hull.
     field.harm = 1;
     field.territory = 'belt';
-    field.setCount(20);
-    field.mineEvery = 9;
+    field.setCount(18);
+    field.cometEvery = 5;
+    field.add('fuel');
     this.monitor.begin();
-    yield wait(7);
-    yield this.pilot('I cannot believe it....', 'field', 'grief');
-    yield wait(4);
-    yield this.pilot('Lark.... Ember.... Lieutenant Sorrel? All dead?', 'field', 'grief');
-    yield wait(8);
-    field.mineEvery = null;
-    field.cometEvery = 6;
-    field.add('fuel');
-    yield this.pilot('..... I had a bad feeling about this mission.', 'field', 'stern');
-    yield wait(7);
-    yield this.pilot('Not only did I lose them.... I barely escaped myself.', 'field', 'grief');
-    yield wait(7);
-    field.cometEvery = 4;
-    field.add('fuel');
-    yield this.pilot("I..... I couldn't save them.", 'field', 'grief');
-    yield wait(5);
-    yield this.pilot('I should not have escaped...', 'field', 'grief');
-    yield wait(7);
+    yield wait(SILENT_FLIGHT);
     field.cometEvery = null;
     this.monitor.judge();
+    this.warn('Multiple enemy mobs inbound.');
+    yield wait(2.6);
   }
 
   /** Squadron after squadron, each made for how the last one went. */
   private *hunt(): Script {
     const { world, field, monitor } = this;
-    this.score = 'battle';
     this.shot = 'fight';
     this.mortal = true;
     field.setCount(7);
@@ -376,14 +375,17 @@ export class OpeningMission {
     this.controls.fire = false;
   }
 
-  /** The base takes her in, and the act ends as she settles on her pad. */
+  /** Silence. Then the commander's welcome, and the base takes her in: the act ends as she settles on her pad. */
   private *approach(): Script {
-    this.score = 'home';
+    this.score = null;
+    this.radio = null;
     this.shot = 'arrival';
     this.field.setCount(0);
     this.field.harm = 0;
-    yield wait(1.6);
+    yield wait(STANDSTILL);
     this.home.arrive();
+    yield this.voss('calm', `Welcome back home... ${this.pilotName}.`);
+    this.score = 'home';
     this.controls.stick = false;
     this.autopilot = 'dock';
     yield wait(LINE_UP_SECONDS);
@@ -395,6 +397,12 @@ export class OpeningMission {
   }
 
   // ---------------------------------------------------------------- lines and enemies
+
+  /** The ship's computer sees them first, and the music turns with it. */
+  private warn(text: string): void {
+    this.radio = { text, waiting: false, alert: true };
+    this.score = 'hunted';
+  }
 
   private voss(mood: Mood, text: string, layout: CommLayout = 'field'): Wait {
     return until(this.dialogue.say({ speaker: { who: 'voss', mood }, text, layout }));

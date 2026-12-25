@@ -43,7 +43,13 @@ No timers, daily streaks or random rewards for sale, and no text that scolds.
   touch turns it into the crystal and back, never changing colour.
 - `ui/GlitchMorph.ts`: that change, in torn bands. Also used by the title reveal.
 - `ui/ResetPanel.ts`: the question before a profile is erased.
-- `ui/HangarBackdrop.ts`: the four painted menu layers with pointer parallax,
+- `ui/HangarShip.ts`: the lead ship, parked with its back to the player, and its launch. The
+  ship itself is a 3D model; see [SHIP_3D.md](SHIP_3D.md).
+- `ui/Gaze.ts`: where the player looks. Tilting the phone moves the view; on a computer the
+  mouse does. Touches never do. `core/tilt.ts` turns the sensor's angles into a view: it
+  starts straight ahead however the phone is held, and drifts back there within seconds.
+  Browsers only share the sensor on secure pages (https or localhost); the app counts as one.
+- `ui/HangarBackdrop.ts`: the four painted menu layers, moved by `Gaze`,
   a slowly rocking station, ships flying past the bay door and blinking lamps.
   `calm` mode dims it behind panels.
 - `ui/StatsPanel.ts`: the hanging display with medal, rank, EXP and Alien Tech.

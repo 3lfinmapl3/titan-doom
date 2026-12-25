@@ -168,7 +168,7 @@ export class MissionHudScene extends Phaser.Scene {
       store.save(profile);
       this.naming = false;
       mission.setName(profile.pilot.name);
-    }, { title: 'IDENTIFY YOURSELF, CADET', cancel: 'SKIP', dim: 0.3 });
+    }, { title: 'CONFIRM YOUR IDENTITY, FALCON', cancel: 'SKIP', dim: 0.3 });
   }
 
   // ---------------------------------------------------------------- pause

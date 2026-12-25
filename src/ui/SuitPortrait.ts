@@ -1,78 +1,131 @@
 /**
- * A character on the radio: the painted suit, and the light behind the visor
- * that shows a mood. The paintings have dark visors; two bars of light narrow,
- * slant, flicker and blink on top, and pulse while the character talks.
+ * A character on the radio: the painted suit with its dark visor, and two lamps
+ * behind the glass. The lamps are part of the helmet, so they follow its shape
+ * and stay where they are; what a character feels shows in how they burn
+ * (story/visor.ts).
  */
 import Phaser from 'phaser';
-import { CAST, VISOR_MOODS, type CastId, type Mood } from '../story/cast';
+import { CAST, type CastId, type Mood } from '../story/cast';
+import { moodLight, settle, type VisorLight } from '../story/visor';
 import { TEX } from '../render/textures';
+
+type Point = readonly [x: number, y: number];
 
 /** Where things are in a painting, in its own pixels. */
 interface Bust {
   key: string;
   crop: { x: number; y: number; size: number };
-  /** Middle of each bar of light, and the size of one. */
-  eyes: readonly [{ x: number; y: number }, { x: number; y: number }];
-  bar: { width: number; height: number };
-  /** How the head is held, radians. */
-  tilt: number;
+  /** Each lamp as a curve along the glass: outer end, bend, inner end. The nearer one is longer. */
+  lamps: readonly (readonly [Point, Point, Point])[];
+  /** Thickest part of a lamp. */
+  thick: number;
 }
 
 const BUSTS: Readonly<Record<CastId, Bust>> = {
+  // The head is turned and tipped: the middle of the visor runs from (250, 210) to (305, 330).
   pilot: {
-    key: TEX.portrait('pilot'), crop: { x: 72, y: 0, size: 512 }, eyes: [{ x: 272, y: 246 }, { x: 366, y: 224 }], bar: { width: 58, height: 12 }, tilt: -0.2,
+    key: TEX.portrait('pilot'), crop: { x: 72, y: 0, size: 512 }, thick: 11,
+    lamps: [[[217, 224], [230, 238], [250, 242]], [[366, 200], [330, 224], [284, 235]]],
   },
   voss: {
-    key: TEX.portrait('voss'), crop: { x: 76, y: 0, size: 480 }, eyes: [{ x: 278, y: 214 }, { x: 342, y: 210 }], bar: { width: 42, height: 10 }, tilt: 0,
+    key: TEX.portrait('voss'), crop: { x: 76, y: 0, size: 480 }, thick: 9,
+    lamps: [[[255, 193], [270, 209], [293, 216]], [[369, 190], [348, 208], [321, 216]]],
   },
 };
 
-const BLINK_EVERY = 4.3;
-const BLINK = 0.13;
+type Layer = 'lamp' | 'spill';
 
 export class SuitPortrait {
   readonly root: Phaser.GameObjects.Container;
   private readonly body: Phaser.GameObjects.Image;
-  private readonly light: Phaser.GameObjects.Graphics;
+  private readonly layers: Record<Layer, Phaser.GameObjects.Image>;
+  private who: CastId | null = null;
+  private light: VisorLight = { lamp: 0, spill: 0 };
+  private clock = 0;
 
   /** `side` is the edge of the square picture. */
-  constructor(scene: Phaser.Scene, private readonly side: number) {
-    this.body = scene.add.image(0, 0, '__WHITE');
-    this.light = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
-    this.root = scene.add.container(0, 0, [this.body, this.light]);
+  constructor(private readonly scene: Phaser.Scene, private readonly side: number) {
+    const image = (): Phaser.GameObjects.Image => scene.add.image(0, 0, '__WHITE');
+    this.body = image();
+    this.layers = { spill: image().setBlendMode(Phaser.BlendModes.ADD), lamp: image().setBlendMode(Phaser.BlendModes.ADD) };
+    this.root = scene.add.container(0, 0, [this.body, this.layers.spill, this.layers.lamp]);
   }
 
   /** `clock` runs all the time; `talking` while the line is still typing. */
   draw(who: CastId, mood: Mood, clock: number, talking: boolean): void {
-    const bust = BUSTS[who];
-    this.body.setTexture(bust.key);
-    const { width, height } = this.body;
-    const { x, y, size } = bust.crop;
-    const k = this.side / size;
-    this.body.setCrop(x, y, size, size).setScale(k).setOrigin((x + size / 2) / width, (y + size / 2) / height);
+    const goal = moodLight(mood, clock, talking);
+    if (who !== this.who) {
+      this.show(who);
+      this.light = goal;
+    }
+    this.light = settle(this.light, goal, Phaser.Math.Clamp(clock - this.clock, 0, 0.25));
+    this.clock = clock;
+    this.layers.lamp.setAlpha(this.light.lamp);
+    this.layers.spill.setAlpha(this.light.spill);
+  }
 
-    const m = VISOR_MOODS[mood];
-    const blinking = clock % BLINK_EVERY < BLINK;
-    const pulse = talking ? 0.78 + 0.22 * Math.sin(clock * 21) * Math.sin(clock * 13.3) : 0.9;
-    const flicker = m.flicker > 0 && Math.sin(clock * 47) * Math.sin(clock * 31) > 0.55 ? 1 - m.flicker * 2 : 1;
-    const glow = m.glow * pulse * flicker;
-    const w = bust.bar.width * m.width * k;
-    const h = bust.bar.height * (blinking ? 0.25 : m.height * (talking ? 1.12 : 1)) * k;
-    const color = CAST[who].light;
-    const g = this.light.clear();
-    bust.eyes.forEach((e, i) => {
-      const at = { x: (e.x - x - size / 2) * k, y: (e.y - y - size / 2) * k };
-      const slant = bust.tilt + (i === 0 ? m.slant : -m.slant);
-      for (const [grow, alpha] of [[2.6, 0.1], [1.7, 0.22], [1, 0.95]] as const) bar(g, at, w * (1 + (grow - 1) * 0.3), h * grow, slant, color, alpha * glow);
-      bar(g, at, w * 0.78, h * 0.4, slant, 0xffffff, 0.75 * glow);
-    });
+  private show(who: CastId): void {
+    this.who = who;
+    const bust = BUSTS[who];
+    const { x, y, size } = bust.crop;
+    const place = (img: Phaser.GameObjects.Image, key: string): void => {
+      img.setTexture(key);
+      img.setCrop(x, y, size, size).setScale(this.side / size).setOrigin((x + size / 2) / img.width, (y + size / 2) / img.height);
+    };
+    place(this.body, bust.key);
+    for (const layer of ['spill', 'lamp'] as const) place(this.layers[layer], lampTexture(this.scene, who, layer, this.body.width, this.body.height));
   }
 }
 
-function bar(g: Phaser.GameObjects.Graphics, at: { x: number; y: number }, w: number, h: number, angle: number, color: number, alpha: number): void {
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const points = ([[-0.5, 0], [-0.38, -0.5], [0.38, -0.5], [0.5, 0], [0.38, 0.5], [-0.38, 0.5]] as const)
-    .map(([u, v]) => new Phaser.Math.Vector2(at.x + u * w * cos - v * h * sin, at.y + u * w * sin + v * h * cos));
-  g.fillStyle(color, Phaser.Math.Clamp(alpha, 0, 1)).fillPoints(points, true);
+/** The lamps of a helmet on black, painted once: the lamps themselves, or the light around them. */
+function lampTexture(scene: Phaser.Scene, who: CastId, layer: Layer, width: number, height: number): string {
+  const key = `visor-${who}-${layer}`;
+  if (scene.textures.exists(key)) return key;
+  const tex = scene.textures.createCanvas(key, width, height)!;
+  const ctx = tex.getContext();
+  const { lamps, thick } = BUSTS[who];
+  const color = `#${CAST[who].light.toString(16).padStart(6, '0')}`;
+  for (const curve of lamps) {
+    if (layer === 'spill') {
+      ctx.shadowColor = color;
+      for (const [blur, alpha] of [[70, 0.5], [30, 0.6], [14, 0.6]] as const) {
+        ctx.shadowBlur = blur;
+        ctx.globalAlpha = alpha;
+        blade(ctx, curve, thick * 1.3, color);
+      }
+      continue;
+    }
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 7;
+    blade(ctx, curve, thick, color);
+    ctx.shadowBlur = 3;
+    ctx.shadowColor = '#ffffff';
+    blade(ctx, curve, thick * 0.36, '#ffffff');
+  }
+  tex.refresh();
+  return key;
+}
+
+/** A curve that is thickest towards its inner end and runs out to a point at the other. */
+function blade(ctx: CanvasRenderingContext2D, [a, b, c]: readonly [Point, Point, Point], thick: number, color: string): void {
+  const upper: Point[] = [];
+  const lower: Point[] = [];
+  const STEPS = 24;
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS;
+    const s = 1 - t;
+    const x = s * s * a[0] + 2 * s * t * b[0] + t * t * c[0];
+    const y = s * s * a[1] + 2 * s * t * b[1] + t * t * c[1];
+    const dx = s * (b[0] - a[0]) + t * (c[0] - b[0]);
+    const dy = s * (b[1] - a[1]) + t * (c[1] - b[1]);
+    const len = Math.hypot(dx, dy) || 1;
+    const half = (thick / 2) * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75) * 0.94 + 0.02), 0.6);
+    upper.push([x - (dy / len) * half, y + (dx / len) * half]);
+    lower.push([x + (dy / len) * half, y - (dx / len) * half]);
+  }
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  [...upper, ...lower.reverse()].forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.closePath();
+  ctx.fill();
 }

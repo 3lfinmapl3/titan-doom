@@ -30,7 +30,6 @@ export const TEX = {
   commPanel: 'comm-panel',
   commander: 'commander',
   /** Suited pilots standing, by rank: 1..3. */
-  suit: (rank: number) => `suit-hero-${rank}`,
   portrait: (who: 'pilot' | 'voss') => `portrait-${who}`,
   titanHull: 'titan-hull',
   titanWound: 'titan-wound',
@@ -111,7 +110,6 @@ export const TRAFFIC = 6;
 
 function preloadV2(scene: Phaser.Scene): void {
   const load = (key: string, file: string): void => void scene.load.image(key, `assets/v2/${file}`);
-  for (const rank of [1, 2, 3]) load(TEX.suit(rank), `suit_hero_${rank}.png`);
   load(TEX.portrait('pilot'), 'portrait_hero_1.jpg');
   load(TEX.portrait('voss'), 'portrait_voss.jpg');
   load(TEX.titanHull, 'titan_hull.jpg');

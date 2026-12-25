@@ -11,10 +11,12 @@ import { TEX } from '../render/textures';
 
 const CHARS_PER_SECOND = 38;
 const IDLE_HIDE = 5;
-/** Console art size on screen, and its screen window (fractions of the art, from comm_panel.png). */
+/** Console art size on screen, and the opening in its frame (fractions of the art, measured in comm_panel.png). */
 const WIDTH = 780;
 const HEIGHT = Math.round((WIDTH * 432) / 1400);
-const WIN = { x0: 0.07, x1: 0.815, y0: 0.37, y1: 0.81 };
+const WIN = { x0: 76 / 1400, x1: 1130 / 1400, y0: 156 / 432, y1: 355 / 432 };
+/** The glass is larger than the opening and runs on behind the metal, so no gap can show. */
+const TUCK = 8;
 const WIN_W = (WIN.x1 - WIN.x0) * WIDTH;
 const WIN_H = (WIN.y1 - WIN.y0) * HEIGHT;
 const WIN_CX = ((WIN.x0 + WIN.x1) / 2 - 0.5) * WIDTH;
@@ -39,10 +41,10 @@ export class CommPanel {
   constructor(private readonly scene: Phaser.Scene, depth: number, private readonly voice: Voice | null = null) {
     this.frame = scene.add.graphics();
     const art = scene.add.image(0, 0, TEX.commPanel).setDisplaySize(WIDTH, HEIGHT);
-    this.label = scene.add.text(WIN_CX - WIN_W / 2 + 46, WIN_CY, '', {
-      fontFamily: FONT, fontSize: '21px', color: COLORS.comm, wordWrap: { width: WIN_W - 64 }, lineSpacing: 4,
+    this.label = scene.add.text(WIN_CX - WIN_W / 2 + 56, WIN_CY, '', {
+      fontFamily: FONT, fontSize: '21px', color: COLORS.comm, wordWrap: { width: WIN_W - 80 }, lineSpacing: 4,
     }).setOrigin(0, 0.5);
-    const tag = scene.add.text(WIN_CX - WIN_W / 2 + 16, WIN_CY, '◉', { fontFamily: FONT, fontSize: '22px', color: COLORS.comm }).setOrigin(0, 0.5);
+    const tag = scene.add.text(WIN_CX - WIN_W / 2 + 24, WIN_CY, '◉', { fontFamily: FONT, fontSize: '22px', color: COLORS.comm }).setOrigin(0, 0.5);
     this.root = scene.add.container(0, -HEIGHT, [this.frame, art, tag, this.label]).setDepth(depth);
     this.drawFrame(false);
   }
@@ -133,8 +135,10 @@ export class CommPanel {
     const c = alert ? 0xffcf3c : 0x7dffb0;
     const g = this.frame;
     g.clear();
-    g.fillStyle(0x020a08, 0.92).fillRect(WIN_CX - WIN_W / 2, WIN_CY - WIN_H / 2, WIN_W, WIN_H);
+    const w = WIN_W + TUCK * 2;
+    const h = WIN_H + TUCK * 2;
+    g.fillStyle(0x020a08, 0.94).fillRect(WIN_CX - w / 2, WIN_CY - h / 2, w, h);
     g.lineStyle(1, c, 0.08);
-    for (let y = WIN_CY - WIN_H / 2 + 3; y < WIN_CY + WIN_H / 2; y += 4) g.lineBetween(WIN_CX - WIN_W / 2, y, WIN_CX + WIN_W / 2, y);
+    for (let y = WIN_CY - h / 2 + 3; y < WIN_CY + h / 2; y += 4) g.lineBetween(WIN_CX - w / 2, y, WIN_CX + w / 2, y);
   }
 }

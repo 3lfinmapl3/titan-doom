@@ -260,3 +260,14 @@ around one idea: playing is the easiest thing to do. See [modules/MENUS.md](modu
 - **Painted suits:** the pilot and Commander Voss on the radio, and the pilot beside the ship
   in the hangar, dressed by rank.
 - **Painted debris and traps** in every territory. The rules did not change.
+
+## 18. v0.18 changes (after the second story playtest)
+
+- **A 3D ship in the hangar**, parked with its back to the player, for all 24 ship and tier
+  combinations. LAUNCH ends in a burst of thrusters. The pilot beside it is gone. See
+  [modules/SHIP_3D.md](modules/SHIP_3D.md).
+- **The menu moves when the phone does**, no longer by dragging.
+- **New dialogue for Act I**, with music that follows it: calm, hunted, calm, hunted, silence,
+  home. The cadet's monologue is replaced by a wordless flight.
+- **Helmet lights** follow the visor and show feelings by brightness only.
+- **Comms panel:** the display fills its frame.

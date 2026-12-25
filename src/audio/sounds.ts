@@ -394,6 +394,16 @@ export const touchdown = (): void =>
     audio.noise(t, { filter: 'highpass', freq: 1800, to: 5200, dur: 1.1, gain: 0.12, at: 0.05 });
   });
 
+/** Engines spooling up for `spool` seconds, then all of it at once. */
+export const liftOff = (spool: number): void =>
+  play('lift-off', 1, spool + 1.6, (t) => {
+    audio.tone(t, { type: 'sawtooth', freq: 48, to: 210, dur: spool + 0.1, gain: 0.16, attack: spool * 0.8, lowpass: 900 });
+    audio.noise(t, { filter: 'bandpass', freq: 260, to: 2600, q: 0.8, dur: spool + 0.12, gain: 0.2, attack: spool * 0.85 });
+    audio.tone(t, { type: 'sine', freq: 92, to: 27, dur: 1, gain: 0.7, at: spool });
+    audio.noise(t, { filter: 'lowpass', freq: 5200, to: 190, dur: 1.4, gain: 0.62, at: spool });
+    audio.noise(t, { filter: 'highpass', freq: 2400, to: 700, dur: 0.5, gain: 0.2, at: spool });
+  });
+
 /** A medal landing on steel. */
 export const medalSlam = (): void =>
   play('medal', 0.5, 1.4, (t) => {

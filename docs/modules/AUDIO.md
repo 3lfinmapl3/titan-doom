@@ -13,6 +13,7 @@ the same two buses, so the volume settings cover both.
 | `SongPlayer.ts`, `playlist.ts` | Streams recordings from a playlist and blends between them. |
 | `score/` | The synth score: `theory.ts` (notes, chords), `arrange.ts` (notation, bars to notes), `songs.ts` (the music), `Synth.ts` (instruments), `ScorePlayer.ts` (live playback). |
 | `Music.ts` | `music.play(track)`: `menu`, `battle`, `boss` or a story scene. Changes cross-fade. Knows which soundtrack is on; nobody else needs to. |
+| `Ambience.ts` | The hum of the ship under a story mission. It comes forward when the music stops. |
 | `BattleAudio.ts`, `cues.ts` | Turns World events into sounds, runs the engine hum, and decides when the hull alarm and the boss sounds fire. |
 
 ## Which recording plays when
@@ -28,6 +29,7 @@ the same two buses, so the volume settings cover both.
 | Upgrade; other purchases | `ship_upgrade`; `buy_powerup` |
 | Carousel turn; ship close-up | `ship_surf`; `ship_zoom` |
 | LAUNCH, ADVANCE, AGAIN | `launch` |
+| LAUNCH, on top of the clip | synth: the engines spool up, then the blast (`liftOff`) |
 | Story text typing out | synth, a different voice per speaker (`story/cast.ts`) |
 | Special used; special ready again | synth, by kind of power; a soft two-note ping |
 | Hologram closing | synth stutter and a falling blip |
@@ -50,7 +52,9 @@ Played live, so it adds almost nothing to the download. One theme runs through i
 | `boss` | A boss: the theme slowed and darkened |
 | `void` | The opening's pan; its riser peaks exactly at the blast |
 | `escape`, `chase` | The Falcon thrown clear; the pursuit |
-| `call`, `drift`, `hunted`, `home` | the commander's call, the wreck field, the hunters, the end card |
+| `calm` | Act I: the commander's call and the quiet stretches |
+| `hunted` | Act I: both fights |
+| `home` | Act I: from the welcome to the end of the landing |
 
 To add a song, write its sections in `songs.ts` (notation in `arrange.ts`) and give it a
 `SONG_LEVEL`. `tests/score.test.ts` checks that every pattern has full bars, that long
@@ -61,7 +65,7 @@ boss songs are as loud as the recordings (about -18 dB RMS before the volume set
 story scenes 2 to 6 dB quieter. Busy sections take about 5% of one desktop CPU core.
 
 ## Recordings
-Used when Settings > SOUNDTRACK is ORIGINAL, the default. The story's quiet scenes always use the synth score; its last fight plays the battle recordings.
+Used when Settings > SOUNDTRACK is ORIGINAL, the default. The story uses the synth score until its own recordings arrive; `ClaudeAssets/music_v2/PROMPTS.md` describes them.
 `config/music.ts` lists every recording with where it starts and where it hands
 over. Songs are streamed through media elements, because decoded they would
 take about 60 MB of memory each, and the next one is fetched while the current

@@ -18,6 +18,7 @@ no cut in either place. The debrief shows the mission's numbers, what it paid, a
 | `story/script.ts` | `wait`, `until` and the runner that plays a mission script |
 | `story/OpeningMission.ts` | The mission itself, in order, in `script()` |
 | `story/Dialogue.ts` | Line queue: typing, reading time, tap to hurry |
+| `story/visor.ts` | How a helmet's light shows a mood; see [STORY_ART.md](STORY_ART.md) |
 | `story/cast.ts`, `story/acts.ts` | Who speaks, how they sound; the acts' names |
 | `story/BurstLesson.ts` | The pack that teaches the burst |
 | `story/squadrons.ts` | Enemy tuning, and who comes next |
@@ -43,6 +44,13 @@ mission with simulated players.
 `new World({ scripted: true })` turns off waves, comms range, alien leash and ranking. The
 ship always comes back where it went down. Debris and traps are the shared ones of
 [HAZARDS.md](HAZARDS.md); the script sets the territory and which devices appear.
+
+## Music follows the script
+
+`score` is `calm`, `hunted` or `home`, and null for silence. `warn()` puts the alert on the
+comms panel and turns the music to `hunted` in the same moment. After the last fight it is null
+for about 6 seconds: only `audio/Ambience.ts` is heard. `home` starts after the welcome and
+runs on through the landing. `tests/storyMission.test.ts` checks the order.
 
 ## The pixel opening
 
@@ -78,7 +86,7 @@ shortens it. After the last fight the autopilot turns her towards it for a few s
 
 - Hull starts at 50%. The first mine follows the ship until it lands, and always leaves 20%.
 - During the lessons wreckage and mines only shove, and hull never drops below 15%.
-- From the monologue on they cost hull. Only in the last fight can the ship go down; it comes
+- After "Understood." they cost hull. Only in the last fight can the ship go down; it comes
   back where it fell, with a few seconds of protection.
 - Four seconds without a hit and the ship repairs itself, up to 50%.
 - Enemies out of gun range are drawn in, so no way of flying can stall the mission.

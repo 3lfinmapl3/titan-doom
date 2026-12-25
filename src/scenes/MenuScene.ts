@@ -11,14 +11,14 @@ import { COLORS } from '../config/display';
 import { music } from '../audio/Music';
 import { samples } from '../audio/Samples';
 import { launch as launchSound } from '../audio/sounds';
-import { tierOf } from '../config/ranks';
-import { SHIPS } from '../config/ships';
+import type { ShipId } from '../config/ships';
 import { findShip, readyToFly } from '../meta/fleet';
 import { ahead, closestGoal } from '../meta/goals';
 import { pickOrder } from '../meta/orders';
 import { host } from '../platform/host';
 import { callsign, cleanName, defaultCallsign } from '../platform/pilot';
 import { isNewcomer } from '../platform/profile';
+import { loadShipModel } from '../render/ship3d/ShipModel';
 import { TEX } from '../render/textures';
 import { ACTS, actTitle } from '../story/acts';
 import { GlitchTitle } from '../ui/GlitchTitle';
@@ -36,20 +36,43 @@ const FADE_IN = 3000;
 const SONG_SWELL_SECONDS = 4;
 /** Nothing else on the screen comes close to it. */
 const LAUNCH = { width: 640, height: 168 } as const;
+/** Free floor between the buttons on the left and LAUNCH on the right, from each edge of the screen. */
+const ROOM = { left: 345, right: 712 } as const;
+/** The widest a ship may stand. */
+const SHIP_ROOM = 900;
+
+/** The ship at the head of the pilot's lineup. */
+function lead(p: MenuData['profile']): { type: ShipId; tier: number } {
+  const ship = findShip(p, p.lineup.lead);
+  return { type: ship?.type ?? 'falcon', tier: ship?.tier ?? 0 };
+}
 
 export class MenuScene extends Phaser.Scene {
   private backdrop!: HangarBackdrop;
   private ship!: HangarShip;
+  /** Everything but the hangar and the ship: gone when she launches. */
+  private hangarSize = 0;
   private stats: StatsPanel | null = null;
 
   constructor() {
     super('menu');
   }
 
+  preload(): void {
+    const { profile } = this.scene.settings.data as unknown as MenuData;
+    const { type, tier } = lead(profile);
+    loadShipModel(this, type, tier);
+  }
+
   create({ reveal, ...data }: MenuData & { reveal?: boolean }): void {
     const { width, height } = this.scale;
     const p = data.profile;
     this.backdrop = new HangarBackdrop(this);
+    const from = width * 0.07 + ROOM.left;
+    const to = width - ROOM.right;
+    const { type, tier } = lead(p);
+    this.ship = new HangarShip(this, (from + to) / 2, Math.min(SHIP_ROOM, to - from), type, tier);
+    this.hangarSize = this.children.length;
     music.play('menu', reveal ? SONG_SWELL_SECONDS : undefined);
 
     const newcomer = isNewcomer(p);
@@ -71,7 +94,7 @@ export class MenuScene extends Phaser.Scene {
 
     this.buildLaunch(data, newcomer);
     this.buildSide(data, newcomer);
-    text(this, 40, height - 24, 'v0.17 TEST  ·  ELFINMAPLE ENTERTAINMENT', 15, COLORS.uiDim).setOrigin(0, 0.5);
+    text(this, 40, height - 24, 'v0.18 TEST  ·  ELFINMAPLE ENTERTAINMENT', 15, COLORS.uiDim).setOrigin(0, 0.5);
 
     if (reveal) {
       this.input.enabled = false;
@@ -95,17 +118,13 @@ export class MenuScene extends Phaser.Scene {
 
   override update(time: number, delta: number): void {
     this.backdrop.update(time, delta / 1000);
-    this.ship.update(time);
+    this.ship.update(time, Math.min(0.05, delta / 1000), this.backdrop.view);
   }
 
-  /** The ship, LAUNCH, and the reasons to press it. */
+  /** LAUNCH, and the reasons to press it. */
   private buildLaunch(data: MenuData, newcomer: boolean): void {
     const { width, height } = this.scale;
     const p = data.profile;
-    const lead = findShip(p, p.lineup.lead);
-    const type = lead?.type ?? 'falcon';
-    this.ship = new HangarShip(this, width * 0.47, height * 0.7, type, lead?.tier ?? 0, SHIPS[type].color, tierOf(p.skill.rank.index));
-
     const w = LAUNCH.width;
     const x = width - w / 2 - 50;
     const y = height - LAUNCH.height / 2 - 44;
@@ -160,6 +179,7 @@ export class MenuScene extends Phaser.Scene {
     readyToFly(profile);
     store.save(profile);
     samples.fadeStage();
+    this.tweens.add({ targets: this.children.list.slice(this.hangarSize), alpha: 0, duration: 420, ease: 'Quad.easeIn' });
     this.ship.launch(() => this.scene.start('battle', { store, profile, mode: 'campaign', flyIn: true }));
   }
 

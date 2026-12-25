@@ -4,7 +4,7 @@
  *
  * Nobody in this world is human and nobody takes a helmet off. A portrait is a
  * painting with a dark visor; what a character feels shows in the light behind
- * it (see VISOR_MOODS and ui/SuitPortrait.ts).
+ * it (see visor.ts and ui/SuitPortrait.ts).
  */
 export type CastId = 'pilot' | 'voss';
 
@@ -55,14 +55,6 @@ export const CAST: Readonly<Record<CastId, CastMember>> = {
 
 /** The ship's own computer, on the comms panel. */
 export const COMPUTER_VOICE: Voice = { type: 'square', pitch: 1180, spread: 0, dur: 0.022, every: 2, gain: 0.022, lowpass: 2600, growl: 0 };
-
-/** The two bars of light in a visor: size, slant (radians, inner ends down = positive), brightness and flicker. */
-export const VISOR_MOODS: Readonly<Record<Mood, { width: number; height: number; slant: number; glow: number; flicker: number }>> = {
-  calm: { width: 1, height: 1, slant: 0, glow: 0.9, flicker: 0 },
-  stern: { width: 1.1, height: 0.7, slant: 0.24, glow: 1, flicker: 0 },
-  alert: { width: 0.9, height: 1.7, slant: 0.08, glow: 1, flicker: 0.25 },
-  grief: { width: 0.9, height: 0.55, slant: -0.3, glow: 0.5, flicker: 0.12 },
-};
 
 /** Longest line that fits every panel. */
 export const LINE_MAX = 100;
