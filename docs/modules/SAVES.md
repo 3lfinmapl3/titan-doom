@@ -72,3 +72,8 @@ Tech are kept. Adds the `closeView` setting.
   `repairProfile`, and bump `PROFILE_VERSION`. Older saves are repaired into shape.
 - Changed meaning: add a step to `migrate` as well.
 - Never rename the storage key.
+
+## Story progress
+
+`story = { completed, openingSeen }`: missions finished, and whether the opening can be
+skipped. Added in v0.13 without a new save version; older saves get the defaults.

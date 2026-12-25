@@ -74,7 +74,7 @@ export class LevelSystem implements System {
 
     // Countdown to the next wave.
     if (wave.gapTimer >= 0) {
-      if (world.training && world.trainingHold) return;
+      if (world.scripted || (world.training && world.trainingHold)) return;
       wave.gapTimer -= dt;
       if (wave.gapTimer < 0) this.startWave(world);
       return;

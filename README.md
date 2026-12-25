@@ -6,8 +6,7 @@ in when the fight turns, and survive.
 
 ## Status
 
-v0.12: pilot profiles with automatic saves, a new battle soundtrack, a new title
-sequence and credits. See `docs/` for the design and module notes.
+v0.13: the story's playable opening, from the pixel cutscene to the first mission's end. See `docs/` for the design and module notes.
 The v0.4 portrait prototype is in [`legacy/`](legacy/).
 
 ## Running it
@@ -30,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File tools/process-art.ps1
 - [Architecture](docs/ARCHITECTURE.md) and [code workflow](docs/WORKFLOW.md)
 - Modules: [tutorial](docs/modules/TUTORIAL.md), [fleet and store](docs/modules/FLEET.md), [audio](docs/modules/AUDIO.md), [menus](docs/modules/MENUS.md), [simulation](docs/modules/SIMULATION.md), [squad](docs/modules/SQUAD.md), [ranks](docs/modules/RANKS.md), [weapons](docs/modules/WEAPONS.md), [spawning](docs/modules/SPAWNING.md), [input](docs/modules/INPUT.md), [saves](docs/modules/SAVES.md)
 - [Game design](docs/GAME_DESIGN.md)
-- [Story](docs/STORY.md) and [story art](docs/modules/STORY_ART.md)
+- [Story](docs/STORY.md), [story missions](docs/modules/STORY_MISSION.md) and [story art](docs/modules/STORY_ART.md)
 - [Threat Director (adaptive difficulty and ranking)](docs/THREAT_DIRECTOR.md)
 - [Art requests](docs/ART_REQUESTS.md)
 

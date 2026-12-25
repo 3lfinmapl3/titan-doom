@@ -15,7 +15,8 @@
    which slams the blast doors; the new screen opens them.
 
 ```
-Title → Menu ─┬─ Campaign / Endless → Fleet ── LAUNCH → Battle + HUD
+Title → Menu ─┬─ Story → Cutscene → Mission + MissionHud → Menu
+              ├─ Campaign / Endless → Fleet ── LAUNCH → Battle + HUD
               ├─ Store ◄──────────────── (from Fleet too)
               ├─ How to Play / Credits (InfoScene)
               ├─ Settings

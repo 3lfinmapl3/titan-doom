@@ -14,6 +14,7 @@ const CHASERS_LOST = 2;
 
 export class CommsRangeSystem implements System {
   update(world: World, { dt }: StepContext): void {
+    if (world.scripted) return;
     const s = world.player;
     const sig = world.signal;
     if (s.status !== 'active') {

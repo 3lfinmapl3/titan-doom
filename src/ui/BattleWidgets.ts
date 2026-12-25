@@ -4,7 +4,19 @@
  */
 import Phaser from 'phaser';
 import { uiClick } from '../audio/sounds';
+import { COLORS } from '../config/display';
 import { TEX } from '../render/textures';
+
+const HULL_W = 380;
+/** The player's hull bar in the top-left corner; null hides it. */
+export function drawHullBar(g: Phaser.GameObjects.Graphics, share: number | null): void {
+  g.clear();
+  if (share === null) return;
+  const k = Phaser.Math.Clamp(share, 0, 1);
+  g.fillStyle(0x000000, 0.5).fillRoundedRect(40, 64, HULL_W, 22, 6);
+  g.fillStyle(k > 0.3 ? COLORS.hullGood : COLORS.hullLow, 0.95).fillRoundedRect(42, 66, (HULL_W - 4) * k, 18, 5);
+  g.lineStyle(2, 0xbfeaff, 0.6).strokeRoundedRect(40, 64, HULL_W, 22, 6);
+}
 
 const ICON = 44;
 

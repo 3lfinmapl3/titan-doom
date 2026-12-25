@@ -80,6 +80,8 @@ export interface WorldOptions {
   endless?: boolean;
   /** Tutorial training range (see config/levels.ts TRAINING_WAVES). */
   training?: boolean;
+  /** Story mission: src/story places everything. No waves, ranking, comms range or lost ships. */
+  scripted?: boolean;
 }
 
 const emptyStats = (startTime = 0): BattleStats => ({
@@ -117,6 +119,7 @@ export class World {
   readonly supply: PowerUpKind[];
   readonly endless: boolean;
   readonly training: boolean;
+  readonly scripted: boolean;
   /** Training: the next wave waits while this is true (the Commander releases it). */
   trainingHold = true;
   /** Training: the Commander is guiding (false once the player skips the tutorial). */
@@ -152,7 +155,9 @@ export class World {
 
     this.supply = [...(opts.supply ?? [])];
     this.endless = opts.endless ?? false;
-    this.training = opts.training ?? false;
+    this.scripted = opts.scripted ?? false;
+    // A story mission forgives like the training range: nothing counts, and the ship always comes back.
+    this.training = this.scripted || (opts.training ?? false);
 
     const lead = entry(opts.leadShip);
     this.player = createShip(this.newId(), lead.def, 0, 0, 0, lead.fleetUid);
@@ -421,6 +426,11 @@ export class World {
     const p = this.player;
     p.hull = p.maxHull * REVIVE_HULL;
     deployPlayer(this, p);
+    // Out here there is no station to launch from: carry on where the ship went down.
+    if (this.scripted) {
+      p.x = this.revive.deathX;
+      p.y = this.revive.deathY;
+    }
   }
 
   private startNextLevel(): void {

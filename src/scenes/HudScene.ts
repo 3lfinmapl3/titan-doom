@@ -24,7 +24,7 @@ import { VirtualJoystick } from '../input/VirtualJoystick';
 import { findShip, repair } from '../meta/fleet';
 import { CommandMenu } from '../ui/CommandMenu';
 import { CommPanel } from '../ui/CommPanel';
-import { ReviveIcons, ZoomButton } from '../ui/BattleWidgets';
+import { drawHullBar, ReviveIcons, ZoomButton } from '../ui/BattleWidgets';
 import { ConsoleDisplay } from '../ui/ConsoleDisplay';
 import { Doors } from '../ui/Doors';
 import { EdgePointers } from '../ui/EdgePointers';
@@ -234,13 +234,7 @@ export class HudScene extends Phaser.Scene {
   private drawReadouts(): void {
     const w = this.session.world;
     const p = w.player;
-    const g = this.hull;
-    const k = Phaser.Math.Clamp(p.hull / p.maxHull, 0, 1);
-    const barW = 380;
-    g.clear();
-    g.fillStyle(0x000000, 0.5).fillRoundedRect(40, 64, barW, 22, 6);
-    g.fillStyle(k > 0.3 ? COLORS.hullGood : COLORS.hullLow, 0.95).fillRoundedRect(42, 66, (barW - 4) * k, 18, 5);
-    g.lineStyle(2, 0xbfeaff, 0.6).strokeRoundedRect(40, 64, barW, 22, 6);
+    drawHullBar(this.hull, p.hull / p.maxHull);
 
     this.shipLabel.setText(`${p.def.name.toUpperCase()}  ·  ${p.def.role.toUpperCase()}`);
     this.revives.set(w.training ? 0 : w.revive.freeLeft);

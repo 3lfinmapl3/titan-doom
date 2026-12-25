@@ -15,12 +15,12 @@ export class RenameOverlay {
   private value: string;
   private readonly field: Phaser.GameObjects.Text;
 
-  constructor(scene: Phaser.Scene, current: string, onDone: (name: string | null) => void, labels: { title?: string; cancel?: string } = {}) {
+  constructor(scene: Phaser.Scene, current: string, onDone: (name: string | null) => void, labels: { title?: string; cancel?: string; /** How dark the screen behind gets, 0..1. */ dim?: number } = {}) {
     const { width, height } = scene.scale;
     this.value = current;
     const w = 1180;
     const h = 700;
-    const dim = scene.add.rectangle(0, 0, width * 2, height * 2, 0x000000, 0.7).setInteractive();
+    const dim = scene.add.rectangle(0, 0, width * 2, height * 2, 0x000000, labels.dim ?? 0.7).setInteractive();
     const bg = panel(scene, -w / 2, -h / 2, w, h);
     const head = scene.add.text(0, -h / 2 + 50, labels.title ?? 'RENAME SHIP', { fontFamily: FONT, fontSize: '36px', color: COLORS.uiText }).setOrigin(0.5);
     this.field = scene.add.text(0, -h / 2 + 130, '', { fontFamily: FONT, fontSize: '54px', color: '#7dffb0' }).setOrigin(0.5);

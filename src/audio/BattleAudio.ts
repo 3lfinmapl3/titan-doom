@@ -26,7 +26,8 @@ export class BattleAudio {
   private readonly critical = new CriticalCue();
   private readonly sighting = new BossSighting();
 
-  constructor(private readonly world: World, private readonly view: () => Rect) {
+  /** `ownMusic`: false when the scene chooses the music itself (story missions). */
+  constructor(private readonly world: World, private readonly view: () => Rect, ownMusic = true) {
     const bus = world.bus;
     const near = (x: number, y: number): number => {
       const v = this.view();
@@ -70,8 +71,9 @@ export class BattleAudio {
       // The boss's own sound waits until the player can see it (update()).
       bus.on('bossArrived', () => music.play('boss')),
       bus.on('waveStarted', () => sfx.waveIncoming()),
-      bus.on('levelStarted', () => music.play('battle')),
     );
+    if (!ownMusic) return;
+    this.offs.push(bus.on('levelStarted', () => music.play('battle')));
     music.play('battle');
   }
 

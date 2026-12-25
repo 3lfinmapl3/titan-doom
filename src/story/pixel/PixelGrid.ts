@@ -22,20 +22,74 @@ export const round: Shade = (u, v) => 0.95 - Math.hypot(u + 0.35, v + 0.4) * 0.6
 export class PixelGrid {
   /** RGBA bytes, row by row. */
   readonly data: Uint8ClampedArray<ArrayBuffer>;
+  /** The same pixels as one number each, for fast copies. */
+  private readonly words: Uint32Array;
 
   constructor(readonly width: number, readonly height: number) {
     this.data = new Uint8ClampedArray(width * height * 4);
+    this.words = new Uint32Array(this.data.buffer);
   }
 
   set(x: number, y: number, color: number): void {
     const px = Math.round(x);
     const py = Math.round(y);
     if (px < 0 || py < 0 || px >= this.width || py >= this.height) return;
-    const i = (py * this.width + px) * 4;
-    this.data[i] = color >> 16;
-    this.data[i + 1] = (color >> 8) & 255;
-    this.data[i + 2] = color & 255;
-    this.data[i + 3] = 255;
+    this.words[py * this.width + px] = word(color);
+  }
+
+  rect(x: number, y: number, w: number, h: number, color: number): this {
+    const x0 = clamp(Math.round(x), 0, this.width);
+    const x1 = clamp(Math.round(x + w), x0, this.width);
+    const y1 = Math.min(this.height, Math.round(y + h));
+    for (let py = Math.max(0, Math.round(y)); py < y1; py++) this.words.fill(word(color), py * this.width + x0, py * this.width + x1);
+    return this;
+  }
+
+  /** Mixes a colour over an area. */
+  tint(x: number, y: number, w: number, h: number, color: number, amount: number): this {
+    const rgb = [color >> 16, (color >> 8) & 255, color & 255];
+    for (let py = y; py < y + h; py++) {
+      for (let px = x; px < x + w; px++) {
+        const i = (py * this.width + px) * 4;
+        for (let c = 0; c < 3; c++) this.data[i + c] = this.data[i + c]! + (rgb[c]! - this.data[i + c]!) * amount;
+      }
+    }
+    return this;
+  }
+
+  /** Copies another grid in, skipping its empty pixels. `from` picks a part of it. */
+  blit(src: PixelGrid, x: number, y: number, from = { x: 0, y: 0, w: src.width, h: src.height }): this {
+    const dx = Math.round(x);
+    const dy = Math.round(y);
+    for (let sy = Math.max(0, -dy); sy < from.h && dy + sy < this.height; sy++) {
+      const row = (from.y + sy) * src.width + from.x;
+      const to = (dy + sy) * this.width + dx;
+      for (let sx = Math.max(0, -dx); sx < from.w && dx + sx < this.width; sx++) {
+        const w = src.words[row + sx]!;
+        if (w !== 0) this.words[to + sx] = w;
+      }
+    }
+    return this;
+  }
+
+  /** Draws another grid centred on a point, scaled, turned (radians) or slanted (rows shift by `slant` per column). */
+  stamp(src: PixelGrid, cx: number, cy: number, { scale = 1, angle = 0, slant = 0 } = {}): this {
+    const cos = Math.cos(angle) / scale;
+    const sin = Math.sin(angle) / scale;
+    const reach = Math.ceil((Math.hypot(src.width, src.height) / 2) * scale) + 1;
+    const ox = Math.round(cx);
+    const oy = Math.round(cy);
+    for (let y = Math.max(-reach, -oy); y <= reach && oy + y < this.height; y++) {
+      for (let x = Math.max(-reach, -ox); x <= reach && ox + x < this.width; x++) {
+        const v = y - Math.round(x * slant);
+        const sx = Math.floor(x * cos + v * sin + src.width / 2);
+        const sy = Math.floor(v * cos - x * sin + src.height / 2);
+        if (sx < 0 || sy < 0 || sx >= src.width || sy >= src.height) continue;
+        const w = src.words[sy * src.width + sx]!;
+        if (w !== 0) this.words[(oy + y) * this.width + ox + x] = w;
+      }
+    }
+    return this;
   }
 
   filled(x: number, y: number): boolean {
@@ -43,7 +97,7 @@ export class PixelGrid {
   }
 
   erase(x: number, y: number): void {
-    if (this.filled(x, y)) this.data[(y * this.width + x) * 4 + 3] = 0;
+    if (this.filled(x, y)) this.words[y * this.width + x] = 0;
   }
 
   /** Filled polygon, shaded with a dithered ramp. */
@@ -102,6 +156,9 @@ export class PixelGrid {
   }
 }
 
+/** 0xRRGGBB as a little-endian RGBA pixel (every platform the game runs on). */
+const word = (color: number): number => (0xff000000 | ((color & 255) << 16) | (color & 0xff00) | (color >> 16)) >>> 0;
+
 function inside(points: readonly Point[], x: number, y: number): boolean {
   let hit = false;
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -120,5 +177,6 @@ export function posterize(data: Uint8ClampedArray, width: number, levels: number
     const d = (bayer(p % width, Math.floor(p / width)) - 0.5) * step * dither;
     for (let c = 0; c < 3; c++) data[i + c] = Math.round((data[i + c]! + d) / step) * step;
     data[i + 3] = data[i + 3]! > 110 ? 255 : 0;
+    if (data[i + 3] === 0) data[i] = data[i + 1] = data[i + 2] = 0;
   }
 }

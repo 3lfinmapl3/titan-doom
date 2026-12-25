@@ -45,11 +45,12 @@ export class VirtualJoystick implements IntentSource {
   /** Re-anchor after the screen size changes. */
   layout(width: number, height: number): void {
     this.home.set(Math.max(230, width * 0.11), height - 230);
-    if (this.pointerId === null) this.moveTo(this.home.x, this.home.y);
+    if (this.pointerId === null && this.enabled) this.moveTo(this.home.x, this.home.y);
     this.zoneWidth = width * ZONE_WIDTH;
   }
 
   private zoneWidth = 800;
+  private enabled = true;
 
   read(): Partial<ControlIntent> | null {
     if (this.pointerId === null) return null;
@@ -65,8 +66,28 @@ export class VirtualJoystick implements IntentSource {
     return pointer.id === this.pointerId;
   }
 
+  /** Story missions hand the stick over late: `false` hides it, `true` slides it in from the edge. */
+  setEnabled(on: boolean): void {
+    if (on === this.enabled) return;
+    this.enabled = on;
+    this.pointerId = null;
+    this.vec.set(0, 0);
+    this.scene.tweens.killTweensOf([this.base, this.knob]);
+    if (!on) {
+      this.scene.tweens.add({ targets: [this.base, this.knob], alpha: 0, duration: 250 });
+      return;
+    }
+    this.moveTo(this.home.x, this.home.y);
+    this.scene.tweens.add({ targets: [this.base, this.knob], x: { from: this.home.x - 460, to: this.home.x }, alpha: { from: 0, to: IDLE_ALPHA }, duration: 700, ease: 'Cubic.easeOut' });
+  }
+
+  /** Where the stick rests, for pointers and hints. */
+  get rest(): { x: number; y: number } {
+    return { x: this.home.x, y: this.home.y };
+  }
+
   private onDown(pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]): void {
-    if (this.pointerId !== null || pointer.x > this.zoneWidth || over.length > 0) return;
+    if (!this.enabled || this.pointerId !== null || pointer.x > this.zoneWidth || over.length > 0) return;
     this.pointerId = pointer.id;
     this.scene.tweens.killTweensOf([this.base, this.knob]);
     this.moveTo(pointer.x, pointer.y);

@@ -307,6 +307,10 @@ export const radio = (): void =>
     audio.tone(t, { type: 'square', freq: 1500, dur: 0.04, gain: 0.04, at: 0.07, lowpass: 3000 });
   });
 
+/** Dialogue typing itself out: a low voice for the commander, a brighter one for the pilot. */
+export const typeTick = (low: boolean): void =>
+  play('type', 0.045, 0.05, (t) => audio.tone(t, { type: 'square', freq: low ? 180 + Math.random() * 30 : 330 + Math.random() * 40, dur: 0.035, gain: 0.03, lowpass: 1400 }));
+
 export const killCamWhoosh = (): void =>
   play('killcam', 1, 1, (t) => audio.noise(t, { filter: 'bandpass', freq: 3000, to: 200, q: 1, dur: 0.9, gain: 0.2, attack: 0.05 }));
 

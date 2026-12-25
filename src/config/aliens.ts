@@ -35,6 +35,8 @@ export interface AlienDef {
   unlockLevel: number;
   /** Fast fragile mobs get a speed boost when the player runs away. */
   chaser?: boolean;
+  /** Dashers: lunge speed. Default: four times the cruising speed. */
+  dashSpeed?: number;
   /** Death blast radius that hurts other aliens (big aliens only). */
   deathBlast?: number;
   /** Splitter: what it breaks into on death. */

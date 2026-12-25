@@ -25,14 +25,12 @@ import { BATTLE_BACKGROUNDS } from '../render/textures';
 import { SpaceDust } from '../render/SpaceDust';
 import { WorldRenderer } from '../render/WorldRenderer';
 import { createShip, loadSpecials } from '../sim/factory';
-import { TRAINING_STEP } from '../tutorial/steps';
+import { DONE, TRAINING_STEP } from '../tutorial/steps';
 import { World } from '../sim/World';
 import { music } from '../audio/Music';
 import type { BattleSession } from './BattleSession';
+import { FixedStep, unzoomedView } from './FixedStep';
 import type { RunMode } from './FleetScene';
-
-const STEP = 1 / 60;
-const MAX_STEPS_PER_FRAME = 5;
 
 export interface BattleData {
   store: SaveStore<Profile>;
@@ -49,7 +47,7 @@ export class BattleScene extends Phaser.Scene {
   private dust!: SpaceDust;
   private feel!: CameraDirector;
   private sound_!: BattleAudio;
-  private accumulator = 0;
+  private clock = new FixedStep();
   private data_!: BattleData;
   /** Level number whose results were already saved (once per level or failure). */
   private committedFor = -1;
@@ -60,7 +58,7 @@ export class BattleScene extends Phaser.Scene {
 
   create(data: BattleData): void {
     this.data_ = data;
-    this.accumulator = 0;
+    this.clock = new FixedStep();
     this.committedFor = -1;
     const p = data.profile;
     const lineup = launchLineup(p);
@@ -69,7 +67,8 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     const endless = data.mode === 'endless';
-    // The recruit's first launch is the training range.
+    // The recruit's first launch is the training range, unless the story has taught them to fly already.
+    if (p.tutorial.step === TRAINING_STEP && p.story.completed > 0) p.tutorial.step = DONE;
     const training = !endless && p.tutorial.step === TRAINING_STEP;
     const entry = (s: typeof lineup.lead) => ({ def: shipDefFor(s, p.specials[s.type].loadout), fleetUid: s.uid });
 
@@ -151,7 +150,10 @@ export class BattleScene extends Phaser.Scene {
     if (!this.world) return;
     const realDt = Math.min(0.1, deltaMs / 1000);
     const paused = this.session.paused;
-    if (!paused) this.stepWorld(realDt);
+    if (!paused) {
+      const view = unzoomedView(this.cameras.main);
+      this.clock.run(realDt, this.feel.timeScale, (dt) => this.world.step({ dt, intent: this.session.input.read(), view }));
+    }
     this.feel.update(realDt, paused);
     this.worldRenderer.render();
     this.effects.update(realDt);
@@ -159,21 +161,6 @@ export class BattleScene extends Phaser.Scene {
     this.dust.update(this.cameras.main, realDt);
     this.sound_.update(realDt, paused);
     if (this.world.outcome === 'lost') this.commitProgress();
-  }
-  /** Runs whole 60 Hz steps for the real time that passed, each scaled for slow motion. */
-  private stepWorld(realDt: number): void {
-    this.accumulator += realDt;
-    const dt = STEP * this.feel.timeScale;
-    // Spawning uses the unzoomed view so portals stay off-screen during a kill-cam zoom.
-    const cam = this.cameras.main;
-    const view = { x: cam.midPoint.x - cam.width / 2, y: cam.midPoint.y - cam.height / 2, width: cam.width, height: cam.height };
-    let steps = 0;
-    while (this.accumulator >= STEP && steps < MAX_STEPS_PER_FRAME) {
-      this.world.step({ dt, intent: this.session.input.read(), view });
-      this.accumulator -= STEP;
-      steps++;
-    }
-    if (steps === MAX_STEPS_PER_FRAME) this.accumulator = 0; // device too slow: drop time rather than spiral
   }
 
   /** Writes the battle's results into the profile once per level end or failure. */

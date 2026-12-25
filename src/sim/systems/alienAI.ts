@@ -110,8 +110,9 @@ const ROUTINES: Record<AlienBehaviour, Routine> = {
       if (a.actionTimer <= 0) {
         a.actionState = 'dash';
         a.actionTimer = 0.45;
-        a.vx = Math.cos(a.angle) * a.def.speed * 4;
-        a.vy = Math.sin(a.angle) * a.def.speed * 4;
+        const lunge = a.def.dashSpeed ?? a.def.speed * 4;
+        a.vx = Math.cos(a.angle) * lunge;
+        a.vy = Math.sin(a.angle) * lunge;
       }
       return;
     }
@@ -367,7 +368,7 @@ export class AlienAISystem implements System {
       if (catchUp > 0) steer(a, toTarget, a.def.speed * catchUp, dt, 1.5);
 
       // Leash: nothing drifts off into deep space.
-      if (Math.hypot(a.x, a.y) > ALIEN_LEASH) steer(a, Math.atan2(-a.y, -a.x), a.def.speed, dt, 4);
+      if (!world.scripted && Math.hypot(a.x, a.y) > ALIEN_LEASH) steer(a, Math.atan2(-a.y, -a.x), a.def.speed, dt, 4);
     }
   }
 

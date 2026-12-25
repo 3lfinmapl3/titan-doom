@@ -61,6 +61,10 @@ interface Target {
 }
 
 export class CameraDirector {
+  /** Story missions: hold time at this speed until set back to null. */
+  slowTo: number | null = null;
+  /** Story missions: how far above the middle of the screen the ship is held, in world units. */
+  lift = 0;
   private killCamLeft = 0;
   private killCamCooldown = 4;
   private hitStopLeft = 0;
@@ -113,6 +117,7 @@ export class CameraDirector {
 
   private targetScale(): number {
     if (this.killCamLeft > 0) return KILL_CAM_SCALE;
+    if (this.slowTo !== null) return this.slowTo;
     if (this.world.level.phase === 'victory') return VICTORY_SCALE;
     return 1;
   }
@@ -130,7 +135,7 @@ export class CameraDirector {
     const reachX = (this.camera.width / 2 / killZoom) * 0.55;
     const reachY = (this.camera.height / 2 / killZoom) * 0.55;
     const tx = framing ? p.x + clamp((this.killFocus.x - p.x) / 2, -reachX, reachX) : p.x + this.lookX;
-    const ty = framing ? p.y + clamp((this.killFocus.y - p.y) / 2, -reachY, reachY) : p.y + this.lookY;
+    const ty = framing ? p.y + clamp((this.killFocus.y - p.y) / 2, -reachY, reachY) : p.y + this.lookY + this.lift;
     const rate = framing ? FOCUS_RATE : close ? FOLLOW_RATE_CLOSE : FOLLOW_RATE;
     this.cx = approach(this.cx, tx, rate, dt);
     this.cy = approach(this.cy, ty, rate, dt);
@@ -142,7 +147,7 @@ export class CameraDirector {
   }
 
   private killCam(e: SimEvents['killCam']): void {
-    const important = e.reason === 'boss' || e.reason === 'lastKill';
+    const important = e.reason === 'boss' || e.reason === 'lastKill' || e.reason === 'story';
     if (!this.settings.killCam || this.killCamLeft > 0) return;
     if (this.killCamCooldown > 0 && !important) return;
     this.killCamCooldown = KILL_CAM_COOLDOWN;

@@ -68,6 +68,14 @@ export interface SpecialKit {
   loadout: string[];
 }
 
+/** Where the pilot is in the story. */
+export interface StoryProgress {
+  /** Missions completed, in order. */
+  completed: number;
+  /** The opening cutscene has been watched once, so it can be skipped. */
+  openingSeen: boolean;
+}
+
 export interface Profile {
   pilot: Pilot;
   record: ServiceRecord;
@@ -90,12 +98,14 @@ export interface Profile {
   skill: SkillRecord;
   /** Recruit tutorial: current step id (see tutorial/steps.ts), and whether the squad lesson is done. */
   tutorial: { step: string; squadLesson: boolean };
+  story: StoryProgress;
 }
 
 export const PROFILE_VERSION = 8;
 /** What Berserk rounds cost before v7, paid back on upgrade. */
 const BERSERK_REFUND = 12;
 export const MAX_SQUAD = 4;
+const MAX_MISSIONS = 1000;
 
 const POWERUP_KINDS = Object.keys(POWERUPS) as PowerUpKind[];
 const emptyStock = (): Record<PowerUpKind, number> =>
@@ -127,7 +137,15 @@ export const defaultProfile = (): Profile => ({
   specials: emptySpecials(),
   skill: newSkillRecord(),
   tutorial: { step: FIRST_STEP, squadLesson: false },
+  story: { completed: 0, openingSeen: false },
 });
+
+/**
+ * Hasn't done anything yet: the menu offers only the story. Anyone with
+ * progress from before the story existed keeps the whole menu.
+ */
+export const isNewcomer = (p: Profile): boolean =>
+  p.story.completed === 0 && p.fleet.length === 0 && p.exp === 0 && p.bestLevel === 1 && p.record.cleared + p.record.failed === 0;
 
 // ---------------------------------------------------------------- validation
 
@@ -189,7 +207,8 @@ export function isProfile(data: unknown): data is Profile {
     isSpecials(data.specials) &&
     isSkillRecord(data.skill) &&
     isObject(data.tutorial) && typeof data.tutorial.step === 'string' && STEP_IDS.includes(data.tutorial.step) &&
-    typeof data.tutorial.squadLesson === 'boolean'
+    typeof data.tutorial.squadLesson === 'boolean' &&
+    isObject(data.story) && isInt(data.story.completed, 0, MAX_MISSIONS) && typeof data.story.openingSeen === 'boolean'
   );
 }
 
@@ -317,6 +336,7 @@ export function repairProfile(data: unknown): Profile {
   // A step that no longer exists: whoever owns a ship has been through it.
   const step = typeof t.step === 'string' && STEP_IDS.includes(t.step) ? t.step : p.fleet.length > 0 ? DONE : FIRST_STEP;
   p.tutorial = { step, squadLesson: t.squadLesson === true };
+  if (isObject(data.story)) p.story = { completed: int(data.story.completed, 0, MAX_MISSIONS, 0), openingSeen: data.story.openingSeen === true };
   return p;
 }
 

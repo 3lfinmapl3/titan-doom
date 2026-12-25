@@ -35,6 +35,8 @@ runs in a browser and inside the Android WebView wrapper.
 - `config/` depends on nothing but types.
 - `meta/` and `platform/profile.ts` are engine-free too (ESLint-enforced), so
   every Fleet and Store rule is unit tested.
+- `story/` depends on `core/`, `config/` and `sim/` only: missions, dialogue and pixel
+  art run without Phaser.
 - `sim/` depends on `core/` and `config/` only. **It never imports Phaser**
   (enforced by ESLint), so the whole battle runs in unit tests and could run
   headless (replays, balance bots, the Threat Director's tests).
@@ -80,6 +82,7 @@ tampered or corrupted data.
 | `src/config` | All tuning numbers |
 | `src/core` | EventBus, seeded RNG, math |
 | `src/sim` | World, systems, combat rules, wave builder |
+| `src/story` | Story missions, dialogue, pixel art and cutscene painter |
 | `src/render` | Sprites, effects, backdrop, generated textures |
 | `src/input` | Joystick, fire button, keyboard, InputHub |
 | `src/ui` | HUD widgets, hangar backdrop, doors, screen helpers, rename keyboard |

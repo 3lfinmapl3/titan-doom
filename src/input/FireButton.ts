@@ -24,6 +24,8 @@ export class FireButton implements IntentSource {
   private readonly ring: Phaser.GameObjects.Graphics;
   private readonly heavyLabel: Phaser.GameObjects.Text;
   private pointerId: number | null = null;
+  private enabled = true;
+  private homeX = 0;
 
   constructor(private readonly scene: Phaser.Scene, depth: number, private readonly charge: () => ChargeState) {
     this.ring = scene.add.graphics();
@@ -34,7 +36,7 @@ export class FireButton implements IntentSource {
     // Generous hit area: 30% larger than the drawn button.
     this.root.setInteractive(new Phaser.Geom.Circle(0, 0, RADIUS * 1.3), Phaser.Geom.Circle.Contains);
     this.root.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      this.pointerId = p.id;
+      if (this.enabled) this.pointerId = p.id;
     });
     scene.input.on('pointerup', this.release, this);
     scene.input.on('pointerupoutside', this.release, this);
@@ -42,6 +44,20 @@ export class FireButton implements IntentSource {
       scene.input.off('pointerup', this.release, this);
       scene.input.off('pointerupoutside', this.release, this);
     });
+  }
+
+  /** Story missions hand the trigger over late: `false` hides it, `true` slides it in from the edge. */
+  setEnabled(on: boolean): void {
+    if (on === this.enabled) return;
+    this.enabled = on;
+    this.pointerId = null;
+    this.scene.tweens.killTweensOf(this.root);
+    if (!on) {
+      this.scene.tweens.add({ targets: this.root, alpha: 0, duration: 250 });
+      return;
+    }
+    const x = this.homeX;
+    this.scene.tweens.add({ targets: this.root, x: { from: x + 460, to: x }, alpha: { from: 0, to: 1 }, duration: 700, ease: 'Cubic.easeOut' });
   }
 
   get x(): number {
@@ -53,7 +69,8 @@ export class FireButton implements IntentSource {
   }
 
   layout(width: number, height: number): void {
-    this.root.setPosition(width - Math.max(230, width * 0.11), height - 230);
+    this.homeX = width - Math.max(230, width * 0.11);
+    this.root.setPosition(this.homeX, height - 230);
   }
 
   read(): Partial<ControlIntent> | null {

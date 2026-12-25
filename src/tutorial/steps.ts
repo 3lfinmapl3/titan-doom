@@ -24,7 +24,7 @@ export interface TutorialStep {
 export const COMMANDER_NAME = 'COMMANDER VANCE';
 
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
-  { id: 'm1', scene: 'menu', text: "{pilot}. I'm Commander Vance. This station is all that stands between the colonies and the swarm. Before you fly, you learn the deck. Every screen here matters out there." },
+  { id: 'm1', scene: 'menu', text: "{pilot}. I'm Commander Vance. This station is all that stands between the colonies and the swarm. Before you fly for us, you learn the deck. Every screen here matters out there." },
   { id: 'm2', scene: 'menu', target: 'SETTINGS', text: 'Start with your cockpit. Open SETTINGS.' },
   { id: 's1', scene: 'settings', text: 'DIFFICULTY sets how hard the swarm pushes. Adaptive is standard issue: a Threat Director watches how you fly and leans on you harder the better you get.' },
   { id: 's2', scene: 'settings', text: "Kill cam, hit-stop and screen shake are the feel of the fight. Leave them on until you're sure you don't want them. Sound levels are in the middle; your name and service record are on the right." },

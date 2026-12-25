@@ -46,7 +46,9 @@ everything around them looks like an enemy.
 Each ally flies one of the ships the player can own. In the "destroy" ending the player
 fights those ships, using tactics learned beside them.
 
-## 4. The opening (decided)
+## 4. The opening (decided, playable)
+
+Built in v0.13; see [STORY_MISSION.md](modules/STORY_MISSION.md).
 
 First launch: the menu shows **Story**, **Credits**, **Settings** and **Exit**. The pilot
 ID is created as today, but no name is asked for. Tapping Story starts the scene, which
@@ -67,7 +69,9 @@ can be skipped once it has been seen.
 | 11 | A pack gathers ahead. Hold FIRE to charge, release the salvo, wipe them all out in slow motion. | Full attack |
 | 12 | Area clear. The game slows as it does at level end, and the hangar doors close on the next scene. | None |
 
-### Dialogue draft
+### Dialogue
+
+The spoken text lives in `src/story/OpeningMission.ts`, with a few teaching lines added.
 
 > **HOFFMAN:** Come in, Falcon. Am I audible to you?
 > *(three seconds of silence)*
@@ -77,7 +81,7 @@ can be skipped once it has been seen.
 > **HOFFMAN:** ...Cadet. You are the only signal left. Your squad is gone.
 > **HOFFMAN:** I have no one to send you. You will have to make it home on your own.
 
-> *(first mine)* **{PILOT}:** Too close. I can't take another one of those.
+> *(first mine)* **{PILOT}:** A mine! Too close. If it blinks red, I keep my distance.
 > **HOFFMAN:** Watch out. Alien signals in your vicinity.
 > **{PILOT}:** I see them.
 > *(the pack)* **{PILOT}:** No, you don't.

@@ -16,9 +16,9 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/sim/**/*.ts', 'src/core/**/*.ts', 'src/config/**/*.ts', 'src/meta/**/*.ts', 'src/platform/profile.ts'],
+    files: ['src/sim/**/*.ts', 'src/core/**/*.ts', 'src/config/**/*.ts', 'src/meta/**/*.ts', 'src/story/**/*.ts', 'src/platform/profile.ts'],
     rules: {
-      'no-restricted-imports': ['error', { paths: [{ name: 'phaser', message: 'sim, core, config, meta and the profile must not depend on Phaser.' }] }],
+      'no-restricted-imports': ['error', { paths: [{ name: 'phaser', message: 'sim, core, config, meta, story and the profile must not depend on Phaser.' }] }],
     },
   },
 );

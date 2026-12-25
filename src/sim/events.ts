@@ -8,7 +8,7 @@ import type { HeavyKind, ShipId } from '../config/ships';
 import type { Look } from '../config/specials';
 import type { EntityId, ProjectileKind, Team } from './types';
 
-export type KillCamReason = 'boss' | 'lastKill' | 'multiKill' | 'bigKill';
+export type KillCamReason = 'boss' | 'lastKill' | 'multiKill' | 'bigKill' | 'story';
 
 export interface SimEvents {
   shotFired: { team: Team; kind: ProjectileKind; x: number; y: number; angle: number; shipId: EntityId | null; /** Hammer: which load it was. */ load?: string };

@@ -336,7 +336,7 @@ export class WorldRenderer {
   private drawBoundary(t: number): void {
     const p = this.world.player;
     const d = Math.hypot(p.x, p.y);
-    const near = Phaser.Math.Clamp((d - (COMMS_RANGE - 500)) / 500, 0, 1);
+    const near = this.world.scripted ? 0 : Phaser.Math.Clamp((d - (COMMS_RANGE - 500)) / 500, 0, 1);
     this.boundary.clear();
     if (near <= 0) return;
     const a = Math.atan2(p.y, p.x);

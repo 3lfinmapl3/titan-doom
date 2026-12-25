@@ -4,7 +4,7 @@
 |---|---|
 | `TitleScene` | The studio logo, which stays until the game has loaded and then fades out slowly. In a browser it ends on TAP TO CONTINUE, because sound needs a tap. |
 | `TitleRevealScene` | Once per start (and after a reset): the Alien Tech crystal lights up on black, tears over into TITAN DOOM, and the menu rises out of black with its music. Tap skips. |
-| `MenuScene` | Animated hangar main menu: Campaign, Endless, Store, How to Play, Settings, Credits, Exit (Exit only inside the Android app). |
+| `MenuScene` | Animated hangar main menu: Story, Campaign, Endless, Store, How to Play, Settings, Credits, Exit (Exit only inside the Android app). A brand-new pilot sees only Story, Settings, Credits and Exit until the first mission is done. |
 | `FleetScene` | Lineup before every run: card carousel (swipe or arrows; tap to flip to upgrades), set lead / squad, repair, rename, sell, slots, supply pack, specials of the selected ship, advisor, LAUNCH. |
 | `StoreScene` | Tabs: Ships, Power-ups. Each ship card opens that ship's specials hologram. |
 | `SettingsScene` | Three columns: gameplay (difficulty, emergency calls, kill cam, hit-stop, shake, battle view), audio (volumes, menu song), pilot (name, ID, service record, change name, replay tutorial, reset). |
