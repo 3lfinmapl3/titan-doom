@@ -214,7 +214,7 @@ describe('story progress', () => {
     const { story: _s, ...old } = { ...defaultProfile(), exp: 900, bestLevel: 6, level: 6 };
     expect(isProfile(old)).toBe(false);
     const p = repairProfile(old);
-    expect(p.story).toEqual({ completed: 0, openingSeen: false, look: 'pixel' });
+    expect(p.story).toEqual({ completed: 0, openingSeen: false, look: 'painted' });
     expect([p.exp, p.level, p.pilot.id]).toEqual([900, 6, old.pilot.id]);
     expect(isNewcomer(p)).toBe(false);
   });

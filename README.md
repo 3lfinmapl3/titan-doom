@@ -6,7 +6,7 @@ in when the fight turns, and survive.
 
 ## Status
 
-v0.14: the story's playable opening with a pixel and a painted look, and an original score. See `docs/` for the design and module notes.
+v0.14: the story's playable opening with painted scenes (pixel art optional), and an original score. See `docs/` for the design and module notes.
 The v0.4 portrait prototype is in [`legacy/`](legacy/).
 
 ## Running it

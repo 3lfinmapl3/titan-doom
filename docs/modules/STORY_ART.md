@@ -21,8 +21,9 @@ shapes and colours.
 
 ## Two looks from one drawing
 
-Every drawing function takes a `make` argument: `pixels` (default) or `smooth(k)`. Settings >
-STORY SCENES picks the look (`profile.story.look`), for scenes and comms panel alike.
+Every drawing function takes a `make` argument: `pixels` (default) or `smooth(k)`. Painted is
+the standard look; Settings > STORY SCENES can switch to pixels (`profile.story.look`), for
+scenes and comms panel alike.
 `ui/commSkins.ts` holds the two panels. Painted textures are drawn once, on first use (about
 0.2 s on a PC), and Hoffman's faces one by one before he speaks.
 

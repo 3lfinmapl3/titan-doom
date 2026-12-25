@@ -56,6 +56,8 @@ the device. When a real-money purchase exists, its entitlement must come from
 Google Play's purchase records, not from this save.
 
 ## Versions
+v9 (v0.14): story scenes switch to the painted look; everything else is kept.
+
 v8 (v0.12): pilot ID and name, service record.
 
 v7 (v0.11): specials owned and equipped per ship type. Berserk rounds are gone;
@@ -77,5 +79,4 @@ Tech are kept. Adds the `closeView` setting.
 
 `story = { completed, openingSeen, look }`: missions finished, whether the opening can be
 skipped, and how story scenes are drawn (`pixel` or `painted`). `settings.soundtrack` is
-`score` or `recordings`. Added in v0.13 and v0.14 without a new save version; older saves
-get the defaults.
+`score` or `recordings`. Older saves get the defaults.

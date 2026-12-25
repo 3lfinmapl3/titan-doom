@@ -260,7 +260,14 @@ describe('settings added in v0.14', () => {
     const got = repairProfile(old);
     expect(isProfile(got)).toBe(true);
     expect(got.settings).toMatchObject({ soundtrack: 'score', sfxVolume: 3 });
-    expect(got.story).toEqual({ completed: 1, openingSeen: true, look: 'pixel' });
+    expect(got.story).toEqual({ completed: 1, openingSeen: true, look: 'painted' });
     expect(got.tech).toBe(9);
+  });
+
+  it('moves v8 saves to the painted look once, then respects the choice', () => {
+    const p = { ...defaultProfile(), tech: 9 };
+    p.story = { completed: 1, openingSeen: true, look: 'pixel' };
+    expect(migrate(8, p)).toEqual({ ...p, story: { ...p.story, look: 'painted' } });
+    expect(repairProfile(p).story.look).toBe('pixel');
   });
 });

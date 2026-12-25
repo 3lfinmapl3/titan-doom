@@ -107,7 +107,7 @@ export interface Profile {
   story: StoryProgress;
 }
 
-export const PROFILE_VERSION = 8;
+export const PROFILE_VERSION = 9;
 /** What Berserk rounds cost before v7, paid back on upgrade. */
 const BERSERK_REFUND = 12;
 export const MAX_SQUAD = 4;
@@ -143,7 +143,7 @@ export const defaultProfile = (): Profile => ({
   specials: emptySpecials(),
   skill: newSkillRecord(),
   tutorial: { step: FIRST_STEP, squadLesson: false },
-  story: { completed: 0, openingSeen: false, look: 'pixel' },
+  story: { completed: 0, openingSeen: false, look: 'painted' },
 });
 
 /**
@@ -238,6 +238,8 @@ export function migrate(from: number, data: unknown): unknown {
 }
 
 function migrateOlder(from: number, data: Record<string, unknown>): unknown {
+  // v8 -> v9: painted became the standard look; 'pixel' was only ever stored as the old default.
+  if (from === 8) return isObject(data.story) ? { ...data, story: { ...data.story, look: 'painted' } } : data;
   if (from === 6 || from === 7) return data;
   if (from === 5) return { ...data, settings: isObject(data.settings) ? { ...data.settings, soundtrack: 'score', menuSong: 'mix' } : null };
   if (from === 3 || from === 4) {
@@ -344,7 +346,7 @@ export function repairProfile(data: unknown): Profile {
   // A step that no longer exists: whoever owns a ship has been through it.
   const step = typeof t.step === 'string' && STEP_IDS.includes(t.step) ? t.step : p.fleet.length > 0 ? DONE : FIRST_STEP;
   p.tutorial = { step, squadLesson: t.squadLesson === true };
-  if (isObject(data.story)) p.story = { completed: int(data.story.completed, 0, MAX_MISSIONS, 0), openingSeen: data.story.openingSeen === true, look: data.story.look === 'painted' ? 'painted' : 'pixel' };
+  if (isObject(data.story)) p.story = { completed: int(data.story.completed, 0, MAX_MISSIONS, 0), openingSeen: data.story.openingSeen === true, look: data.story.look === 'pixel' ? 'pixel' : 'painted' };
   return p;
 }
 
