@@ -5,11 +5,11 @@ the normal battle engine. Story and rules are in [STORY.md](../STORY.md); the ar
 [STORY_ART.md](STORY_ART.md).
 
 ```
-MenuScene -> CutsceneScene -> MissionScene + MissionHudScene -> fade to dark -> MenuScene
+MenuScene -> CutsceneScene -> MissionScene + MissionHudScene -> fade to dark -> debrief -> MenuScene
 ```
 
 The act's closing cutscene will start from `MissionHudScene.finish()`, where the screen is dark.
-Until it exists, "TO BE CONTINUED" is shown there.
+Until it exists, the debrief follows directly: the mission's numbers, what it paid, and CONTINUE.
 
 | File | Does |
 |---|---|
@@ -19,7 +19,7 @@ Until it exists, "TO BE CONTINUED" is shown there.
 | `story/script.ts` | `wait`, `until` and the runner that plays a mission script |
 | `story/OpeningMission.ts` | The mission itself, in order, in `script()` |
 | `story/Dialogue.ts` | Line queue: typing, reading time, tap to hurry |
-| `story/DebrisField.ts` | Wreckage and mines around the player |
+| `story/cast.ts`, `story/acts.ts` | Who speaks, how they sound; the acts' names |
 | `story/BurstLesson.ts` | The pack that teaches the burst |
 | `story/squadrons.ts` | Enemy tuning, and who comes next |
 | `story/PilotMonitor.ts` | Judges the player and sets the difficulty |
@@ -41,7 +41,8 @@ mission with simulated players.
 - The script waits for the player (distance flown, kills, burst fired) or for time.
 
 `new World({ scripted: true })` turns off waves, comms range, alien leash and ranking. The
-ship always comes back where it went down.
+ship always comes back where it went down. Debris and traps are the shared ones of
+[HAZARDS.md](HAZARDS.md); the script sets the territory and which devices appear.
 
 ## The cutscene
 
@@ -88,7 +89,7 @@ shortens it. For the last stretch it stands still, and `BaseRenderer` shows it.
 
 `CAMERA` in `MissionScene` sets how close the camera sits. Story missions are closer than the
 campaign, for small phones. In flight it leans ahead of the ship to show what is coming; in a
-fight it hardly leans, because the enemy is behind. During play the comms panel sits at the
+fight it hardly leans, because the enemy is behind. During play the call panel sits at the
 bottom, clear of incoming debris.
 
 ## Saves
@@ -96,4 +97,5 @@ bottom, clear of incoming debris.
 `profile.story = { completed, openingSeen, look }`. Older saves get the defaults. `isNewcomer`
 decides who sees the short first menu: no missions, ships, EXP or levels. After the
 opening the flight training is skipped, because the mission has already taught it.
-A mission changes nothing else: no EXP, rank or Alien Tech.
+The first time Act I is finished it pays the Falcon, 300 EXP and the first medal
+(`meta/story.ts`). Flying it again pays nothing.

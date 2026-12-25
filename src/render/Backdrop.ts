@@ -14,6 +14,8 @@ import { clamp } from '../core/math';
 import { TEX } from './textures';
 
 const PAINTING_RATE = 0.05;
+/** Skies 2 to 4 have rocks painted into them: darker, so nobody dodges or trusts one. */
+const SKY_TINT = [0xffffff, 0x85858f, 0x7e7e8a, 0x7e7e8a] as const;
 /** Extra on every side, for when the camera pulls back at speed or shakes. */
 const SPARE = 0.06;
 const STAR_LAYERS = [
@@ -37,12 +39,12 @@ export class Backdrop {
         .setAlpha(l.alpha);
       this.stars.push({ sprite, rate: l.rate });
     }
-    this.resize(scene.scale.width, scene.scale.height);
+    this.setBackground(backgroundIndex);
   }
 
   /** Swap the painting (a new level gets a new sky). */
   setBackground(index: number): void {
-    this.painting.setTexture(TEX.battleBg(index));
+    this.painting.setTexture(TEX.battleBg(index)).setTint(SKY_TINT[index] ?? 0xffffff);
     this.resize(this.scene.scale.width, this.scene.scale.height);
   }
 

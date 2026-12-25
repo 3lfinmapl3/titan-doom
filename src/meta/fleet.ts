@@ -193,6 +193,28 @@ export function canLaunch(p: Profile): Result {
   return ok;
 }
 
+/**
+ * Makes sure LAUNCH always launches: a Falcon for whoever has no ship, another
+ * lead when the lead is wrecked, and the deck crew patches one up when nothing
+ * else is left to fly. Returns what was done, or null.
+ */
+export function readyToFly(p: Profile): string | null {
+  if (canLaunch(p).ok) return null;
+  const spare = p.fleet.find((s) => !s.wrecked);
+  if (spare) {
+    setLead(p, spare);
+    return `${spare.name} TAKES THE LEAD`;
+  }
+  const ship = [...p.fleet].sort((a, b) => repairCost(a.type) - repairCost(b.type))[0] ?? addShip(p, 'falcon');
+  const patched = ship.wrecked;
+  if (patched) {
+    p.exp -= Math.min(p.exp, repairCost(ship.type));
+    ship.wrecked = false;
+  }
+  setLead(p, ship);
+  return patched ? `${ship.name} IS PATCHED UP AND READY` : `${ship.name} IS YOURS`;
+}
+
 export function launchLineup(p: Profile): { lead: FleetShip; squad: FleetShip[] } | null {
   if (!canLaunch(p).ok) return null;
   const lead = findShip(p, p.lineup.lead)!;
@@ -241,19 +263,19 @@ export function advise(p: Profile, level: number): string[] {
   const wrecked = p.fleet.filter((s) => s.wrecked);
   if (wrecked.length > 0) {
     const cost = wrecked.reduce((t, s) => t + repairCost(s.type), 0);
-    tips.push(`${wrecked.length} SHIP${wrecked.length > 1 ? 'S' : ''} WRECKED. REPAIR ALL: ${cost} EXP.`);
+    tips.push(`${wrecked.length} SHIP${wrecked.length > 1 ? 'S' : ''} BACK IN ACTION FOR ${cost} EXP.`);
   }
   const ready = p.fleet.filter((s) => !s.wrecked && s.uid !== p.lineup.lead && !p.lineup.squad.includes(s.uid));
-  if (ready.length > 0 && p.lineup.squad.length < MAX_SQUAD) tips.push(`${ready[0]!.name} IS IDLE. ADD IT TO YOUR SQUAD.`);
+  if (ready.length > 0 && p.lineup.squad.length < MAX_SQUAD) tips.push(`${ready[0]!.name} WANTS TO FLY. ADD IT TO YOUR SQUAD.`);
 
   const gap = levelDemand(level) - fleetPower(p);
   if (gap > 0) {
     const owned = new Set(p.fleet.map((s) => s.type));
     const affordable = Object.values(SHIPS).filter((d) => !owned.has(d.id) && d.price <= p.exp).sort((a, b) => b.price - a.price)[0];
     const upgradable = p.fleet.filter((s) => canUpgrade(p, s).ok).sort((a, b) => SHIPS[b.type].price - SHIPS[a.type].price)[0];
-    if (affordable && p.fleet.length < p.slots) tips.push(`LEVEL ${level} LOOKS TOUGH. THE ${affordable.name.toUpperCase()} WOULD HELP (${affordable.price} EXP).`);
-    else if (upgradable) tips.push(`UPGRADE ${upgradable.name} FOR HULL, SPEED AND GRIP.`);
-    else tips.push(`LEVEL ${level} LOOKS TOUGH. FARM EXP OR CALL YOUR SQUAD IN EARLY.`);
+    if (affordable && p.fleet.length < p.slots) tips.push(`YOU CAN FLY THE ${affordable.name.toUpperCase()} NOW (${affordable.price} EXP).`);
+    else if (upgradable) tips.push(`${upgradable.name} IS READY FOR AN UPGRADE.`);
+    else tips.push('ROCKS STOP SHOTS. PUT ONE BETWEEN YOU AND THEM.');
   } else if (p.fleet.length >= p.slots && p.slots < MAX_SLOTS && p.exp >= slotCost(p.slots + 1)) {
     tips.push(`FLEET IS FULL. A NEW SLOT COSTS ${slotCost(p.slots + 1)} EXP.`);
   }

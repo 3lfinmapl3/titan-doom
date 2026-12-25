@@ -25,6 +25,7 @@ import { SHIP_ORDER, SHIPS, type ShipId } from '../config/ships';
 import { LOADOUT_SIZE, SHIP_SPECIALS } from '../config/specials';
 import { isSkillRecord, newSkillRecord, repairSkillRecord, upgradeSkillRecord, type SkillRecord } from '../sim/director/SkillRecord';
 import { DONE, FIRST_STEP, STEP_IDS } from '../tutorial/steps';
+import { orderById, ORDERS, ORDERS_OFFERED } from '../config/orders';
 import { isPilotId, isPilotName, newPilot, newRecord, type Pilot, type ServiceRecord } from './pilot';
 import { SaveStore, type KeyValueStorage } from './SaveStore';
 
@@ -102,8 +103,10 @@ export interface Profile {
   supply: PowerUpKind[];
   specials: Record<ShipId, SpecialKit>;
   skill: SkillRecord;
-  /** Recruit tutorial: current step id (see tutorial/steps.ts), and whether the squad lesson is done. */
-  tutorial: { step: string; squadLesson: boolean };
+  /** Recruit tutorial: current step id (see tutorial/steps.ts), whether the squad lesson is done, and the screen tips already given. */
+  tutorial: { step: string; squadLesson: boolean; tips: string[] };
+  /** Three orders to pick from for the next run (config/orders.ts), and the one picked. */
+  orders: { offer: string[]; pick: string };
   story: StoryProgress;
 }
 
@@ -112,6 +115,12 @@ export const PROFILE_VERSION = 10;
 const BERSERK_REFUND = 12;
 export const MAX_SQUAD = 4;
 const MAX_MISSIONS = 1000;
+
+/** The first three on the list: a new pilot meets the debris first. */
+const firstOrders = (): Profile['orders'] => {
+  const offer = ['rocks', 'chain', 'kills'].filter(orderById).concat(ORDERS.map((o) => o.id)).slice(0, ORDERS_OFFERED);
+  return { offer, pick: offer[0]! };
+};
 
 const POWERUP_KINDS = Object.keys(POWERUPS) as PowerUpKind[];
 const emptyStock = (): Record<PowerUpKind, number> =>
@@ -142,7 +151,8 @@ export const defaultProfile = (): Profile => ({
   supply: [],
   specials: emptySpecials(),
   skill: newSkillRecord(),
-  tutorial: { step: FIRST_STEP, squadLesson: false },
+  tutorial: { step: FIRST_STEP, squadLesson: false, tips: [] },
+  orders: firstOrders(),
   story: { completed: 0, openingSeen: false, look: 'painted' },
 });
 
@@ -157,6 +167,9 @@ export const isNewcomer = (p: Profile): boolean =>
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isInt = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 50 && v.every((x) => typeof x === 'string');
+const isOrders = (v: unknown): v is Profile['orders'] =>
+  isObject(v) && isTexts(v.offer) && v.offer.length === ORDERS_OFFERED && v.offer.every((id) => !!orderById(id)) && typeof v.pick === 'string' && v.offer.includes(v.pick);
 const isShip = (v: unknown): v is ShipId => typeof v === 'string' && (SHIP_ORDER as readonly string[]).includes(v);
 const isPowerUp = (v: unknown): v is PowerUpKind => typeof v === 'string' && (POWERUP_KINDS as string[]).includes(v);
 
@@ -214,7 +227,7 @@ export function isProfile(data: unknown): data is Profile {
     isSpecials(data.specials) &&
     isSkillRecord(data.skill) &&
     isObject(data.tutorial) && typeof data.tutorial.step === 'string' && STEP_IDS.includes(data.tutorial.step) &&
-    typeof data.tutorial.squadLesson === 'boolean' &&
+    typeof data.tutorial.squadLesson === 'boolean' && isTexts(data.tutorial.tips) && isOrders(data.orders) &&
     isObject(data.story) && isInt(data.story.completed, 0, MAX_MISSIONS) && typeof data.story.openingSeen === 'boolean' &&
     (data.story.look === 'pixel' || data.story.look === 'painted')
   );
@@ -249,7 +262,7 @@ function migrateOlder(from: number, data: Record<string, unknown>): unknown {
   if (from === 3 || from === 4) {
     const settings = isObject(data.settings) ? { ...data.settings, closeView: false, soundtrack: 'recordings', menuSong: 'mix' } : null;
     // v3 -> v4: everyone goes through the new recruit tutorial once.
-    const tutorial = from === 3 ? { step: FIRST_STEP, squadLesson: false } : data.tutorial;
+    const tutorial = from === 3 ? { step: FIRST_STEP, squadLesson: false, tips: [] } : data.tutorial;
     return { ...data, settings, tutorial, skill: upgradeSkillRecord(data.skill) ?? newSkillRecord() };
   }
   const p = defaultProfile();
@@ -349,7 +362,8 @@ export function repairProfile(data: unknown): Profile {
   const t = isObject(data.tutorial) ? data.tutorial : {};
   // A step that no longer exists: whoever owns a ship has been through it.
   const step = typeof t.step === 'string' && STEP_IDS.includes(t.step) ? t.step : p.fleet.length > 0 ? DONE : FIRST_STEP;
-  p.tutorial = { step, squadLesson: t.squadLesson === true };
+  p.tutorial = { step, squadLesson: t.squadLesson === true, tips: list(t.tips).filter((x): x is string => typeof x === 'string').slice(0, 20) };
+  if (isOrders(data.orders)) p.orders = { offer: [...data.orders.offer], pick: data.orders.pick };
   if (isObject(data.story)) p.story = { completed: int(data.story.completed, 0, MAX_MISSIONS, 0), openingSeen: data.story.openingSeen === true, look: data.story.look === 'pixel' ? 'pixel' : 'painted' };
   return p;
 }

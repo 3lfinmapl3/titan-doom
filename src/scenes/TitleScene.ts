@@ -1,6 +1,6 @@
 /**
  * Studio title card and asset loading. On plain black, the Elfinmaple logo
- * fades in with PRESENTS beneath it and stays, breathing slowly, for as long
+ * fades in with PRESENTS beneath it and stays, quite still, for as long
  * as the rest of the game takes to load. Then it fades out slowly and the
  * game's own title follows. A tap
  * skips the wait (but never the loading). Browsers keep sound off until the
@@ -41,14 +41,13 @@ export class TitleScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const cx = width / 2;
     this.cameras.main.setBackgroundColor('#000000');
-    const logo = this.add.image(cx, height / 2 - 70, TEX.studioLogo).setAlpha(0).setScale(0.95);
+    const logo = this.add.image(cx, height / 2 - 70, TEX.studioLogo).setAlpha(0);
     const presents = this.add.text(cx, height / 2 + 120, 'P R E S E N T S', {
       fontFamily: FONT, fontSize: '30px', color: '#c9d3de',
     }).setOrigin(0.5).setAlpha(0);
     this.prompt = this.add.text(cx, height / 2 + 190, 'TAP TO CONTINUE', { fontFamily: FONT, fontSize: '22px', color: '#8fa0b3' }).setOrigin(0.5).setAlpha(0);
 
     this.tweens.add({ targets: logo, alpha: 1, duration: FADE_IN, ease: 'Sine.easeInOut', onStart: () => studioChime() });
-    this.tweens.add({ targets: logo, scale: 1, duration: 3200, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 });
     this.tweens.add({ targets: presents, alpha: 1, duration: 700, delay: FADE_IN * 0.6 });
     this.time.delayedCall(FADE_IN + HOLD, () => {
       this.held = true;

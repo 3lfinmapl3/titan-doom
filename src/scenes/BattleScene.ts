@@ -15,6 +15,7 @@ import { BattleAudio } from '../audio/BattleAudio';
 import { InputHub } from '../input/InputHub';
 import { KeyboardControls } from '../input/KeyboardControls';
 import { launchLineup, removeShip, shipDefFor } from '../meta/fleet';
+import { factsOf, settleOrder } from '../meta/orders';
 import { addToRecord } from '../platform/pilot';
 import type { Profile } from '../platform/profile';
 import type { SaveStore } from '../platform/SaveStore';
@@ -23,6 +24,7 @@ import { CameraDirector } from '../render/CameraDirector';
 import { EffectsRenderer } from '../render/EffectsRenderer';
 import { BATTLE_BACKGROUNDS } from '../render/textures';
 import { SpaceDust } from '../render/SpaceDust';
+import { HazardRenderer } from '../render/HazardRenderer';
 import { WorldRenderer } from '../render/WorldRenderer';
 import { createShip, loadSpecials } from '../sim/factory';
 import { DONE, TRAINING_STEP } from '../tutorial/steps';
@@ -36,12 +38,15 @@ export interface BattleData {
   store: SaveStore<Profile>;
   profile: Profile;
   mode: RunMode;
+  /** Launched from the hangar, without the doors. */
+  flyIn?: boolean;
 }
 
 export class BattleScene extends Phaser.Scene {
   private world!: World;
   private session!: BattleSession;
   private worldRenderer!: WorldRenderer;
+  private hazards!: HazardRenderer;
   private effects!: EffectsRenderer;
   private backdrop!: Backdrop;
   private dust!: SpaceDust;
@@ -84,6 +89,7 @@ export class BattleScene extends Phaser.Scene {
       supply: p.supply,
       endless,
       training,
+      hazards: true,
     });
     // Packed power-ups now belong to this battle; whatever is left goes back on save.
     p.supply = [];
@@ -93,6 +99,7 @@ export class BattleScene extends Phaser.Scene {
     this.backdrop = new Backdrop(this, (this.world.level.number - 1) % BATTLE_BACKGROUNDS);
     this.dust = new SpaceDust(this);
     this.worldRenderer = new WorldRenderer(this, this.world);
+    this.hazards = new HazardRenderer(this, this.world);
     this.effects = new EffectsRenderer(this, this.world, p.settings);
 
     const cam = this.cameras.main;
@@ -108,6 +115,8 @@ export class BattleScene extends Phaser.Scene {
       store: data.store,
       mode: data.mode,
       paused: false,
+      flyIn: data.flyIn ?? false,
+      order: null,
       setPaused: (paused) => this.setPaused(paused),
       restart: () => this.restartBattle(),
       leave: (to) => this.leave(to),
@@ -143,6 +152,8 @@ export class BattleScene extends Phaser.Scene {
       this.feel.destroy();
       this.sound_.destroy();
     });
+    // A restart comes back through the doors.
+    data.flyIn = false;
     this.scene.launch('hud', this.session);
   }
 
@@ -156,6 +167,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.feel.update(realDt, paused);
     this.worldRenderer.render();
+    this.hazards.render(paused ? 0 : realDt * this.feel.timeScale);
     this.effects.update(realDt);
     this.backdrop.update(this.cameras.main);
     this.dust.update(this.cameras.main, realDt);
@@ -185,6 +197,7 @@ export class BattleScene extends Phaser.Scene {
     }
     p.exp += Math.max(0, Math.round(w.stats.expEarned));
     if (!w.training) {
+      this.session.order = settleOrder(p, factsOf(w), cleared, w.rng);
       addToRecord(p.record, {
         outcome: cleared ? 'cleared' : 'failed', kills: w.stats.kills, bestChain: w.stats.bestMultiKill,
         shipsLost: w.stats.shipsLost, seconds: w.time - w.stats.startTime,

@@ -135,6 +135,6 @@ describe('fleet', () => {
     expect(advise(p, 1)[0]).toContain('STORE');
     buyShip(p, 'falcon');
     p.fleet[0]!.wrecked = true;
-    expect(advise(p, 1)[0]).toContain('WRECKED');
+    expect(advise(p, 1)[0]).toContain('BACK IN ACTION');
   });
 });

@@ -1,29 +1,44 @@
 /**
- * Main menu over the animated hangar: Story, Campaign, Endless, Store, How to Play,
- * Settings, Credits, Exit. Campaign and Endless go through Fleet (lineup). A
- * brand-new pilot sees only Story, Settings, Credits and Exit until the first
- * mission is done; that is also where they are asked for a name.
+ * Main menu: the pilot's ship on the hangar floor, engines idling, and one big
+ * LAUNCH. One tap starts the campaign with the last lineup; everything else is
+ * smaller and out of the way. Above LAUNCH: what waits out there, the nearest
+ * thing worth having, and three orders to pick one from.
+ *
+ * For a brand-new pilot LAUNCH starts the story, and there is nothing to read.
  */
 import Phaser from 'phaser';
 import { COLORS } from '../config/display';
 import { music } from '../audio/Music';
+import { samples } from '../audio/Samples';
+import { launch as launchSound } from '../audio/sounds';
+import { SHIPS } from '../config/ships';
+import { findShip, readyToFly } from '../meta/fleet';
+import { ahead, closestGoal } from '../meta/goals';
+import { pickOrder } from '../meta/orders';
 import { host } from '../platform/host';
 import { callsign, cleanName, defaultCallsign } from '../platform/pilot';
 import { isNewcomer } from '../platform/profile';
+import { TEX } from '../render/textures';
+import { ACTS, actTitle } from '../story/acts';
 import { GlitchTitle } from '../ui/GlitchTitle';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
+import { HangarShip } from '../ui/HangarShip';
 import { MetalButton } from '../ui/MetalButton';
 import { MenuTutor } from '../tutorial/MenuTutor';
 import { rankLine, StatsPanel } from '../ui/StatsPanel';
+import { OrderPicker, ORDERS_HEIGHT } from '../ui/OrderPicker';
 import { RenameOverlay } from '../ui/RenameOverlay';
 import { goTo, openDoors, restartOnResize, text, type MenuData } from '../ui/screen';
 
 /** First arrival after the title reveal: the menu rises slowly out of black. */
 const FADE_IN = 3000;
 const SONG_SWELL_SECONDS = 4;
+/** Nothing else on the screen comes close to it. */
+const LAUNCH = { width: 640, height: 168 } as const;
 
 export class MenuScene extends Phaser.Scene {
   private backdrop!: HangarBackdrop;
+  private ship!: HangarShip;
   private stats: StatsPanel | null = null;
 
   constructor() {
@@ -53,26 +68,9 @@ export class MenuScene extends Phaser.Scene {
       ],
     });
 
-    const x = width * 0.07 + 200;
-    let y = height * (newcomer ? 0.42 : 0.33);
-    const gap = newcomer ? 100 : 82;
-    const item = (label: string, onClick: () => void, accent = 0x38e8ff) => {
-      new MetalButton(this, x, y, label, onClick, { width: 400, height: 70, fontSize: 28, accent });
-      y += gap;
-    };
-    item('STORY', () => this.playStory(data), 0xffc21a);
-    if (!newcomer) {
-      item('CAMPAIGN', () => goTo(this, 'fleet', { ...data, mode: 'campaign' }), 0xff9a3c);
-      item('ENDLESS', () => goTo(this, 'fleet', { ...data, mode: 'endless' }), 0xff5466);
-      item('STORE', () => goTo(this, 'store', data), 0x3dffc5);
-      item('HOW TO PLAY', () => goTo(this, 'info', { ...data, page: 'howto' }));
-    }
-    item('SETTINGS', () => goTo(this, 'settings', data));
-    item('CREDITS', () => goTo(this, 'info', { ...data, page: 'credits' }));
-    if (host()) item('EXIT', () => host()?.exit(), 0x44556a);
-
-    if (newcomer) text(this, width - 40, height - 50, `PILOT ID  ${p.pilot.id}`, 18, COLORS.uiDim).setOrigin(1, 0.5);
-    text(this, 40, height - 50, 'v0.15 TEST  ·  ELFINMAPLE ENTERTAINMENT', 18, COLORS.uiDim).setOrigin(0, 0.5);
+    this.buildLaunch(data, newcomer);
+    this.buildSide(data, newcomer);
+    text(this, 40, height - 24, 'v0.16 TEST  ·  ELFINMAPLE ENTERTAINMENT', 15, COLORS.uiDim).setOrigin(0, 0.5);
 
     if (reveal) {
       this.input.enabled = false;
@@ -96,6 +94,72 @@ export class MenuScene extends Phaser.Scene {
 
   override update(time: number, delta: number): void {
     this.backdrop.update(time, delta / 1000);
+    this.ship.update(time);
+  }
+
+  /** The ship, LAUNCH, and the reasons to press it. */
+  private buildLaunch(data: MenuData, newcomer: boolean): void {
+    const { width, height } = this.scale;
+    const p = data.profile;
+    const lead = findShip(p, p.lineup.lead);
+    const type = lead?.type ?? 'falcon';
+    this.ship = new HangarShip(this, width * 0.47, height * 0.7, type, lead?.tier ?? 0, SHIPS[type].color);
+
+    const w = LAUNCH.width;
+    const x = width - w / 2 - 50;
+    const y = height - LAUNCH.height / 2 - 44;
+    const top = y - LAUNCH.height / 2;
+    const left = x - w / 2;
+    // Dark glass behind the lines: the hangar is a busy place to read in front of.
+    const h = newcomer ? 60 : ORDERS_HEIGHT + 124;
+    this.add.rectangle(left - 16, top - h, w + 32, h + LAUNCH.height + 14, 0x04060d, 0.62).setOrigin(0);
+    const glow = this.add.image(x, y, TEX.glow).setTint(0xffc21a).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(w * 1.5, LAUNCH.height * 2.3).setAlpha(0.22);
+    this.tweens.add({ targets: glow, alpha: 0.42, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    new MetalButton(this, x, y, 'LAUNCH', () => (newcomer ? this.playStory(data) : this.launch(data)), { ...LAUNCH, fontSize: 76, accent: 0xffc21a, sound: launchSound });
+
+    if (newcomer) {
+      text(this, left + 8, top - 30, actTitle(ACTS[0]!), 30, COLORS.comm).setOrigin(0, 0.5);
+      return;
+    }
+    text(this, left + 8, top - 70, ahead(p), 34, COLORS.warn).setOrigin(0, 0.5);
+    text(this, left + 8, top - 28, closestGoal(p) ?? `GOOD HUNTING, ${callsign(p.pilot)}`, 22, COLORS.comm).setOrigin(0, 0.5);
+    new OrderPicker(this, left, top - 106 - ORDERS_HEIGHT, w, p.orders.offer, p.orders.pick, (id) => {
+      pickOrder(p, id);
+      data.store.save(p);
+    });
+  }
+
+  private buildSide(data: MenuData, newcomer: boolean): void {
+    const { width, height } = this.scale;
+    const x = width * 0.07 + 165;
+    let y = height * 0.36;
+    const item = (label: string, onClick: () => void, accent: number) => {
+      new MetalButton(this, x, y, label, onClick, { width: 330, height: 74, fontSize: 27, accent });
+      y += 90;
+    };
+    if (!newcomer) {
+      item('FLEET', () => goTo(this, 'fleet', { ...data, mode: 'campaign' }), 0x38e8ff);
+      item('STORE', () => goTo(this, 'store', data), 0x3dffc5);
+      item('ENDLESS', () => goTo(this, 'fleet', { ...data, mode: 'endless' }), 0xff5466);
+      item('STORY', () => this.playStory(data), 0xff9a3c);
+    }
+    // The rest is there when it is needed.
+    const small: [string, () => void][] = [
+      ['SETTINGS', () => goTo(this, 'settings', data)],
+      ['HOW TO PLAY', () => goTo(this, 'info', { ...data, page: 'howto' })],
+      ['CREDITS', () => goTo(this, 'info', { ...data, page: 'credits' })],
+    ];
+    if (host()) small.push(['EXIT', () => host()?.exit()]);
+    small.forEach(([label, onClick], i) => new MetalButton(this, 40 + 95 + i * 202, height - 84, label, onClick, { width: 190, height: 56, fontSize: 18, accent: 0x44556a }));
+  }
+
+  /** Straight from the hangar floor into the campaign, no doors in between. */
+  private launch({ store, profile }: MenuData): void {
+    this.input.enabled = false;
+    readyToFly(profile);
+    store.save(profile);
+    samples.fadeStage();
+    this.ship.launch(() => this.scene.start('battle', { store, profile, mode: 'campaign', flyIn: true }));
   }
 
   /** No blast doors here: the menu sinks into the dark the story opens on. */

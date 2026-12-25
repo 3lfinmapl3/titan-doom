@@ -1,10 +1,12 @@
 /**
- * Radio comm panel: messages type out letter by letter like a ship's comms
+ * The comms panel (the painted radio console): messages type out letter by letter like a ship's comms
  * display, framed by the painted comms console. Slides out of view after
  * IDLE_HIDE seconds with nothing new.
  */
 import Phaser from 'phaser';
 import { COLORS, FONT } from '../config/display';
+import { speak } from '../audio/sounds';
+import type { Voice } from '../story/cast';
 import { TEX } from '../render/textures';
 
 const CHARS_PER_SECOND = 38;
@@ -33,7 +35,8 @@ export class CommPanel {
   private x = 0;
   private y = 0;
 
-  constructor(private readonly scene: Phaser.Scene, depth: number) {
+  /** `voice`: the sound of its text typing out; silent without one (battles are loud enough). */
+  constructor(private readonly scene: Phaser.Scene, depth: number, private readonly voice: Voice | null = null) {
     this.frame = scene.add.graphics();
     const art = scene.add.image(0, 0, TEX.commPanel).setDisplaySize(WIDTH, HEIGHT);
     this.label = scene.add.text(WIN_CX - WIN_W / 2 + 46, WIN_CY, '', {
@@ -54,6 +57,14 @@ export class CommPanel {
     this.queue.push({ text, alert });
     // Drop stale messages if they pile up.
     if (this.queue.length > 3) this.queue.shift();
+  }
+
+  /** Slides out of view now instead of after a while. */
+  dismiss(): void {
+    this.queue = [];
+    this.current = '';
+    this.shown = 0;
+    if (this.visible) this.hide();
   }
 
   /** Keeps `text` on screen, with running dots, until called with null. Everything else waits. */
@@ -77,7 +88,9 @@ export class CommPanel {
   update(dt: number): void {
     this.clock += dt;
     if (this.shown < this.current.length) {
+      const from = Math.floor(this.shown);
       this.shown = Math.min(this.current.length, this.shown + CHARS_PER_SECOND * dt);
+      if (this.voice) for (let i = from; i < Math.floor(this.shown); i++) speak(this.voice, this.current, i);
       this.label.setText(this.current.slice(0, Math.floor(this.shown)) + (Math.floor(this.shown * 2) % 2 ? '_' : ''));
       this.idle = 0;
       return;

@@ -11,8 +11,8 @@
  */
 import { clamp, lerp } from '../core/math';
 import { scoreComponents } from '../sim/director/performance';
+import type { HazardField } from '../sim/hazards/HazardField';
 import type { World } from '../sim/World';
-import type { DebrisField } from './DebrisField';
 
 /** Each 0..1; null when there was nothing to judge. */
 export interface Judgement {
@@ -59,7 +59,7 @@ export class PilotMonitor {
   private startedAt = 0;
   private from = { bumps: 0, tripped: 0, cleared: 0, fired: 0, hit: 0 };
 
-  constructor(private readonly world: World, private readonly field: DebrisField) {}
+  constructor(private readonly world: World, private readonly field: HazardField) {}
 
   /** Starts judging a stretch of flying, or a fight against `enemyHull` points of hull. */
   begin(enemies = 0, enemyHull = 0): void {
@@ -114,7 +114,7 @@ export class PilotMonitor {
     const fired = world.stats.shotsFired - from.fired;
     const fought = this.enemyHull > 0;
     return {
-      steering: field.wrecks.length + mines > 0
+      steering: field.rocks.length + mines > 0
         ? clamp(1 - ((field.bumps - from.bumps) / flown) * 5 - (mines > 0 ? ((field.tripped - from.tripped) / mines) * 0.6 : 0), 0, 1)
         : null,
       evasion: seg.hitsTaken + seg.nearMisses >= 3 ? parts.evasion : null,

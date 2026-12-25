@@ -1,7 +1,7 @@
 /** The player's cadet: a helmeted 96x96 bust for the comms panel. The face stays hidden, so it can be anyone. */
-import { BUST } from './hoffman';
 import { pixels, type MakeGrid, type PixelGrid, type Ramp } from './PixelGrid';
 
+const BUST = 96;
 const SHELL: Ramp = [0x1a2029, 0x36404d, 0x5b6876, 0x8d9aa6, 0xc3cdd4, 0xf0f5f7];
 const SUIT: Ramp = [0x0a0f17, 0x141d2a, 0x22303f, 0x354759, 0x51677a];
 const VISOR: Ramp = [0x04141d, 0x083246, 0x0f5d76, 0x239db0, 0x7fe9ff, 0xe8ffff];

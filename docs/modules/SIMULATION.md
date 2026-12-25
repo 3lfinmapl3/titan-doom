@@ -25,6 +25,8 @@ runs each system once in order:
 | 14 | Director | Threat Director 10 s pressure loop and flee/kite tracking |
 | 15 | Cleanup | Drop dead entities last, so every system saw them this step |
 
+Debris and traps run between these when the World has `hazards` on: [HAZARDS.md](HAZARDS.md).
+
 Related module docs: [SQUAD.md](SQUAD.md), [WEAPONS.md](WEAPONS.md),
 [SPAWNING.md](SPAWNING.md), [../THREAT_DIRECTOR.md](../THREAT_DIRECTOR.md).
 

@@ -4,11 +4,27 @@
 |---|---|
 | `TitleScene` | The studio logo, which stays until the game has loaded and then fades out slowly. In a browser it ends on TAP TO CONTINUE, because sound needs a tap. |
 | `TitleRevealScene` | Once per start (and after a reset): the Alien Tech crystal lights up on black, tears over into TITAN DOOM, and the menu rises out of black with its music. Tap skips. |
-| `MenuScene` | Animated hangar main menu: Story, Campaign, Endless, Store, How to Play, Settings, Credits, Exit (Exit only inside the Android app). A brand-new pilot sees only Story, Settings, Credits and Exit until the first mission is done. |
-| `FleetScene` | Lineup before every run: card carousel (swipe or arrows; tap to flip to upgrades), set lead / squad, repair, rename, sell, slots, supply pack, specials of the selected ship, advisor, LAUNCH. |
+| `MenuScene` | The pilot's ship on the hangar floor and one big LAUNCH, which starts the campaign with the last lineup. Smaller: Fleet, Store, Endless, Story. Smallest: Settings, How to Play, Credits, Exit (Exit only inside the Android app). For a brand-new pilot LAUNCH starts the story, and the middle group is hidden. |
+| `FleetScene` | The lineup, whenever the player wants to change it: card carousel (swipe or arrows; tap to flip to upgrades), set lead / squad, repair, rename, sell, slots, supply pack, specials of the selected ship, advisor, LAUNCH. |
 | `StoreScene` | Tabs: Ships, Power-ups. Each ship card opens that ship's specials hologram. |
 | `SettingsScene` | Three columns: gameplay (difficulty, emergency calls, kill cam, hit-stop, shake, battle view), audio (volumes, menu song), pilot (name, ID, service record, change name, replay tutorial, reset). |
 | `InfoScene` | How to Play and Credits (`ui/creditsRoll.ts`). |
+
+## Getting into the next battle
+The menu is built so that playing is the easiest thing to do.
+- **LAUNCH always launches.** `readyToFly()` (`meta/fleet.ts`) picks another lead, or patches
+  a ship up for whatever EXP there is, when the lead can't fly.
+- **No doors.** The engines light, the ship flies out of the bay (`ui/HangarShip.ts`) and the
+  battle opens out of the same light (`flyIn`).
+- **A reason to go.** Above LAUNCH: what waits in the next level, and the nearest ship or
+  upgrade (`meta/goals.ts`). Both are always true.
+- **Orders.** Three small goals, one picked (`config/orders.ts`, `meta/orders.ts`,
+  `ui/OrderPicker.ts`). A finished order pays EXP and new ones are dealt; an unfinished one
+  stays. Nothing is ever taken away.
+- **After a run** the results show its best moment, the order and the next goal. ADVANCE or
+  AGAIN is the big button, and REPAIR shows only when something is broken.
+
+No timers, daily streaks or random rewards for sale, and no text that scolds.
 
 ## Shared pieces
 - `ui/MetalButton.ts`: the standard button, painted plate plus a coloured light
@@ -17,8 +33,12 @@
   Never put a MetalButton on a hologram. `holoOpen` and `holoCollapse` are how
   every hologram appears and goes away (flicker, collapse into a line, gone).
 - `ui/SpecialsPanel.ts`: see [SPECIALS.md](SPECIALS.md).
-- `ui/CommPanel.ts`: carries only squad arrivals and departures, incoming waves
-  and bosses, and RECONNECTING while out of comms range (`hold`).
+- `ui/CommPanel.ts`: the painted radio panel. Carries squad arrivals and departures, incoming
+  waves and bosses, and RECONNECTING while out of comms range (`hold`). In story missions it
+  carries the ship's own messages (Reconnecting, Connected, warnings).
+- `ui/CallPanel.ts`, `ui/SuitPortrait.ts`: the holographic panel for story calls, and the
+  helmeted portrait on it, whose visor light shows the mood.
+- `ui/ActTitle.ts`: the act's name before its first scene, dissolving into it.
 - `ui/GlitchTitle.ts`: the neon title (menu, credits). Dips now and then; a
   touch turns it into the crystal and back, never changing colour.
 - `ui/GlitchMorph.ts`: that change, in torn bands. Also used by the title reveal.

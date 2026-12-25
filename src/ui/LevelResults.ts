@@ -6,6 +6,8 @@
 import type Phaser from 'phaser';
 import { COLORS } from '../config/display';
 import { SCORE_WEIGHTS, type SkillPart } from '../config/ranks';
+import { bestMoment, closestGoal } from '../meta/goals';
+import type { OrderState } from '../meta/orders';
 import type { Profile } from '../platform/profile';
 import { rankInfo, requirements, taskStatus } from '../sim/director/rank';
 import type { World } from '../sim/World';
@@ -20,6 +22,8 @@ export interface ResultsButton {
   onClick: () => void;
   /** Sound for the press, in place of the normal click. */
   sound?: () => void;
+  /** The one most players want: bigger than the rest. */
+  primary?: boolean;
 }
 
 export interface ResultsOptions {
@@ -28,9 +32,13 @@ export interface ResultsOptions {
   /** 0..3, or null to leave the stars out. */
   stars: number | null;
   buttons: ResultsButton[];
+  /** How the picked order ended. */
+  order?: OrderState | null;
+  /** A story mission: its own rewards and a medal in place of the rank. */
+  story?: { rewards: Row[]; medal: string; line: string };
 }
 
-type Row = [label: string, value: string, color?: string];
+export type Row = [label: string, value: string, color?: string];
 
 const GOOD = '#7dffb0';
 const BAD = '#ff7a7a';
@@ -53,7 +61,9 @@ export function fillResults(scene: Phaser.Scene, screen: ConsoleDisplay, world: 
   const rules = screen.add(scene.add.graphics());
   rules.lineStyle(2, lineColor, 0.6).lineBetween(left, -310, right, -310);
 
-  groups(world, profile).forEach(([head, rows], i, all) => {
+  highlights(scene, screen, world, profile, o, right);
+
+  groups(world, profile, o.story?.rewards).forEach(([head, rows], i, all) => {
     const gap = 44;
     const w = (right - left - gap * (all.length - 1)) / all.length;
     const x = left + i * (w + gap);
@@ -68,16 +78,42 @@ export function fillResults(scene: Phaser.Scene, screen: ConsoleDisplay, world: 
   });
 
   rules.lineStyle(2, lineColor, 0.35).lineBetween(left, 22, right, 22);
-  if (world.result && !world.endless) standing(scene, screen, world, left, right, accent);
+  if (o.story) storyMedal(scene, screen, o.story, left, accent);
+  else if (world.result && !world.endless) standing(scene, screen, world, left, right, accent);
 
-  const n = o.buttons.length;
-  const bw = Math.min(360, (right - left - 24 * (n - 1)) / n);
-  o.buttons.forEach((b, i) => {
-    screen.add(new MetalButton(scene, (i - (n - 1) / 2) * (bw + 24), 330, b.label, b.onClick, { width: bw, height: 76, fontSize: 23, accent: b.accent, sound: b.sound }));
+  buttons(scene, screen, o.buttons, left, right);
+}
+
+/** Quiet buttons on the left; the main one large, on the right where the thumb is. */
+function buttons(scene: Phaser.Scene, screen: ConsoleDisplay, all: ResultsButton[], left: number, right: number): void {
+  const main = all.find((b) => b.primary);
+  const rest = all.filter((b) => b !== main);
+  if (main) screen.add(new MetalButton(scene, right - 260, 322, main.label, main.onClick, { width: 520, height: 116, fontSize: 44, accent: main.accent, sound: main.sound }));
+  const room = main ? right - 560 - left : right - left;
+  const w = Math.min(330, (room - 18 * (rest.length - 1)) / Math.max(1, rest.length));
+  const from = main ? left : -((w + 18) * rest.length - 18) / 2;
+  rest.forEach((b, i) => {
+    screen.add(new MetalButton(scene, from + w / 2 + i * (w + 18), 336, b.label, b.onClick, { width: w, height: 70, fontSize: 21, accent: b.accent, sound: b.sound }));
   });
 }
 
-function groups(world: World, profile: Profile): [string, Row[]][] {
+/** The best moment of the run, the order, and the next thing worth having. */
+function highlights(scene: Phaser.Scene, screen: ConsoleDisplay, world: World, profile: Profile, o: ResultsOptions, right: number): void {
+  const { order } = o;
+  const best = bestMoment(world.stats);
+  const second = order?.done ? { text: `ORDER DONE   +${order.order.exp} EXP`, color: COLORS.warn } : { text: closestGoal(profile), color: COLORS.comm };
+  const x = right - (o.stars === null ? 0 : 230);
+  if (best) screen.type(text(scene, x, -374, best, 26, COLORS.uiText).setOrigin(1, 0.5));
+  if (second.text) screen.type(text(scene, x, -338, second.text, 21, second.color).setOrigin(1, 0.5));
+}
+
+function storyMedal(scene: Phaser.Scene, screen: ConsoleDisplay, story: NonNullable<ResultsOptions['story']>, left: number, accent: string): void {
+  screen.add(scene.add.image(left + 100, 145, story.medal).setDisplaySize(215, 215));
+  screen.type(text(scene, left + 240, 110, 'FIRST MEDAL', 38, accent).setOrigin(0, 0.5));
+  screen.type(text(scene, left + 240, 165, story.line, 24).setOrigin(0, 0.5));
+}
+
+function groups(world: World, profile: Profile, storyRewards?: Row[]): [string, Row[]][] {
   const s = world.stats;
   const t = world.team;
   const p = world.player;
@@ -88,7 +124,7 @@ function groups(world: World, profile: Profile): [string, Row[]][] {
       ['KILLS', num(s.kills)],
       ['ACCURACY', pct(accuracy)],
       ['BEST CHAIN', num(s.bestMultiKill)],
-      ['WAVES', num(world.wave.number)],
+      storyRewards ? ['KILLS BY DEBRIS', num(s.trapKills)] : ['WAVES', num(world.wave.number)],
       ['TIME', clock(world.time - s.startTime)],
     ]],
     ['SURVIVAL', [
@@ -96,7 +132,7 @@ function groups(world: World, profile: Profile): [string, Row[]][] {
       ['DAMAGE TAKEN', num(s.damageTaken)],
       ['HITS TAKEN', num(s.hitsTaken)],
       ['SHOTS DODGED', num(s.dodges)],
-      ['REVIVES USED', num(s.revivesUsed), s.revivesUsed > 0 ? COLORS.warn : undefined],
+      storyRewards ? ['KNOCKS TAKEN', num(world.hazards.bumps)] : ['REVIVES USED', num(s.revivesUsed), s.revivesUsed > 0 ? COLORS.warn : undefined],
     ]],
   ];
   if (t.squadSize > 0) {
@@ -108,7 +144,7 @@ function groups(world: World, profile: Profile): [string, Row[]][] {
       ['SHIPS LOST', num(lost), lost > 0 ? BAD : undefined],
     ]]);
   }
-  out.push(['REWARDS', [
+  out.push(['REWARDS', storyRewards ?? [
     ['EXP EARNED', `+${num(s.expEarned)}`, GOOD],
     ['ALIEN TECH FOUND', `+${num(s.techEarned)}`, GOOD],
     ['SPENT ON REVIVES', s.techSpent > 0 ? `-${num(s.techSpent)}` : '0', s.techSpent > 0 ? BAD : undefined],

@@ -7,6 +7,7 @@
 import type { AlienId } from '../config/aliens';
 import type { HeavyKind, ShipId, WeaponKind } from '../config/ships';
 import type { SpecialIcon } from '../config/specials';
+import { blip, type Voice } from '../story/cast';
 import { audio } from './AudioEngine';
 import { samples, type PlayOptions, type SampleName } from './Samples';
 
@@ -232,6 +233,20 @@ export const explosion = (radius: number): void =>
     audio.tone(t, { type: 'sine', freq: 110 - big * 40, to: 30, dur: 0.3 + big * 0.4, gain: 0.25 + big * 0.2 });
   });
 
+/** Shots stopped by rock, rock coming apart, and an old gun starting up. */
+export const rockChip = (): void =>
+  play('rock-chip', 0.07, 0.07, (t) => audio.noise(t, { filter: 'bandpass', freq: 1900 + Math.random() * 900, to: 700, q: 2, dur: 0.05, gain: 0.07 }));
+export const rockBreak = (radius: number): void =>
+  play('rock-break', 0.08, 0.4, (t) => {
+    audio.noise(t, { filter: 'lowpass', freq: 2600 - radius * 12, to: 220, dur: 0.34, gain: 0.24 });
+    audio.tone(t, { type: 'triangle', freq: 150 - radius * 0.7, to: 48, dur: 0.26, gain: 0.2 });
+  });
+export const turretWoken = (ours: boolean): void =>
+  play('turret', 0.3, 0.4, (t) => {
+    audio.tone(t, { type: 'square', freq: ours ? 330 : 220, dur: 0.09, gain: 0.05, lowpass: 2200 });
+    audio.tone(t, { type: 'square', freq: ours ? 495 : 165, at: 0.1, dur: 0.18, gain: 0.05, lowpass: 2200 });
+  });
+
 export const berserk = (): void =>
   play('berserk', 0.3, 0.5, (t) => {
     audio.tone(t, { type: 'sawtooth', freq: 160, to: 90, dur: 0.4, gain: 0.18, lowpass: 1200 });
@@ -307,9 +322,16 @@ export const radio = (): void =>
     audio.tone(t, { type: 'square', freq: 1500, dur: 0.04, gain: 0.04, at: 0.07, lowpass: 3000 });
   });
 
-/** Dialogue typing itself out: a low voice for the commander, a brighter one for the pilot. */
-export const typeTick = (low: boolean): void =>
-  play('type', 0.045, 0.05, (t) => audio.tone(t, { type: 'square', freq: low ? 180 + Math.random() * 30 : 330 + Math.random() * 40, dur: 0.035, gain: 0.03, lowpass: 1400 }));
+/** One letter of a line being typed, in the speaker's own voice (story/cast.ts). */
+export function speak(voice: Voice, text: string, index: number): void {
+  const pitch = blip(voice, text, index);
+  if (pitch === null) return;
+  play('type', 0.04, voice.dur + 0.02, (t) => {
+    const { type, dur, gain, lowpass, growl } = voice;
+    audio.tone(t, { type, freq: pitch, to: pitch * 0.94, dur, gain, attack: 0.004, lowpass });
+    if (growl > 0) audio.tone(t, { type: 'square', freq: pitch * 0.503, dur, gain: gain * growl, attack: 0.006, lowpass: lowpass * 0.6 });
+  });
+}
 
 export const killCamWhoosh = (): void =>
   play('killcam', 1, 1, (t) => audio.noise(t, { filter: 'bandpass', freq: 3000, to: 200, q: 1, dur: 0.9, gain: 0.2, attack: 0.05 }));

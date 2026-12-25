@@ -21,7 +21,9 @@ import { samples } from '../audio/Samples';
 import * as sfx from '../audio/sounds';
 import { FireButton } from '../input/FireButton';
 import { VirtualJoystick } from '../input/VirtualJoystick';
-import { findShip, repair } from '../meta/fleet';
+import { findShip, repair, readyToFly } from '../meta/fleet';
+import { factsOf, orderState } from '../meta/orders';
+import { LAUNCH_LIGHT } from '../ui/HangarShip';
 import { CommandMenu } from '../ui/CommandMenu';
 import { CommPanel } from '../ui/CommPanel';
 import { drawHullBar, ReviveIcons, ZoomButton } from '../ui/BattleWidgets';
@@ -53,6 +55,8 @@ export class HudScene extends Phaser.Scene {
   private pointers!: EdgePointers;
   private hull!: Phaser.GameObjects.Graphics;
   private shipLabel!: Phaser.GameObjects.Text;
+  private orderLabel!: Phaser.GameObjects.Text;
+  private orderDone = false;
   private buffLabel!: Phaser.GameObjects.Text;
   private levelLabel!: Phaser.GameObjects.Text;
   private signalText!: Phaser.GameObjects.Text;
@@ -113,6 +117,8 @@ export class HudScene extends Phaser.Scene {
     this.hull = this.add.graphics().setDepth(HUD_DEPTH.panels);
     this.shipLabel = text(24);
     this.buffLabel = text(20, COLORS.warn);
+    this.orderLabel = text(17, COLORS.uiDim);
+    this.orderDone = false;
     this.levelLabel = text(24).setOrigin(1, 0).setAlign('right');
     this.signalText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '64px', color: COLORS.warn, align: 'center' })
       .setOrigin(0.5).setDepth(HUD_DEPTH.overlay).setVisible(false);
@@ -143,7 +149,8 @@ export class HudScene extends Phaser.Scene {
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout();
-    openDoors(this);
+    if (session.flyIn) this.cameras.main.fadeIn(520, ...LAUNCH_LIGHT);
+    else openDoors(this);
     this.startTutor();
   }
 
@@ -153,7 +160,7 @@ export class HudScene extends Phaser.Scene {
     this.tutor = null;
     const t = profile.tutorial;
     const skipAll = () => {
-      profile.tutorial = { step: DONE, squadLesson: true };
+      profile.tutorial = { ...profile.tutorial, step: DONE, squadLesson: true };
       store.save(profile);
     };
     if (world.training) {
@@ -218,7 +225,8 @@ export class HudScene extends Phaser.Scene {
     this.command.layout(width, height);
     this.comm.layout(width);
     this.shipLabel.setPosition(40, 26);
-    this.buffLabel.setPosition(40, 98);
+    this.buffLabel.setPosition(40, 126);
+    this.orderLabel.setPosition(40, 97);
     this.levelLabel.setPosition(width - 120, 26);
     this.pauseBtn.setPosition(width - 60, 52);
     this.zoom.layout(width - 60, 140);
@@ -240,9 +248,23 @@ export class HudScene extends Phaser.Scene {
     this.revives.set(w.training ? 0 : w.revive.freeLeft);
     const buffs = [...w.buffs].map(([kind, secs]) => `${POWERUPS[kind].glyph} ${Math.ceil(secs)}s`).join('   ');
     this.buffLabel.setText(buffs);
+    this.drawOrder();
 
     const totalWaves = w.level.waves + (w.level.boss ? 1 : 0);
     this.levelLabel.setText(`LEVEL ${w.level.number}  ·  WAVE ${Math.min(w.wave.number, totalWaves)}/${totalWaves}`);
+  }
+
+  /** The picked order and how far along it is, in one quiet line under the hull bar. */
+  private drawOrder(): void {
+    const { world, profile } = this.session;
+    if (world.training || world.level.phase === 'complete' || world.outcome !== 'running') return;
+    const state = orderState(profile, factsOf(world), false);
+    if (!state) return;
+    const { order, value, done } = state;
+    const count = order.atClear ? '' : `  ${Math.min(order.target, Math.floor(value))}/${order.target}`;
+    this.orderLabel.setText(`${order.text}${done ? '  DONE' : count}`).setColor(done ? COLORS.comm : COLORS.uiDim);
+    if (done && !this.orderDone) this.toast.show(`ORDER DONE   +${order.exp} EXP`);
+    this.orderDone = done;
   }
 
   // ---------------------------------------------------------------- packed power-ups
@@ -370,7 +392,7 @@ export class HudScene extends Phaser.Scene {
       }, { width: 440, fontSize: 24 }),
     ];
     const warning = world.training
-      ? 'You can fly the training range again from the Fleet.'
+      ? 'You can come back to the range any time from Settings.'
       : world.endless
         ? 'Leaving ends this run.'
         : 'Leaving or restarting now counts as a loss: no rewards, and Alien Tech spent on revives is gone.';
@@ -523,8 +545,8 @@ export class HudScene extends Phaser.Scene {
       buttons: () => [
         { label: 'EXIT TO MENU', accent: 0x44556a, onClick: () => this.exitTo('menu') },
         { label: 'FLEET', accent: 0x38e8ff, onClick: () => this.exitTo('fleet') },
-        this.repairButton(() => this.openResults()),
-        { label: 'ADVANCE', accent: 0xffc21a, sound: sfx.launch, onClick: () => this.advanceFromResults() },
+        ...this.repairButton(() => this.openResults()),
+        { label: 'ADVANCE', primary: true, accent: 0xffc21a, sound: sfx.launch, onClick: () => this.advanceFromResults() },
       ],
     });
   }
@@ -532,20 +554,20 @@ export class HudScene extends Phaser.Scene {
   private showConsole(o: Omit<ResultsOptions, 'buttons'> & { buttons: () => ResultsButton[] }): void {
     this.throughDoors(o.good ? 'results' : 'failed', () => {
       const screen = (this.display = new ConsoleDisplay(this, HUD_DEPTH.overlay, o.good ? 0x2fd6a4 : 0xd6483f));
-      fillResults(this, screen, this.session.world, this.session.profile, { ...o, buttons: o.buttons() });
+      fillResults(this, screen, this.session.world, this.session.profile, { ...o, buttons: o.buttons(), order: this.session.order });
       return () => screen.boot();
     });
   }
 
-  /** Repairs what it can afford, then shows the updated screen. */
-  private repairButton(refresh: () => void): ResultsButton {
+  /** Repairs what it can afford, then shows the updated screen. No button when nothing is broken. */
+  private repairButton(refresh: () => void): ResultsButton[] {
     const wrecked = this.wreckedShips();
+    if (wrecked.length === 0) return [];
     const cost = wrecked.reduce((t, w) => t + w.cost, 0);
-    return {
-      label: wrecked.length ? `REPAIR: ${cost} EXP` : 'FLEET READY',
-      accent: wrecked.length ? 0x3dffc5 : 0x44556a,
+    return [{
+      label: `REPAIR: ${cost} EXP`,
+      accent: 0x3dffc5,
       onClick: () => {
-        if (!wrecked.length) return;
         if (this.quickRepair() === 0) {
           this.toast.show('NOT ENOUGH EXP FOR REPAIRS', false);
           return;
@@ -553,7 +575,7 @@ export class HudScene extends Phaser.Scene {
         sfx.purchase();
         refresh();
       },
-    };
+    }];
   }
 
   /** End of the training range: straight back to the Fleet with the Commander's debrief. */
@@ -573,7 +595,7 @@ export class HudScene extends Phaser.Scene {
         onClick: () => {
           if (profile.tutorial.step === TRAINING_STEP) profile.tutorial.step = nextStep(TRAINING_STEP);
           store.save(profile);
-          this.exitTo('fleet');
+          this.exitTo('menu');
         },
       }],
     });
@@ -610,23 +632,27 @@ export class HudScene extends Phaser.Scene {
 
   private openFailed(): void {
     const { world, profile } = this.session;
+    // Only said when it's true: most of the level was behind them.
+    const close = world.wave.number >= world.level.waves - 1;
     this.showConsole({
-      title: world.endless ? `RUN OVER: ${world.level.number - 1} LEVELS` : 'MISSION FAILED',
+      title: world.endless ? `${world.level.number - 1} LEVELS FLOWN` : `LEVEL ${world.level.number}: ${close ? 'SO CLOSE' : 'ONCE MORE'}`,
       good: false,
       stars: null,
       buttons: () => [
         { label: 'EXIT TO MENU', accent: 0x44556a, onClick: () => this.exitTo('menu') },
         { label: 'FLEET', accent: 0x38e8ff, onClick: () => this.exitTo('fleet') },
-        this.repairButton(() => this.openFailed()),
+        ...this.repairButton(() => this.openFailed()),
         {
-          label: 'RETRY',
+          label: 'AGAIN',
+          primary: true,
           sound: sfx.launch,
-          accent: 0xff7a3c,
-          onClick: () => {
-            const lead = findShip(profile, profile.lineup.lead);
-            if (!lead || lead.wrecked) this.exitTo('fleet');
-            else this.quit(() => this.session.restart());
-          },
+          accent: 0xffc21a,
+          // Always flies: the deck crew sees to it that there is a ship (meta/fleet.ts).
+          onClick: () => this.quit(() => {
+            readyToFly(profile);
+            this.session.store.save(profile);
+            this.session.restart();
+          }),
         },
       ],
     });

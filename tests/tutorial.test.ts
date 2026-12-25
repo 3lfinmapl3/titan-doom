@@ -4,7 +4,7 @@ import { TRAINING_WAVES } from '../src/config/levels';
 import { defaultProfile, isProfile, migrate } from '../src/platform/profile';
 import { newSkillRecord } from '../src/sim/director/SkillRecord';
 import { World } from '../src/sim/World';
-import { DONE, FIRST_STEP, nextStep, STEP_IDS, TRAINING_STEP, TUTORIAL_STEPS } from '../src/tutorial/steps';
+import { DONE, FIRST_STEP, nextStep, tipFor, TRAINING_STEP, TUTORIAL_STEPS } from '../src/tutorial/steps';
 import { run } from './helpers';
 
 const training = () => new World({
@@ -13,24 +13,17 @@ const training = () => new World({
 });
 
 describe('tutorial script', () => {
-  it('walks every step once, through the training range, to done', () => {
-    const seen: string[] = [];
-    let id = FIRST_STEP;
-    while (id !== DONE && seen.length < 100) {
-      seen.push(id);
-      id = nextStep(id);
-    }
-    expect(id).toBe(DONE);
-    expect(new Set(seen).size).toBe(seen.length);
-    expect(seen).toContain(TRAINING_STEP);
-    expect(seen).toHaveLength(TUTORIAL_STEPS.length + 1);
-    expect(STEP_IDS).toContain(DONE);
+  it('asks for one press before the first launch', () => {
+    expect(TUTORIAL_STEPS.map((x) => x.target)).toEqual(['LAUNCH']);
+    expect(nextStep(FIRST_STEP)).toBe(TRAINING_STEP);
+    expect(nextStep(TRAINING_STEP)).toBe(DONE);
+    expect(nextStep(DONE)).toBe(DONE);
   });
 
-  it('visits every main-menu option except Credits', () => {
-    const targets = TUTORIAL_STEPS.filter((s) => s.scene === 'menu').map((s) => s.target).filter(Boolean);
-    expect(targets).toEqual(['SETTINGS', 'HOW TO PLAY', 'STORE', 'CAMPAIGN']);
-    expect(TUTORIAL_STEPS.some((s) => s.scene === 'menu' && /ENDLESS/.test(s.text))).toBe(true);
+  it('gives each screen its tip once', () => {
+    expect(tipFor('store', [])?.id).toBe('tip-store');
+    expect(tipFor('store', ['tip-store'])).toBeUndefined();
+    expect(tipFor('menu', [])).toBeUndefined();
   });
 
   it('v0.7 saves start the tutorial; new pilots start it too', () => {

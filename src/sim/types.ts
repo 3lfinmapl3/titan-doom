@@ -306,6 +306,8 @@ export interface BattleStats {
   hitsTaken: number;
   /** Medics shot down before they healed anything. */
   medicsEarly: number;
+  /** Aliens killed by rocks, mines, pods and the rest of the scenery. */
+  trapKills: number;
   startTime: number;
 }
 

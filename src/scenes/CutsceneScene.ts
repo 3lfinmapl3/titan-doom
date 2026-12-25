@@ -11,6 +11,8 @@ import { PixelTexture, pixelsFrom } from '../render/pixelTexture';
 import { TEX } from '../render/textures';
 import { BOOM_AT, CHASE_BLAST_AT, CHASE_SECONDS, FAILING, REVEAL_SECONDS, SCENE_HEIGHT, SHOT_EVERY } from '../story/OpeningFilm';
 import { OpeningPainter } from '../story/OpeningPainter';
+import { ACTS, actTitle } from '../story/acts';
+import { ACT_TITLE_SECONDS, ActTitle } from '../ui/ActTitle';
 import { goTo, text, type MenuData } from '../ui/screen';
 
 const SKY_HEIGHT = 310;
@@ -18,7 +20,6 @@ const SKY_ASPECT = 2986 / 944;
 
 /** Sounds by scene time. The chase starts at REVEAL_SECONDS. */
 const CUES: readonly { at: number; play: () => void }[] = [
-  { at: 0, play: () => music.play('void') },
   // The unit failing: small bursts, quicker and quicker.
   ...[0, 0.5, 0.9, 1.2, 1.42].map((s, i) => ({ at: BOOM_AT - FAILING + 0.15 + s, play: () => sfx.explosion(40 + i * 25) })),
   {
@@ -52,6 +53,8 @@ export class CutsceneScene extends Phaser.Scene {
   private t = 0;
   private cue = 0;
   private over = false;
+  /** Seconds the act's name is up before the film starts. */
+  private lead = 0;
 
   constructor() {
     super('cutscene');
@@ -62,10 +65,13 @@ export class CutsceneScene extends Phaser.Scene {
     this.t = 0;
     this.cue = 0;
     this.over = false;
+    this.lead = ACT_TITLE_SECONDS;
     this.cameras.main.setBackgroundColor('#000000');
     this.input.enabled = true;
     this.build();
-    music.play(null);
+    music.play('void');
+    // Over the letterbox and the darkness the film opens on, so the name melts into the scene.
+    new ActTitle(this, actTitle(ACTS[0]!), 20, () => undefined);
 
     // Skippable once it has been seen.
     if (data.profile.story.openingSeen) {
@@ -79,7 +85,13 @@ export class CutsceneScene extends Phaser.Scene {
 
   override update(_time: number, deltaMs: number): void {
     if (this.over) return;
-    this.t += Math.min(0.1, deltaMs / 1000);
+    const dt = Math.min(0.1, deltaMs / 1000);
+    if (this.lead > 0) {
+      this.lead -= dt;
+      this.show(0);
+      return;
+    }
+    this.t += dt;
     while (this.cue < CUES.length && this.t >= CUES[this.cue]!.at) CUES[this.cue++]!.play();
     if (this.t >= REVEAL_SECONDS + CHASE_SECONDS) {
       this.finish();

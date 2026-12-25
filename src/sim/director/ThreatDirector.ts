@@ -159,22 +159,7 @@ export class ThreatDirector {
    * levels without one.
    */
   pickBoss(level: number): { id: BossId; tier: number } | null {
-    const r = this.record;
-    if (level < BOSS_FIRST_LEVEL || level - r.lastBossLevel < BOSS_MIN_GAP) return null;
-    const tierOf = (id: BossId) => Math.min(2, r.bossBeats[id] ?? 0);
-    const need = (id: BossId) => BOSSES[id].rating + tierOf(id) * BOSS_TIER_RATING;
-    const ready = BOSS_ORDER.filter((id) => r.rating >= need(id) - 40);
-    if (ready.length > 0) {
-      // Prefer the boss beaten least often, then the toughest of those.
-      ready.sort((a, b) => (r.bossBeats[a] ?? 0) - (r.bossBeats[b] ?? 0) || need(b) - need(a));
-      const id = ready[0]!;
-      return { id, tier: tierOf(id) };
-    }
-    if (level - r.lastBossLevel >= BOSS_MAX_GAP) {
-      const easiest = [...BOSS_ORDER].sort((a, b) => need(a) - need(b))[0]!;
-      return { id: easiest, tier: tierOf(easiest) };
-    }
-    return null;
+    return bossFor(this.record, level);
   }
 
   // ---------------------------------------------------------------- skill loop
@@ -281,4 +266,23 @@ export class ThreatDirector {
     const step = clamp(target - this.pressure, -DIRECTOR.maxStep, DIRECTOR.maxStep);
     this.pressure = clamp(this.pressure + step, m.floor, m.ceiling);
   }
+}
+
+/** The boss a pilot with this record meets on `level`, or null. */
+export function bossFor(r: SkillRecord, level: number): { id: BossId; tier: number } | null {
+  if (level < BOSS_FIRST_LEVEL || level - r.lastBossLevel < BOSS_MIN_GAP) return null;
+  const tierOf = (id: BossId) => Math.min(2, r.bossBeats[id] ?? 0);
+  const need = (id: BossId) => BOSSES[id].rating + tierOf(id) * BOSS_TIER_RATING;
+  const ready = BOSS_ORDER.filter((id) => r.rating >= need(id) - 40);
+  if (ready.length > 0) {
+    // Prefer the boss beaten least often, then the toughest of those.
+    ready.sort((a, b) => (r.bossBeats[a] ?? 0) - (r.bossBeats[b] ?? 0) || need(b) - need(a));
+    const id = ready[0]!;
+    return { id, tier: tierOf(id) };
+  }
+  if (level - r.lastBossLevel >= BOSS_MAX_GAP) {
+    const easiest = [...BOSS_ORDER].sort((a, b) => need(a) - need(b))[0]!;
+    return { id: easiest, tier: tierOf(easiest) };
+  }
+  return null;
 }

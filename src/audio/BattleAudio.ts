@@ -52,6 +52,9 @@ export class BattleAudio {
         if (k > 0 || e.boss) sfx.alienDeath(e.type, e.boss, Math.max(0.3, k));
       }),
       bus.on('explosion', (e) => near(e.x, e.y) > 0 && sfx.explosion(e.radius)),
+      bus.on('rockHit', (e) => near(e.x, e.y) > 0 && sfx.rockChip()),
+      bus.on('rockBroken', (e) => near(e.x, e.y) > 0 && sfx.rockBreak(e.radius)),
+      bus.on('turretWoken', (e) => near(e.x, e.y) > 0 && sfx.turretWoken(e.side === 'hero')),
       bus.on('alienBerserk', () => sfx.berserk()),
       bus.on('shipHit', (e) => sfx.shipHit(e.id === world.player.id)),
       bus.on('shipDestroyed', () => sfx.shipDestroyed()),

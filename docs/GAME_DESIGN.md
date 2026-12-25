@@ -230,9 +230,23 @@ up and down; see [RANKS.md](modules/RANKS.md).
   upgrade, add wingmen, pack power-ups); ADVANCE there returns to the boss.
 - **Bigger ship cards** in Fleet and Store; tapping a Fleet card cycles stats →
   upgrades → close-up view. Store ship art opens the close-up too.
-- **Tutorial** with Commander Vance (see docs/modules/TUTORIAL.md) and a
+- **Tutorial** with Commander Voss (see docs/modules/TUTORIAL.md) and a
   rewritten How to Play.
 - **Audio:** battle, Endless and boss music are now dark minor ostinatos with a
   sub drone and war drums; weapon, pickup and UI sounds lost their arcade chirp.
 - **Backdrops 3 and 4** replaced (the red and black-hole ones hid the ships).
 - **Comm panel** uses the painted console art.
+
+## 16. v0.16 changes (after the first playtest)
+
+Testers said playing felt like a task. The menu and the time between battles were rebuilt
+around one idea: playing is the easiest thing to do. See [modules/MENUS.md](modules/MENUS.md).
+
+- **One big LAUNCH**, no doors on the way in, and Fleet only when the player wants it.
+- **Orders:** three small goals per run, one picked. They only ever add.
+- **Shorter tutorial:** one line before the first launch instead of 22 steps.
+- **Debris and traps everywhere**, different in each territory, working on both sides. See
+  [modules/HAZARDS.md](modules/HAZARDS.md).
+- **Act I pays** the Falcon, 300 EXP and the first medal, and ends on a debrief.
+- **Nobody is human:** every character wears a suit. New names are in [STORY.md](STORY.md).
+- Not used, on purpose: loot boxes, punishing streaks, countdowns.

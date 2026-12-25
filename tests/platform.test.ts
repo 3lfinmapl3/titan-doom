@@ -97,7 +97,7 @@ describe('profile validation and migration', () => {
   it('v4 -> v5: ranks start over, ships and money stay', () => {
     const { rank: _r, ...oldSkill } = newSkillRecord();
     const { closeView: _c, menuSong: _m, soundtrack: _s, ...settings } = defaultProfile().settings;
-    const v4 = { ...withShip(), exp: 500, tech: 9, settings, tutorial: { step: 'done', squadLesson: true },
+    const v4 = { ...withShip(), exp: 500, tech: 9, settings, tutorial: { step: 'done', squadLesson: true, tips: [] },
       skill: { ...oldSkill, rating: 1400, rankIndex: 9, demoteCount: 0, promoProtectLevels: 1 } };
     const p = migrate(4, v4);
     expect(isProfile(p)).toBe(true);
@@ -140,7 +140,7 @@ describe('progress is never thrown away', () => {
     p.nextUid = 4;
     p.lineup.lead = 3;
     p.skill.rank = { ...p.skill.rank, index: 7, peak: 8 };
-    p.tutorial = { step: 'done', squadLesson: true };
+    p.tutorial = { step: 'done', squadLesson: true, tips: [] };
     return p;
   };
   const envelope = (v: number, data: unknown) => JSON.stringify({ v, n: 5, data, sum: checksum('titan-doom/save' + v + JSON.stringify(data)) });

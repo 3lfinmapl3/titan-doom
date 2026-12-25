@@ -1,5 +1,5 @@
 /**
- * Runs the recruit tutorial on the menu screens.
+ * Runs the recruit tutorial on the menu screens, and gives each screen's one tip.
  *
  * Each menu scene calls `MenuTutor.attach(scene, key, data)` at the end of
  * create(). If the current tutorial step belongs to that screen, the screen
@@ -12,7 +12,7 @@ import { MetalButton } from '../ui/MetalButton';
 import { addressed } from '../platform/pilot';
 import type { MenuData } from '../ui/screen';
 import { CommanderPanel } from './CommanderPanel';
-import { DONE, nextStep, stepById, type TutorScene } from './steps';
+import { DONE, nextStep, stepById, tipFor, TIPS, type TutorialStep, type TutorScene } from './steps';
 
 const DEPTH = 900;
 
@@ -27,24 +27,26 @@ export class MenuTutor {
 
   /** Starts the tutorial on this screen if the current step is here. */
   static attach(scene: Phaser.Scene, key: TutorScene, data: MenuData): void {
-    const t = data.profile.tutorial.step;
-    if (t === DONE || stepById(t)?.scene !== key) return;
     const tutor = new MenuTutor(scene, key, data);
+    if (!tutor.step) return;
     // Listen for the target right away, in case it's pressed before the Commander appears.
     tutor.arm();
     // Let the blast doors open first.
     scene.time.delayedCall(750, () => tutor.show());
   }
 
-  private get step() {
-    return stepById(this.data.profile.tutorial.step);
+  /** What there is to say on this screen: the tutorial's step if it is here, else the screen's tip. */
+  private get step(): TutorialStep | undefined {
+    const { step, tips } = this.data.profile.tutorial;
+    const now = stepById(step);
+    return now?.scene === this.key ? now : tipFor(this.key, tips);
   }
 
   /** Finds this step's button and advances the tutorial when it is pressed. */
   private arm(): MetalButton | null {
     if (this.target) return this.target;
     const step = this.step;
-    const target = step?.target && step.scene === this.key ? this.findButton(step.target) : null;
+    const target = step?.target ? this.findButton(step.target) : null;
     if (target) {
       this.target = target;
       target.once(MetalButton.PRESSED, () => this.advance());
@@ -54,12 +56,11 @@ export class MenuTutor {
 
   private show(): void {
     this.clear();
-    if (this.data.profile.tutorial.step === DONE) return;
     const step = this.step;
-    if (!step || step.scene !== this.key) return;
+    if (!step) return;
     const { width, height } = this.scene.scale;
     const target = this.arm();
-    const text = addressed(step.target && !target && step.fallback ? step.fallback : step.text, this.data.profile.pilot);
+    const text = addressed(step.text, this.data.profile.pilot);
     const needsNext = !target;
 
     // Dim and block everything except the target.
@@ -86,7 +87,7 @@ export class MenuTutor {
   /** Turns the whole tutorial off (it can be replayed from Settings). */
   private skip(): void {
     const p = this.data.profile;
-    p.tutorial = { step: DONE, squadLesson: true };
+    p.tutorial = { step: DONE, squadLesson: true, tips: TIPS.map((t) => t.id) };
     this.data.store.save(p);
     this.target?.off(MetalButton.PRESSED);
     this.target = null;
@@ -95,13 +96,15 @@ export class MenuTutor {
 
   private advance(): void {
     const p = this.data.profile;
-    p.tutorial.step = nextStep(p.tutorial.step);
+    const { step } = this;
+    if (step && step.id === p.tutorial.step) p.tutorial.step = nextStep(step.id);
+    else if (step) p.tutorial.tips.push(step.id);
     this.data.store.save(p);
     this.target = null;
     this.clear();
     // Same screen? Show the next line once any rebuild from the button press has happened.
     this.scene.time.delayedCall(60, () => {
-      if (this.scene.scene.isActive() && this.step?.scene === this.key) {
+      if (this.scene.scene.isActive() && this.step) {
         this.arm();
         this.show();
       }

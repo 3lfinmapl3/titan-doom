@@ -7,7 +7,6 @@ import { music } from '../audio/Music';
 import { drawCredits } from '../ui/creditsRoll';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
-import { MenuTutor } from '../tutorial/MenuTutor';
 import { goTo, openDoors, panel, restartOnResize, text, title, type MenuData } from '../ui/screen';
 
 export interface InfoData extends MenuData {
@@ -76,7 +75,6 @@ export class InfoScene extends Phaser.Scene {
       new MetalButton(this, width / 2 + 200, height - 90, 'NEXT >', () => this.show(this.page + 1), { width: 300, height: 70, fontSize: 24 });
       this.show(0);
     }
-    MenuTutor.attach(this, 'info', data);
     openDoors(this);
     restartOnResize(this, data);
   }

@@ -42,4 +42,4 @@ unused supplies back. A ship lost out of comms range is removed with
 ## Advisor
 `advise(profile, level)` compares `fleetPower()` with `levelDemand(level)` and
 returns up to three tips: repair wrecks, add idle ships to the squad, buy or
-upgrade when the next level looks tough, buy a slot, pack power-ups.
+upgrade, buy a slot, pack power-ups. Tips say what the player can do now, not what is missing.

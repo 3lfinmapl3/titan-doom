@@ -18,6 +18,12 @@ export interface SimEvents {
   explosion: { x: number; y: number; radius: number; color: number; /** true = only hurt aliens */ friendly: boolean };
   arc: { points: { x: number; y: number }[] };
   beam: { x1: number; y1: number; x2: number; y2: number; width: number; color: number };
+  /** A shot stopped by a rock, and a rock breaking up. */
+  rockHit: { x: number; y: number; look: string };
+  rockBroken: { x: number; y: number; radius: number; look: string; comet: boolean };
+  /** An alien killed by its surroundings. */
+  trapKill: { x: number; y: number };
+  turretWoken: { x: number; y: number; side: Team };
   heal: { fromX: number; fromY: number; toX: number; toY: number };
   shipHit: { id: EntityId; x: number; y: number; damage: number };
   shipDestroyed: { id: EntityId; x: number; y: number; player: boolean };

@@ -5,7 +5,8 @@
  */
 import Phaser from 'phaser';
 import { COLORS, FONT } from '../config/display';
-import { radio } from '../audio/sounds';
+import { radio, speak } from '../audio/sounds';
+import { CAST } from '../story/cast';
 import { TEX } from '../render/textures';
 import { MetalButton } from '../ui/MetalButton';
 import { COMMANDER_NAME } from './steps';
@@ -82,6 +83,7 @@ export class CommanderPanel {
       this.body.setText(this.full);
       return;
     }
+    speak(CAST.voss.voice, this.full, this.shown);
     this.shown = Math.min(this.full.length, this.shown + 1);
     this.body.setText(this.full.slice(0, this.shown));
   }

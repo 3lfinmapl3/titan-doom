@@ -13,16 +13,14 @@
  */
 import type { AlienDef } from '../config/aliens';
 import { clamp } from '../core/math';
+import type { HazardField } from '../sim/hazards/HazardField';
 import type { ControlIntent } from '../sim/types';
 import type { World } from '../sim/World';
 import { BURST_SLOWMO, BurstLesson } from './BurstLesson';
-import { DebrisField } from './DebrisField';
-import { Dialogue } from './Dialogue';
+import type { Mood } from './cast';
+import { Dialogue, type CommLayout } from './Dialogue';
 import { Homeward } from './Homeward';
 import { PilotMonitor } from './PilotMonitor';
-import type { CommLayout } from './pixel/commPanel';
-import type { Mood } from './pixel/hoffman';
-import type { Sign } from './pixel/signal';
 import { ScriptRunner, until, wait, type Script, type Wait } from './script';
 import { breather, leftovers, squadron, TRAINER } from './squadrons';
 
@@ -32,6 +30,13 @@ export type Hint = 'steer' | 'fire' | 'charge';
 export type Score = 'call' | 'drift' | 'hunted' | 'battle';
 /** How the camera should frame the ship. */
 export type Shot = 'flight' | 'fight' | 'arrival';
+
+/** What the ship's computer puts on the comms panel. `waiting` keeps it there, with running dots. */
+export interface RadioNote {
+  text: string;
+  waiting: boolean;
+  alert: boolean;
+}
 
 /** Shares of full hull: after the escape, and after the mine. */
 const HULL_AT_START = 0.5;
@@ -52,17 +57,21 @@ const PULL = { after: 3, reach: 480, growth: 60, max: 340 } as const;
  * quick player gets a longer last fight. It always lasts between `least` and `most`.
  */
 const HUNT = { until: 425, least: 140, most: 215 } as const;
+/** One thing to use against each squadron. */
+const HUNT_DEVICES = ['fuel', 'fuel', 'turret', 'fuel', 'well'] as const;
 const APPROACH_SECONDS = 4.6;
 
 export class OpeningMission {
   readonly dialogue = new Dialogue();
-  readonly field: DebrisField;
+  readonly field: HazardField;
   readonly home: Homeward;
   readonly monitor: PilotMonitor;
   /** Controls the player has been given. */
   readonly controls = { stick: false, fire: false };
   hint: Hint | null = null;
-  /** The opening call: nothing to fly yet, and the big comms panel is in use. */
+  /** The comms panel's message; null = the panel is away. */
+  radio: RadioNote | null = null;
+  /** The opening call: nothing to fly yet, and the big call panel is in use. */
   calling = true;
   /** The name screen should be open. */
   naming = false;
@@ -91,7 +100,10 @@ export class OpeningMission {
 
   /** `name` is null for a pilot who hasn't been asked yet. */
   constructor(private readonly world: World, private name: string | null) {
-    this.field = new DebrisField(world);
+    this.field = world.hazards;
+    // Shoves only, until the player has learned to fly.
+    this.field.harm = 0;
+    this.field.territory = 'titan';
     this.home = new Homeward(world);
     this.monitor = new PilotMonitor(world, this.field);
     this.burst = new BurstLesson(world);
@@ -100,6 +112,9 @@ export class OpeningMission {
     p.angle = p.aim = -Math.PI / 2;
     p.vy = -p.def.speed * 0.6;
     p.hull = p.maxHull * HULL_AT_START;
+    // Wreckage on both sides from the first second, clear of the autopilot's path.
+    for (let i = 0; i < 9; i++) this.field.addRock({ x: (i % 2 ? 1 : -1) * world.rng.range(330, 950), y: 300 - i * 330 });
+    this.field.setCount(5);
     this.offs = [
       world.bus.on('alienKilled', () => this.kills++),
       world.bus.on('heavyFired', () => (this.salvo = true)),
@@ -139,7 +154,6 @@ export class OpeningMission {
     const { world } = this;
     const p = world.player;
     this.clock += dt;
-    this.field.update(dt);
     this.home.update(dt);
     this.burst.step(dt);
     this.monitor.step(dt);
@@ -178,23 +192,25 @@ export class OpeningMission {
 
   private *reconnect(): Script {
     yield wait(2.4);
-    yield this.system('search', 'Reconnecting....', 'call');
-    yield wait(0.7);
-    yield this.system('linked', 'Connected', 'call');
-    yield wait(0.9);
-    yield this.hoffman('alert', 'Team, come in. Can anyone hear me?', 'call');
+    this.radio = { text: 'Reconnecting', waiting: true, alert: true };
+    yield wait(3.6);
+    this.radio = { text: 'Connected', waiting: false, alert: false };
+    yield wait(1.9);
+    this.radio = null;
+    yield wait(0.5);
+    yield this.voss('alert', 'Team, come in. Can anyone hear me?', 'call');
     yield wait(3.8);
-    yield this.hoffman('alert', 'Team, please respond!', 'call');
+    yield this.voss('alert', 'Team, please respond!', 'call');
     yield wait(0.6);
-    yield this.pilot('Falcon reporting, close proximity from enemy territory.', 'call');
-    yield this.hoffman('alert', 'Good lord! Cadet, identify yourself!', 'call');
+    yield this.pilot('Falcon reporting, close proximity from enemy territory.', 'call', 'alert');
+    yield this.voss('alert', 'Good lord! Cadet, identify yourself!', 'call');
     if (this.name === null) {
       this.naming = true;
       yield until(() => !this.naming);
       yield wait(0.5);
     }
     yield this.pilot(`Cadet ${this.pilotName} responding, sir!`, 'call');
-    yield this.hoffman('stern', 'Good! Follow your GPS to the base station safely, cadet!', 'call');
+    yield this.voss('stern', 'Good! Follow your GPS to the base station safely, cadet!', 'call');
     this.calling = false;
     yield wait(0.6);
     this.gps = true;
@@ -215,7 +231,8 @@ export class OpeningMission {
     p.hull -= damage;
     world.bus.emit('shipHit', { id: p.id, x: p.x, y: p.y, damage });
     yield wait(1.8);
-    yield this.system('alarm', 'Critical Health. Disabling auto-pilot.');
+    this.radio = { text: 'Critical Health. Disabling auto-pilot.', waiting: false, alert: true };
+    yield wait(2.8);
   }
 
   private *steerLesson(): Script {
@@ -240,14 +257,14 @@ export class OpeningMission {
   private *badNews(): Script {
     yield this.pilot('Commander.... what happened to the allies?');
     yield wait(1);
-    yield this.hoffman('grief', '. . .');
+    yield this.voss('grief', '. . .');
     yield wait(0.5);
-    yield this.hoffman('grief', "I- it's just you, cadet. Unfortunately.");
+    yield this.voss('grief', "I- it's just you, cadet. Unfortunately.");
     yield wait(1.2);
-    yield this.pilot('. . . oh');
+    yield this.pilot('. . . oh', 'field', 'grief');
     yield wait(3);
     this.score = 'hunted';
-    void this.hoffman('alert', 'Cadet! Enemy mob inbound on your tail, careful!');
+    void this.voss('alert', 'Cadet! Enemy mob inbound on your tail, careful!');
     yield wait(1.5);
   }
 
@@ -255,7 +272,8 @@ export class OpeningMission {
   private *firstMob(): Script {
     const { controls, field, burst } = this;
     this.shot = 'fight';
-    field.setCount(0);
+    // Less of it while learning to shoot, but space is never empty.
+    field.setCount(5);
     this.monitor.begin(9, TRAINER.hull * 9);
     this.kills = 0;
     this.spawn([TRAINER, TRAINER]);
@@ -269,6 +287,7 @@ export class OpeningMission {
     yield until(() => this.kills >= 5);
     yield wait(1.5);
 
+    field.setCount(0);
     burst.gather((distance, spread) => field.ahead(distance, spread));
     yield until(() => burst.close, 9);
     burst.hold();
@@ -281,6 +300,7 @@ export class OpeningMission {
     this.hint = null;
     this.slowTo = null;
     yield* burst.breakUp();
+    field.setCount(6);
     yield wait(2.5);
 
     // Now with everything she has.
@@ -291,33 +311,37 @@ export class OpeningMission {
     yield wait(1.6);
     this.shot = 'flight';
     this.score = 'drift';
-    yield this.hoffman('stern', 'Great job on the defense. The GPS should bring you home. Just follow along and be safe.');
+    yield this.voss('stern', 'Great job on the defense. The GPS should bring you home. Just follow along and be safe.');
   }
 
-  /** The pilot talks to nobody, and the wreckage keeps coming. */
+  /** Out of the Titan's reach: its wreckage thins out and gives way to rocks and comets. The pilot talks to nobody. */
   private *alone(): Script {
     const { field } = this;
     yield wait(3);
     field.harm = 1;
-    field.setCount(24);
-    field.mineEvery = 6;
+    field.territory = 'belt';
+    field.setCount(20);
+    field.mineEvery = 9;
     this.monitor.begin();
     yield wait(7);
-    yield this.pilot('I cannot believe it....');
+    yield this.pilot('I cannot believe it....', 'field', 'grief');
     yield wait(4);
-    yield this.pilot('Lucy.... Edgar.... Lieutenant Deeshaw? All dead?');
+    yield this.pilot('Lark.... Ember.... Lieutenant Sorrel? All dead?', 'field', 'grief');
     yield wait(8);
-    field.mineEvery = 4.5;
-    yield this.pilot('..... I had a bad feeling about this mission.');
-    yield wait(7);
-    yield this.pilot('Not only did I lose them.... I barely escaped myself.');
-    yield wait(7);
-    field.mineEvery = 3.5;
-    yield this.pilot("I..... I couldn't save them.");
-    yield wait(5);
-    yield this.pilot('I should not have escaped...');
-    yield wait(7);
     field.mineEvery = null;
+    field.cometEvery = 6;
+    field.add('fuel');
+    yield this.pilot('..... I had a bad feeling about this mission.', 'field', 'stern');
+    yield wait(7);
+    yield this.pilot('Not only did I lose them.... I barely escaped myself.', 'field', 'grief');
+    yield wait(7);
+    field.cometEvery = 4;
+    field.add('fuel');
+    yield this.pilot("I..... I couldn't save them.", 'field', 'grief');
+    yield wait(5);
+    yield this.pilot('I should not have escaped...', 'field', 'grief');
+    yield wait(7);
+    field.cometEvery = null;
     this.monitor.judge();
   }
 
@@ -331,6 +355,9 @@ export class OpeningMission {
     const last = this.clock + clamp(HUNT.until - this.clock, HUNT.least, HUNT.most);
     for (let n = 0, final = false; !final; n++) {
       final = this.clock > last;
+      // Nearly home: the station's own clutter begins to turn up.
+      if (final) field.territory = 'yard';
+      field.add(HUNT_DEVICES[n % HUNT_DEVICES.length]!);
       const enemies = squadron(n, monitor.toughness, final, world.rng);
       monitor.begin(enemies.length, enemies.reduce((sum, d) => sum + d.hull, 0));
       this.spawn(enemies);
@@ -349,6 +376,7 @@ export class OpeningMission {
     this.score = null;
     this.shot = 'arrival';
     this.field.setCount(0);
+    this.field.harm = 0;
     yield wait(1.6);
     this.home.arrive();
     this.controls.stick = false;
@@ -360,17 +388,12 @@ export class OpeningMission {
 
   // ---------------------------------------------------------------- lines and enemies
 
-  private hoffman(mood: Mood, text: string, layout: CommLayout = 'field'): Wait {
-    return until(this.dialogue.say({ speaker: { who: 'hoffman', mood }, text, layout }));
+  private voss(mood: Mood, text: string, layout: CommLayout = 'field'): Wait {
+    return until(this.dialogue.say({ speaker: { who: 'voss', mood }, text, layout }));
   }
 
-  private pilot(text: string, layout: CommLayout = 'field'): Wait {
-    return until(this.dialogue.say({ speaker: { who: 'pilot' }, text, layout }));
-  }
-
-  /** The ship's own computer. */
-  private system(sign: Sign, text: string, layout: CommLayout = 'field'): Wait {
-    return until(this.dialogue.say({ speaker: { who: 'system', sign }, text, layout }));
+  private pilot(text: string, layout: CommLayout = 'field', mood: Mood = 'calm'): Wait {
+    return until(this.dialogue.say({ speaker: { who: 'pilot', mood }, text, layout }));
   }
 
   /** Aliens that come up from behind the ship, off screen. */

@@ -22,9 +22,11 @@ import type { RankVerdict } from './director/rank';
 import type { LevelOutcome, LevelReport } from './director/report';
 import { emptyTeam, type TeamStats } from './director/teamwork';
 import { ThreatDirector } from './director/ThreatDirector';
+import { HazardDirector } from './director/HazardDirector';
 import type { SkillRecord } from './director/SkillRecord';
 import type { SimEvents } from './events';
 import { createAlien, createProjectile, createShip, type ProjectileSpec } from './factory';
+import { HazardField } from './hazards/HazardField';
 import { SpecialSystem } from './specials';
 import { AlienAISystem } from './systems/alienAI';
 import { CleanupSystem } from './systems/cleanup';
@@ -33,6 +35,8 @@ import { CommsRangeSystem } from './systems/commsRange';
 import { CompanionAISystem } from './systems/companionAI';
 import { DirectorSystem } from './systems/directorSystem';
 import { DropSystem } from './systems/drops';
+import { HazardSystem } from './systems/hazards';
+import { HazardSenseSystem } from './systems/hazardSense';
 import { LevelSystem } from './systems/levelSystem';
 import { MotionSystem } from './systems/motion';
 import { PlayerControlSystem } from './systems/playerControl';
@@ -82,11 +86,13 @@ export interface WorldOptions {
   training?: boolean;
   /** Story mission: src/story places everything. No waves, ranking, comms range or lost ships. */
   scripted?: boolean;
+  /** Fill space with drifting rocks and devices (campaign and Endless). Story missions fill it themselves. */
+  hazards?: boolean;
 }
 
 const emptyStats = (startTime = 0): BattleStats => ({
   kills: 0, shotsFired: 0, shotsHit: 0, damageTaken: 0, bestMultiKill: 0, revivesUsed: 0, shipsLost: 0,
-  expEarned: 0, techEarned: 0, techSpent: 0, dodges: 0, hitsTaken: 0, medicsEarly: 0, startTime,
+  expEarned: 0, techEarned: 0, techSpent: 0, dodges: 0, hitsTaken: 0, medicsEarly: 0, trapKills: 0, startTime,
 });
 
 const entry = (e: LineupEntry): { def: ShipDef; fleetUid: number | null } =>
@@ -106,6 +112,8 @@ export class World {
   /** What specials leave in the world: rings, beams, wells, mines. */
   readonly zones: Zone[] = [];
   readonly drops: Drop[] = [];
+  /** Rocks, comets and devices drifting around the player. */
+  readonly hazards: HazardField;
 
   player: Ship;
   outcome: BattleOutcome = 'running';
@@ -149,6 +157,8 @@ export class World {
   constructor(opts: WorldOptions) {
     this.bus = opts.bus ?? new EventBus<SimEvents>();
     this.rng = new Rng(opts.seed);
+    // Its own dice, so scenery never changes what the waves do.
+    this.hazards = new HazardField(this, new Rng((opts.seed ?? Date.now()) ^ 0x5eed));
     this.emergencyCalls = opts.emergencyCalls;
     this.tech = opts.tech;
     this.director = new ThreatDirector(opts.skill, opts.mode, opts.now);
@@ -184,16 +194,18 @@ export class World {
       this.revive.freeLeft = 99;
     }
 
-    // Order matters: squad orders -> intent -> AI -> weapons -> projectiles -> hits
+    // Order matters: squad orders -> intent -> AI -> weapons -> projectiles -> scenery -> hits
     // -> status effects -> physics -> pickups -> pacing -> rules -> director -> cleanup.
     this.systems = [
       new SquadSystem(),
       new PlayerControlSystem(),
       new CompanionAISystem(),
       new AlienAISystem(),
+      new HazardSenseSystem(),
       new WeaponSystem(),
       this.specials,
       new ProjectileSystem(),
+      new HazardSystem(),
       new CollisionSystem(),
       new StatusSystem(),
       new MotionSystem(),
@@ -202,6 +214,7 @@ export class World {
       new LevelSystem(),
       new CommsRangeSystem(),
       new DirectorSystem(),
+      ...(opts.hazards && !this.training ? [new HazardDirector()] : []),
       new CleanupSystem(),
     ];
   }

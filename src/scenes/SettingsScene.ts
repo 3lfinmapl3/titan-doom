@@ -11,7 +11,6 @@ import { music } from '../audio/Music';
 import { uiConfirm } from '../audio/sounds';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
-import { MenuTutor } from '../tutorial/MenuTutor';
 import { FIRST_STEP } from '../tutorial/steps';
 import { MENU_SONG_LABEL, MENU_SONGS, SOUNDTRACKS } from '../config/music';
 import { callsign, cleanName, flightTime } from '../platform/pilot';
@@ -38,7 +37,6 @@ export class SettingsScene extends Phaser.Scene {
     title(this, 'SETTINGS');
     new MetalButton(this, 150, 60, 'BACK', () => this.back(), { width: 220, height: 64, fontSize: 24, accent: 0x44556a });
     this.build();
-    MenuTutor.attach(this, 'settings', data);
     openDoors(this);
     restartOnResize(this, data);
   }
@@ -104,7 +102,7 @@ export class SettingsScene extends Phaser.Scene {
     volume(435, 'MUSIC', () => s.musicVolume, (v) => (s.musicVolume = v));
     items.push(new MetalButton(this, pilotX, 795, 'REPLAY TUTORIAL', () => {
       const p = this.data_.profile;
-      p.tutorial = { step: FIRST_STEP, squadLesson: false };
+      p.tutorial = { step: FIRST_STEP, squadLesson: false, tips: [] };
       this.data_.store.save(p);
       goTo(this, 'menu', this.data_);
     }, { width: 520, height: 70, fontSize: 22 }));

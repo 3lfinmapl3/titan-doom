@@ -9,8 +9,7 @@ import { Dialogue, type Line } from '../src/story/Dialogue';
 import { OpeningMission } from '../src/story/OpeningMission';
 import { BOOM_AT, CHASE_SECONDS, OpeningFilm, REVEAL_SECONDS } from '../src/story/OpeningFilm';
 import { OpeningPainter } from '../src/story/OpeningPainter';
-import { commColumns, commRows } from '../src/story/pixel/commPanel';
-import { drawText, wrapText } from '../src/story/pixel/font';
+import { CAST, LINE_MAX, blip } from '../src/story/cast';
 import { PixelGrid } from '../src/story/pixel/PixelGrid';
 import { squadron } from '../src/story/squadrons';
 import { ScriptRunner, until, wait, type Script } from '../src/story/script';
@@ -150,14 +149,26 @@ describe('opening mission', () => {
     expect(lines.some((l) => l.text.includes('Cadet NOVA'))).toBe(true);
     const longest = fly(1, 'W'.repeat(12), willing).lines;
     for (const l of [...lines, ...longest]) {
-      const rows = wrapText(l.text, commColumns(l.layout));
-      expect(rows.length, l.text).toBeLessThanOrEqual(commRows(l.layout));
-      for (const ch of l.text.replaceAll(' ', '')) {
-        let lit = 0;
-        drawText(ch, 0, 0, () => lit++);
-        expect(lit, `glyph ${ch}`).toBeGreaterThan(0);
-      }
+      expect(l.text.length, l.text).toBeLessThanOrEqual(LINE_MAX);
     }
+  });
+
+  it('puts the ship\'s own messages on the comms panel, not in anyone\'s mouth', () => {
+    const world = scripted(1);
+    const m = new OpeningMission(world, 'NOVA');
+    const notes: string[] = [];
+    for (let t = 0; t < 90 && !m.controls.stick; t += DT) {
+      m.update(DT);
+      if (m.radio && notes[notes.length - 1] !== m.radio.text) {
+        notes.push(m.radio.text);
+        // The console is away again before the commander calls.
+        expect(m.dialogue.current).toBeNull();
+      }
+      world.step({ dt: DT, intent: m.steer({ moveX: 0, moveY: 0, fire: false }), view: viewAround(world) });
+      m.step(DT);
+    }
+    for (let i = 0; i < 5; i++) m.update(DT);
+    expect(notes).toEqual(['Reconnecting', 'Connected', 'Critical Health. Disabling auto-pilot.']);
   });
 
   it('gives the controls only when it is time', () => {
@@ -189,9 +200,17 @@ describe('story tools', () => {
     expect([log, r.done]).toEqual([['a', 'b', 'c'], true]);
   });
 
+  it('gives every speaker a sound of their own, silent between words', () => {
+    const tune = (who: 'pilot' | 'voss', text: string): (number | null)[] => Array.from(text, (_, i) => blip(CAST[who].voice, text, i));
+    expect(tune('pilot', 'aaaa')).not.toEqual(tune('voss', 'aaaa'));
+    expect(tune('pilot', '. . .').every((v) => v === null)).toBe(true);
+    expect(tune('pilot', 'Home')).toEqual(tune('pilot', 'Home'));
+    expect(Math.max(...tune('voss', 'the quick brown fox').map((v) => v ?? 0))).toBeLessThan(200);
+  });
+
   it('lets a tap finish a line, then move on', () => {
     const d = new Dialogue();
-    const said = d.say({ speaker: { who: 'pilot' }, text: 'A line that takes a while to type.', layout: 'field' });
+    const said = d.say({ speaker: { who: 'pilot', mood: 'calm' }, text: 'A line that takes a while to type.', layout: 'field' });
     d.update(0.1);
     expect(d.shown).toBeLessThan(d.current!.text.length);
     d.tap();

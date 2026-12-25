@@ -1,23 +1,21 @@
 /**
- * Shows the story's dialogue in the comms panel. For calls a large one drops in
+ * Shows the story's dialogue on the holographic panel. For calls a large one drops in
  * from the top and stays between lines; during play a smaller one rises at the
  * bottom, where it hides nothing that is coming at the ship. Tap it to hurry a
  * line along.
  */
 import Phaser from 'phaser';
-import { radio, typeTick } from '../audio/sounds';
-import type { Dialogue, Line } from '../story/Dialogue';
-import type { StoryLook } from '../platform/profile';
-import type { CommLayout, Speaker } from '../story/pixel/commPanel';
-import { SIGN_LOOK } from '../story/pixel/signal';
-import { PaintedComm, PixelComm, commSize, type CommSkin } from './commSkins';
+import { radio, speak } from '../audio/sounds';
+import { CAST } from '../story/cast';
+import type { CommLayout, Dialogue, Line } from '../story/Dialogue';
+import { CALL_SIZE, CallPanel } from './CallPanel';
 
 const REDRAW = 1 / 15;
 /** Seconds each panel takes to slide in. */
 const SLIDE: Readonly<Record<CommLayout, number>> = { call: 0.45, field: 0.22 };
 
 export class StoryComm {
-  private readonly panels: Record<CommLayout, CommSkin>;
+  private readonly panels: Record<CommLayout, CallPanel>;
   private shownLine: Line | null = null;
   private openness = 0;
   private layoutNow: CommLayout = 'call';
@@ -28,14 +26,14 @@ export class StoryComm {
   private held = false;
   private height = 0;
 
-  constructor(scene: Phaser.Scene, private readonly dialogue: Dialogue, private readonly pilotName: () => string, depth: number, look: StoryLook) {
-    const make = (layout: CommLayout): CommSkin => {
-      const skin = look === 'painted' ? new PaintedComm(scene, layout) : new PixelComm(scene, layout);
-      const { width, height } = commSize(layout);
+  constructor(scene: Phaser.Scene, private readonly dialogue: Dialogue, private readonly pilotName: () => string, depth: number) {
+    const make = (layout: CommLayout): CallPanel => {
+      const panel = new CallPanel(scene, layout);
+      const { width, height } = CALL_SIZE[layout];
       const touch = scene.add.zone(0, 0, width, height).setInteractive();
       touch.on('pointerdown', () => dialogue.tap());
-      skin.root.add(touch).setDepth(depth).setVisible(false);
-      return skin;
+      panel.root.add(touch).setDepth(depth).setVisible(false);
+      return panel;
     };
     this.panels = { call: make('call'), field: make('field') };
   }
@@ -57,14 +55,9 @@ export class StoryComm {
 
   /** Middle of a panel that is `k` (0..1) of the way in. */
   private y(layout: CommLayout, k: number): number {
-    const { height: h } = commSize(layout);
+    const { height: h } = CALL_SIZE[layout];
     const out = (1 - Phaser.Math.Easing.Cubic.Out(k)) * (h + 60);
     return layout === 'call' ? 30 + h / 2 - out : this.height - 24 - h / 2 + out;
-  }
-
-  private nameOf(s: Speaker): string {
-    if (s.who === 'system') return SIGN_LOOK[s.sign].name;
-    return s.who === 'hoffman' ? 'CMDR. HOFFMAN' : this.pilotName();
   }
 
   update(dt: number): void {
@@ -92,14 +85,14 @@ export class StoryComm {
     if (!last || !up) return;
     const shown = line ? this.dialogue.shown : last.text.length;
     if (line && shown > this.typed) {
-      if (Math.floor(shown / 2) !== Math.floor(this.typed / 2) && shown < line.text.length) typeTick(line.speaker.who === 'hoffman');
+      for (let i = this.typed; i < shown; i++) speak(CAST[line.speaker.who].voice, line.text, i);
       this.typed = shown;
     }
     this.redraw -= dt;
     if (this.redraw > 0) return;
     this.redraw = REDRAW;
     this.panels[last.layout].draw({
-      layout: last.layout, speaker: last.speaker, name: this.nameOf(last.speaker),
+      speaker: last.speaker, name: last.speaker.who === 'pilot' ? this.pilotName() : CAST[last.speaker.who].name,
       text: last.text, shown, age: line ? this.dialogue.age : 9, clock: this.clock,
     });
   }

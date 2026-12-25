@@ -25,6 +25,7 @@ import {
 import { MAX_SQUAD, type FleetShip } from '../platform/profile';
 import { TEX } from '../render/textures';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
+import { flyOut } from '../ui/HangarShip';
 import { MetalButton } from '../ui/MetalButton';
 import { Doors } from '../ui/Doors';
 import { RenameOverlay } from '../ui/RenameOverlay';
@@ -343,14 +344,19 @@ export class FleetScene extends Phaser.Scene {
       if (s) add(this.add.image(x + w - 46, yy + 8, TEX.ship(s.type, s.tier)).setDisplaySize(44, 44));
     };
     row(y + 74, 'LEAD', lead, COLORS.warn);
-    for (let i = 0; i < MAX_SQUAD; i++) row(y + 124 + i * 50, `WING ${i + 1}`, findShip(p, p.lineup.squad[i] ?? null), COLORS.uiText);
+    const wings = p.lineup.squad.map((uid) => findShip(p, uid)).filter((s) => !!s);
+    wings.forEach((s, i) => row(y + 124 + i * 50, `WING ${i + 1}`, s, COLORS.uiText));
+    if (wings.length < MAX_SQUAD) {
+      const more = wings.length === 0 ? 'Up to four wingmen can fly with you. They come when you call.' : `Room for ${MAX_SQUAD - wings.length} more.`;
+      add(text(this, x + 24, y + 124 + wings.length * 50, more, 17, COLORS.uiDim).setWordWrapWidth(w - 48));
+    }
     add(text(this, x + 24, y + 350, `FLEET SLOTS  ${p.fleet.length} / ${p.slots}`, 20));
     if (p.slots < MAX_SLOTS) {
       add(new MetalButton(this, x + w / 2, y + 420, `BUY SLOT: ${slotCost(p.slots + 1)} EXP`, () => this.act(buySlot(p), 'FLEET SLOT ADDED', purchase), {
         width: w - 40, height: 64, fontSize: 20, accent: 0x3dffc5,
       }));
     }
-    add(text(this, x + 24, y + 470, 'Wrecked wings stay home. Ships lost out of comms range are gone for good.', 15, COLORS.uiDim).setWordWrapWidth(w - 40));
+    add(text(this, x + 24, y + 470, 'Keep your wings inside comms range and they always come home.', 15, COLORS.uiDim).setWordWrapWidth(w - 40));
   }
 
   private buildSupply(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, x: number, y: number): void {
@@ -368,7 +374,7 @@ export class FleetScene extends Phaser.Scene {
       add(btn);
     }
     const kinds = (Object.keys(POWERUPS) as PowerUpKind[]).filter((k) => p.stock[k] > 0);
-    if (kinds.length === 0) add(text(this, x + 24, y + 195, 'No power-ups in stock. Buy them in the Store.', 16, COLORS.uiDim).setWordWrapWidth(w - 40));
+    if (kinds.length === 0) add(text(this, x + 24, y + 195, 'Pick some up in the Store, or catch them in battle.', 16, COLORS.uiDim).setWordWrapWidth(w - 40));
     kinds.slice(0, 6).forEach((k, i) => {
       const bx = x + 110 + (i % 2) * 190;
       const by = y + 208 + Math.floor(i / 2) * 52;
@@ -400,6 +406,8 @@ export class FleetScene extends Phaser.Scene {
       return;
     }
     this.data_.store.save(this.profile);
-    goTo(this, 'battle', { store: this.data_.store, profile: this.profile, mode: this.data_.mode });
+    this.input.enabled = false;
+    samples.fadeStage();
+    flyOut(this, () => this.scene.start('battle', { store: this.data_.store, profile: this.profile, mode: this.data_.mode, flyIn: true }));
   }
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PixelGrid, posterize } from '../src/story/pixel/PixelGrid';
 import { drawText, wrapText } from '../src/story/pixel/font';
-import { drawHoffman, talkingFace } from '../src/story/pixel/hoffman';
 import { MOTHERSHIP, drawMothership } from '../src/story/pixel/mothership';
 
 const lit = (text: string): number => {
@@ -50,18 +49,6 @@ describe('pixel font', () => {
 });
 
 describe('story art', () => {
-  it('changes Hoffman with mood, speech and blinking', () => {
-    const key = (...f: Parameters<typeof drawHoffman>): string => drawHoffman(...f).data.join();
-    const stern = key({ mood: 'stern', mouth: 0, blink: false });
-    expect(key({ mood: 'grief', mouth: 0, blink: false })).not.toBe(stern);
-    expect(key({ mood: 'stern', mouth: 2, blink: false })).not.toBe(stern);
-    expect(key({ mood: 'stern', mouth: 0, blink: true })).not.toBe(stern);
-  });
-
-  it('keeps his mouth shut when he is not speaking', () => {
-    for (let t = 0; t < 4; t += 0.05) expect(talkingFace(t, false, 'stern').mouth).toBe(0);
-  });
-
   it('blows a hole only in the damaged mothership', () => {
     const { x, y } = MOTHERSHIP.unit;
     expect(drawMothership(false).filled(x + 8, y)).toBe(true);

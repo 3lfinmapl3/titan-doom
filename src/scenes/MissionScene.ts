@@ -16,7 +16,7 @@ import type { SaveStore } from '../platform/SaveStore';
 import { Backdrop } from '../render/Backdrop';
 import { BaseRenderer } from '../render/BaseRenderer';
 import { CameraDirector } from '../render/CameraDirector';
-import { DebrisRenderer } from '../render/DebrisRenderer';
+import { HazardRenderer } from '../render/HazardRenderer';
 import { EffectsRenderer } from '../render/EffectsRenderer';
 import { SpaceDust } from '../render/SpaceDust';
 import { WorldRenderer } from '../render/WorldRenderer';
@@ -55,7 +55,7 @@ export class MissionScene extends Phaser.Scene {
   private session!: MissionSession;
   private clock!: FixedStep;
   private worldRenderer!: WorldRenderer;
-  private debris!: DebrisRenderer;
+  private hazards!: HazardRenderer;
   private base!: BaseRenderer;
   private effects!: EffectsRenderer;
   private backdrop!: Backdrop;
@@ -83,7 +83,7 @@ export class MissionScene extends Phaser.Scene {
     this.backdrop = new Backdrop(this, 0);
     this.dust = new SpaceDust(this);
     this.worldRenderer = new WorldRenderer(this, world);
-    this.debris = new DebrisRenderer(this, mission.field, world);
+    this.hazards = new HazardRenderer(this, world);
     this.base = new BaseRenderer(this, mission.home);
     this.effects = new EffectsRenderer(this, world, profile.settings);
     const cam = this.cameras.main;
@@ -126,7 +126,7 @@ export class MissionScene extends Phaser.Scene {
     }
     this.feel.update(realDt, paused);
     this.worldRenderer.render();
-    this.debris.render(paused ? 0 : realDt * this.feel.timeScale);
+    this.hazards.render(paused ? 0 : realDt * this.feel.timeScale);
     this.base.update(paused ? 0 : realDt);
     this.effects.update(realDt);
     this.backdrop.update(cam);

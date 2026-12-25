@@ -7,7 +7,7 @@ background mid-battle writes a checkpoint (supplies, wrecks, Alien Tech spent).
 ## Format
 Stored under `titandoom.profile`:
 ```json
-{ "v": 8, "n": 214, "data": { ... }, "sum": "a1b2c3d4" }
+{ "v": 10, "n": 214, "data": { ... }, "sum": "a1b2c3d4" }
 ```
 `v` is the schema version, `n` grows with every write, `sum` is an FNV-1a hash
 of a salt, the version and the JSON of `data`.
@@ -82,3 +82,6 @@ Tech are kept. Adds the `closeView` setting.
 `story = { completed, openingSeen, look }`: missions finished, whether the opening can be
 skipped, and how story scenes are drawn (`pixel` or `painted`). `settings.soundtrack` is
 `recordings` (default) or `score`. Older saves get the defaults.
+
+`orders = { offer, pick }` (v0.16): the three orders dealt and the one picked. A save without
+them, or with unknown ones, gets the first set.

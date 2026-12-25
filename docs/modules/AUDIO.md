@@ -27,7 +27,8 @@ the same two buses, so the volume settings cover both.
 | Alien Tech / power-up collected | `tech_pickup` / `power_up` |
 | Upgrade; other purchases | `ship_upgrade`; `buy_powerup` |
 | Carousel turn; ship close-up | `ship_surf`; `ship_zoom` |
-| LAUNCH, ADVANCE, RETRY | `launch` |
+| LAUNCH, ADVANCE, AGAIN | `launch` |
+| Story text typing out | synth, a different voice per speaker (`story/cast.ts`) |
 | Special used; special ready again | synth, by kind of power; a soft two-note ping |
 | Hologram closing | synth stutter and a falling blip |
 | Anything refused | `error` |
@@ -49,7 +50,7 @@ Played live, so it adds almost nothing to the download. One theme runs through i
 | `boss` | A boss: the theme slowed and darkened |
 | `void` | The opening's pan; its riser peaks exactly at the blast |
 | `escape`, `chase` | The Falcon thrown clear; the pursuit |
-| `call`, `drift`, `hunted`, `home` | Hoffman's call, the wreck field, the hunters, the end card |
+| `call`, `drift`, `hunted`, `home` | the commander's call, the wreck field, the hunters, the end card |
 
 To add a song, write its sections in `songs.ts` (notation in `arrange.ts`) and give it a
 `SONG_LEVEL`. `tests/score.test.ts` checks that every pattern has full bars, that long

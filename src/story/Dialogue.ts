@@ -4,7 +4,10 @@
  * enough to be read, then makes room for the next. A tap finishes the typing,
  * a second tap moves on.
  */
-import type { CommLayout, Speaker } from './pixel/commPanel';
+import type { Speaker } from './cast';
+
+/** `call`: the big panel at the top, while nothing else is going on. `field`: a smaller one at the bottom, during play. */
+export type CommLayout = 'call' | 'field';
 
 export interface Line {
   speaker: Speaker;

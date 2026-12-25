@@ -1,7 +1,8 @@
 /**
  * MissionHudScene: the screen layer over a story mission. Controls appear only
  * when the mission hands them over, an arrow shows what to do with them,
- * the GPS points home, and the comms panel carries the dialogue. Ends in the dark.
+ * the GPS points home, the call panel carries the dialogue and the comms panel
+ * the ship's own messages.
  */
 import Phaser from 'phaser';
 import { music } from '../audio/Music';
@@ -16,8 +17,16 @@ import { EdgePointers } from '../ui/EdgePointers';
 import { GpsPointer } from '../ui/GpsPointer';
 import { MetalButton } from '../ui/MetalButton';
 import { RenameOverlay } from '../ui/RenameOverlay';
+import { CommPanel } from '../ui/CommPanel';
+import { ConsoleDisplay } from '../ui/ConsoleDisplay';
+import { fillResults, type Row } from '../ui/LevelResults';
 import { StoryComm } from '../ui/StoryComm';
 import { StoryHint } from '../ui/StoryHint';
+import { finishActOne } from '../meta/story';
+import { TEX } from '../render/textures';
+import { ACTS } from '../story/acts';
+import { COMPUTER_VOICE } from '../story/cast';
+import type { RadioNote } from '../story/OpeningMission';
 import type { MissionSession } from './MissionScene';
 
 const COVER_DEPTH = 200;
@@ -29,6 +38,11 @@ export class MissionHudScene extends Phaser.Scene {
   private joystick!: VirtualJoystick;
   private fire!: FireButton;
   private comm!: StoryComm;
+  /** The painted console: messages from the ship itself. */
+  private radio!: CommPanel;
+  private note: RadioNote | null = null;
+  /** What the act paid; null on a replay. */
+  private paid: { exp: number } | null = null;
   private hint!: StoryHint;
   private pointers!: EdgePointers;
   private gps!: GpsPointer;
@@ -46,7 +60,9 @@ export class MissionHudScene extends Phaser.Scene {
     this.session = session;
     this.pauseMenu = null;
     this.naming = false;
+    this.note = null;
     this.over = false;
+    this.paid = null;
     this.input.enabled = true;
     this.input.addPointer(3);
     const { world, input } = session;
@@ -62,7 +78,8 @@ export class MissionHudScene extends Phaser.Scene {
     this.fire.setEnabled(false);
     input.add(this.joystick);
     input.add(this.fire);
-    this.comm = new StoryComm(this, session.mission.dialogue, () => callsign(session.profile.pilot), HUD_DEPTH.panels, session.profile.story.look);
+    this.comm = new StoryComm(this, session.mission.dialogue, () => callsign(session.profile.pilot), HUD_DEPTH.panels);
+    this.radio = new CommPanel(this, HUD_DEPTH.panels, COMPUTER_VOICE);
     this.hint = new StoryHint(this, HUD_DEPTH.controls + 5);
 
     this.pauseBtn = this.add.text(0, 0, 'II', { fontFamily: FONT, fontSize: '44px', color: COLORS.uiText })
@@ -98,6 +115,8 @@ export class MissionHudScene extends Phaser.Scene {
     this.comm.setVisible(!this.naming && !this.over);
     this.comm.setHeld(mission.calling);
     this.comm.update(deltaMs / 1000);
+    this.showNote(this.over ? null : mission.radio);
+    this.radio.update(deltaMs / 1000);
     this.hint.update(deltaMs / 1000, this.over ? null : mission.hint, {
       stick: this.joystick.rest, fire: { x: this.fire.x, y: this.fire.y }, charged: world.player.charge >= 1,
     });
@@ -120,8 +139,17 @@ export class MissionHudScene extends Phaser.Scene {
     this.joystick.layout(width, height);
     this.fire.layout(width, height);
     this.comm.layout(width, height);
+    this.radio.layout(width);
     this.pauseBtn.setPosition(width - 60, 52);
     this.pauseMenu?.setPosition(width / 2, height / 2);
+  }
+
+  private showNote(note: RadioNote | null): void {
+    if (note === this.note) return;
+    this.note = note;
+    this.radio.hold(note?.waiting ? note.text : null);
+    if (!note) this.radio.dismiss();
+    else if (!note.waiting) this.radio.say(note.text, note.alert);
   }
 
   /** The ship flies on behind the keyboard while the pilot says who they are. */
@@ -173,7 +201,7 @@ export class MissionHudScene extends Phaser.Scene {
     this.over = true;
     this.input.enabled = false;
     const { profile, store } = this.session;
-    profile.story.completed = Math.max(profile.story.completed, 1);
+    this.paid = finishActOne(profile);
     store.save(profile);
     music.play(null);
     samples.fadeStage();
@@ -188,16 +216,25 @@ export class MissionHudScene extends Phaser.Scene {
     });
   }
 
+  /** The debrief, on the same console as after any level. */
   private showEnd(): void {
-    const { width, height } = this.scale;
     this.input.enabled = true;
-    const end = this.add.container(width / 2, height / 2, [
-      this.add.text(0, -60, 'TO BE CONTINUED', { fontFamily: FONT, fontSize: '44px', color: COLORS.uiText }).setOrigin(0.5),
-      new MetalButton(this, 0, 90, 'MENU', () => {
-        this.input.enabled = false;
-        this.session.leave();
-      }, { width: 360, accent: 0x44556a }),
-    ]).setDepth(COVER_DEPTH + 1).setAlpha(0);
-    this.tweens.add({ targets: end, alpha: 1, duration: 900 });
+    const { world, profile } = this.session;
+    const rewards: Row[] = this.paid
+      ? [['EXP', `+${this.paid.exp}`, COLORS.comm], ['SHIP', 'FALCON', COLORS.comm], ['MEDAL', 'THE ESCAPE', COLORS.comm]]
+      : [['FLOWN AGAIN', 'FOR THE LOVE OF IT']];
+    const screen = new ConsoleDisplay(this, COVER_DEPTH + 1);
+    fillResults(this, screen, world, profile, {
+      title: `ACT - ${ACTS[0]!.number}  COMPLETE`, good: true, stars: null,
+      story: { rewards, medal: TEX.medal(0), line: 'You brought her home.' },
+      buttons: [{
+        label: 'CONTINUE', accent: 0xffc21a, primary: true,
+        onClick: () => {
+          this.input.enabled = false;
+          this.session.leave();
+        },
+      }],
+    });
+    screen.boot();
   }
 }

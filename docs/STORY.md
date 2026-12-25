@@ -35,31 +35,34 @@ everything around them looks like an enemy.
 | Character | Role | Status |
 |---|---|---|
 | **The player** | Cadet, Falcon pilot. Named by the player during the first call. | Decided |
-| **Cmdr. Hoffman** | High commander of the station. Stern, tired, carries every loss. Secretly sent the first squad after the Alien Tech. | Decided |
-| **Vance** | Squad leader and mentor. Flies beside the player, and faces them at the end. | Decided (ship: Tempest, proposed) |
+| **Cmdr. Halcyon Voss** | High commander of the station. Stern, tired, carries every loss. Secretly sent the first squad after the Alien Tech. | Decided |
+| **Zephyr Rook** | Squad leader and mentor. Flies beside the player, and faces them at the end. | Decided (ship: Tempest, proposed) |
 | **The lifeform** | Hides aboard the Titan mothership. Came to kill the Titan and destroy the tech. Has lost all its companions. | Decided (name open) |
-| **Okoro, "Anvil"** | Hammer pilot. Big laugh, steady hands, cooks for the squad. | Proposed |
-| **Sable** | Viper pilot. Reckless, competitive, keeps score against the player. | Proposed |
-| **Juno** | Lancer pilot. Quiet and exact. Says little, notices everything. | Proposed |
-| **Pike** | Hornet pilot. The youngest. Looks up to the player. | Proposed |
+| **Onyx Barrow** | Hammer pilot. Big laugh, steady hands, cooks for the squad. | Proposed |
+| **Cinder Quayle** | Viper pilot. Reckless, competitive, keeps score against the player. | Proposed |
+| **Lumen Ash** | Lancer pilot. Quiet and exact. Says little, notices everything. | Proposed |
+| **Pip Marlow** | Hornet pilot. The youngest. Looks up to the player. | Proposed |
+
+**Nobody is human.** Everyone always wears a suit, and it differs by rank and by role. What a
+character feels shows in the light behind the visor. Each has their own text sound.
 
 Each ally flies one of the ships the player can own. In the "destroy" ending the player
 fights those ships, using tactics learned beside them.
 
 ## 4. The opening (decided, playable)
 
-Built in v0.13, rebuilt in v0.15 as the playable part of **ACT I: The Escape**; see
+Built in v0.13, rebuilt in v0.15 and v0.16 as the playable part of **ACT I: The Escape**; see
 [STORY_MISSION.md](modules/STORY_MISSION.md). It runs 7 to 8 minutes. One more cutscene
 closes the act; its content is still to be decided.
 
-First launch: the menu shows **Story**, **Credits**, **Settings** and **Exit**. The pilot
-ID is created as today, but no name is asked for. Tapping Story starts the scene, which
+First launch: the menu shows one big **LAUNCH**, with How to Play, Settings, Credits and Exit small. The pilot
+ID is created as today, but no name is asked for. LAUNCH starts the scene, which
 can be skipped once it has been seen.
 
 | # | What happens | Player control |
 |---|---|---|
 | 1 | Cutscene: deep space, the mothership, the BOOM, the Falcon's escape, the chase. | None |
-| 2 | The flash clears on the normal top view. Autopilot, hull at 50%. The comms panel drops down: "Reconnecting....", then "Connected". | None |
+| 2 | The flash clears on the normal top view. Autopilot, hull at 50%. The painted comms panel drops down: "Reconnecting....", then "Connected". Calls themselves appear on a hologram. | None |
 | 3 | The commander calls twice into silence. The Falcon answers and gives a name. | Types a name |
 | 4 | The yellow GPS arrow appears in the north, with the distance to the base. | None |
 | 5 | The autopilot flies into a mine nobody can avoid. Hull 20%. "Disabling auto-pilot." | None |
@@ -69,24 +72,25 @@ can be skipped once it has been seen.
 | 9 | Alone. The cadet talks to nobody while the wreckage gets thicker. Hits now cost hull. | Full |
 | 10 | Second mob: squadron after squadron, each made for how the player did in the last. | Full |
 | 11 | The base comes into view and the screen goes dark. No doors. | None |
+| 12 | The debrief: the mission's numbers, the Falcon, 300 EXP and the first medal. CONTINUE leads to the hangar. | None |
 
 ### Dialogue
 
 The spoken text lives in `src/story/OpeningMission.ts`.
 
 > **COMMS:** Reconnecting.... / Connected
-> **HOFFMAN:** Team, come in. Can anyone hear me? *(silence)* Team, please respond!
+> **VOSS:** Team, come in. Can anyone hear me? *(silence)* Team, please respond!
 > **{PILOT}:** Falcon reporting, close proximity from enemy territory.
-> **HOFFMAN:** Good lord! Cadet, identify yourself! *(name screen)*
+> **VOSS:** Good lord! Cadet, identify yourself! *(name screen)*
 > **{PILOT}:** Cadet {pilot} responding, sir!
-> **HOFFMAN:** Good! Follow your GPS to the base station safely, cadet!
+> **VOSS:** Good! Follow your GPS to the base station safely, cadet!
 > *(the mine)* **WARNING:** Critical Health. Disabling auto-pilot.
 > **{PILOT}:** Commander.... what happened to the allies?
-> **HOFFMAN:** . . . *(frowning)* I- it's just you, cadet. Unfortunately.
+> **VOSS:** . . . *(frowning)* I- it's just you, cadet. Unfortunately.
 > **{PILOT}:** . . . oh
-> **HOFFMAN:** Cadet! Enemy mob inbound on your tail, careful!
-> *(first mob beaten)* **HOFFMAN:** Great job on the defense. The GPS should bring you home. Just follow along and be safe.
-> *(alone)* **{PILOT}:** I cannot believe it.... / Lucy.... Edgar.... Lieutenant Deeshaw? All dead? /
+> **VOSS:** Cadet! Enemy mob inbound on your tail, careful!
+> *(first mob beaten)* **VOSS:** Great job on the defense. The GPS should bring you home. Just follow along and be safe.
+> *(alone)* **{PILOT}:** I cannot believe it.... / Lark.... Ember.... Lieutenant Sorrel? All dead? /
 > ..... I had a bad feeling about this mission. / Not only did I lose them.... I barely escaped myself. /
 > I..... I couldn't save them. / I should not have escaped...
 
@@ -94,8 +98,8 @@ The spoken text lives in `src/story/OpeningMission.ts`.
 never by the characters. Dots are typed one by one.
 
 **Planted here, paid off later**
-- Why was a cadet inside a mothership? Hoffman sent that squad for the Alien Tech.
-- Hoffman never asks what happened to the squad. He already knew the risk.
+- Why was a cadet inside a mothership? Voss sent that squad for the Alien Tech.
+- Voss never asks what happened to the squad. They already knew the risk.
 - The explosion, the camera and the first lines come back after the choice (section 6).
 
 ## 5. Chapters (proposed)
@@ -105,19 +109,19 @@ own goal, not only "survive the waves". Chapter 1 is built first, as a trial.
 
 | Ch. | Story | New aliens | Ends with |
 |---|---|---|---|
-| **1. Sole Survivor** | The escape. The station takes the cadet in. Meet Vance and Okoro. | Stinger, Lancer Drone, Splitter | Stinger Mothership |
-| **2. The Squad** | Sable, Juno and Pike join. Rescues, escorts, rivalry. First promotion. | Medic Carrier, Juggernaut | Mother Medic |
+| **1. Sole Survivor** | The escape. The station takes the cadet in. Meet Rook and Barrow. | Stinger, Lancer Drone, Splitter | Stinger Mothership |
+| **2. The Squad** | Quayle, Ash and Marlow join. Rescues, escorts, rivalry. First promotion. | Medic Carrier, Juggernaut | Mother Medic |
 | **3. No Origin** | Strange signals from the station itself. Nobody answers questions about it. | Cloaker | Hive Queen |
-| **4. The Dinner** | High rank. Hoffman invites the squad to dinner and reveals the Alien Tech. | Elite versions | Juggernaut Alpha, Leviathan |
+| **4. The Dinner** | High rank. Voss invites the squad to dinner and reveals the Alien Tech. | Elite versions | Juggernaut Alpha, Leviathan |
 | **5. Titan** | The whole task force attacks. The search inside. The lifeform. The choice. | – | TITAN, then a finale |
 
 ### Chapter 1 missions
 
 | Mission | Goal | Teaches | Bond |
 |---|---|---|---|
-| 1. Sole Survivor | Get home | Steering, firing, charged salvo | Hoffman |
-| 2. Second Chance | Fly a patrol with Vance | Drift, edge arrows, comms range | Vance teaches, and covers a mistake |
-| 3. Supply Line | Escort a convoy | Lancer Drones, power-ups | Okoro is flying the convoy |
+| 1. Sole Survivor | Get home | Steering, firing, charged salvo | Voss |
+| 2. Second Chance | Fly a patrol with Rook | Drift, edge arrows, comms range | Rook teaches, and covers a mistake |
+| 3. Supply Line | Escort a convoy | Lancer Drones, power-ups | Barrow is flying the convoy |
 | 4. What's Left | Search the wreck field of the first squad | Splitters, first special | The player finds a squad mate's last message |
 | 5. The Nest | Destroy the Stinger Mothership | Calling in companions | First win together |
 
@@ -139,10 +143,10 @@ doubt: the player never gets proof that it is telling the truth.
 
 - The lifeform is an ally. Together they reach the tech and destroy it.
 - The blast from the opening. This time **the player** flies the ship home.
-- Hoffman keeps asking where the tech is. The player's answers sound worse each time.
-- At the station Hoffman calls the player a threat who risked the squad for a stranger.
+- Voss keeps asking where the tech is. The player's answers sound worse each time.
+- At the station Voss calls the player a threat who risked the squad for a stranger.
 - **Final battle:** the allies, one after another, in the ships the player knows, then
-  Hoffman. It is a very hard mission. They grieve on comms, and they fire anyway.
+  Voss. It is a very hard mission. They grieve on comms, and they fire anyway.
 - **Ending:** silence. The station is in ruins, and the player is alone on it, forever.
   *I won, but at what cost?* The game only hints at who the monster is now.
 
@@ -158,7 +162,7 @@ doubt: the player never gets proof that it is telling the truth.
   commander's ship.
 - Its last shot tears the tech from the player's ship. The illusion ends, and the player
   sees whom they have been killing.
-- **HOFFMAN** *(broken signal):* You did well... commander.
+- **VOSS** *(broken signal):* You did well... commander.
   The word "commander" glitches into **TITAN**, and the title slams in as in the reveal.
 
 ### Keeping the two equal
@@ -179,7 +183,7 @@ doubt: the player never gets proof that it is telling the truth.
 
 1. Is the mothership in the opening the **same** one as the Titan's? *Suggested: yes, so the
    returning scene makes sense. The Titan drove the first squad out.*
-2. Does Hoffman know what the station is for, or is he also being used?
+2. Does Voss know what the station is for, or are they also being used?
 3. Do any allies die before the finale, or do all of them live to face the player?
 4. The lifeform's name and look.
 5. Are the ally names and personalities right?
