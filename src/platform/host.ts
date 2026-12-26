@@ -5,6 +5,8 @@
 import type { KeyValueStorage } from './SaveStore';
 
 interface HostBridge {
+  /** "screen angle, then the 3x3 device-to-world matrix", or "" while there is no reading. */
+  tilt?(): string;
   exit(): void;
   saveGet?(key: string): string | null;
   savePut?(key: string, value: string): void;

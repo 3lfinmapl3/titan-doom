@@ -48,7 +48,8 @@ No timers, daily streaks or random rewards for sale, and no text that scolds.
 - `ui/Gaze.ts`: where the player looks. Tilting the phone moves the view; on a computer the
   mouse does. Touches never do. `core/tilt.ts` turns the sensor's angles into a view: it
   starts straight ahead however the phone is held, and drifts back there within seconds.
-  Browsers only share the sensor on secure pages (https or localhost); the app counts as one.
+  In the app the sensor is read natively (`TiltReader.java`), by the
+  best one the phone has. Browsers only share it on secure pages (https or localhost).
 - `ui/HangarBackdrop.ts`: the four painted menu layers, moved by `Gaze`,
   a slowly rocking station, ships flying past the bay door and blinking lamps.
   `calm` mode dims it behind panels.

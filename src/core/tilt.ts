@@ -14,16 +14,17 @@ export interface Orientation {
 }
 
 /** Turning this far (radians) looks all the way to one side. */
-const RANGE = 0.3;
+const RANGE = 0.2;
 /** Seconds for a held view to drift back. */
 const RECENTRE = 7;
 /** A larger turn between two readings is a glitch or a new session, not a hand. */
 const GLITCH = 0.7;
 
-type Matrix = readonly number[];
+/** Device to world, 3x3, rows first. */
+export type Matrix = readonly number[];
 
-/** Device to world, rows first. */
-function matrix({ alpha, beta, gamma }: Orientation): Matrix {
+/** The same from W3C angles. */
+export function matrix({ alpha, beta, gamma }: Orientation): Matrix {
   const k = Math.PI / 180;
   const [ca, sa, cb, sb, cg, sg] = [Math.cos(alpha * k), Math.sin(alpha * k), Math.cos(beta * k), Math.sin(beta * k), Math.cos(gamma * k), Math.sin(gamma * k)];
   return [
@@ -38,9 +39,13 @@ export class TiltView {
   y = 0;
   private last: Matrix | null = null;
 
+  /** The next reading only sets where "straight ahead" is. For when nobody was looking for a while. */
+  restart(): void {
+    this.last = null;
+  }
+
   /** A new reading; `screenAngle` is how far the screen is turned from the device's upright, degrees. */
-  turn(o: Orientation, screenAngle: number): void {
-    const now = matrix(o);
+  turn(now: Matrix, screenAngle: number): void {
     const was = this.last;
     this.last = now;
     if (!was) return;

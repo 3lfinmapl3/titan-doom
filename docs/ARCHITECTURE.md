@@ -67,8 +67,8 @@ tampered or corrupted data.
 - **Android wrapper:** the WebView serves files from a virtual https origin via
   `shouldInterceptRequest`. File access and content access are off, external
   navigation is blocked. The page exposes only `back` and `pause` to the
-  wrapper, and the wrapper exposes a single native method to the page,
-  `TitanDoomHost.exit()` (the menu's Exit button).
+  wrapper, and the wrapper exposes a handful of native methods to the page:
+  `TitanDoomHost.exit()` (the menu's Exit button), `tilt()` (how the phone is held) and the save copy.
 - **Player text input** (ship names) comes only from the in-game keyboard and
   is re-validated against `[A-Z0-9 -]{1,12}` on save and load.
 - **Audio:** synth recipes for frequent sounds, bundled recordings for the big moments. Nothing is fetched from the network.

@@ -23,7 +23,7 @@ export class Gaze {
   }
 
   update(dt: number): void {
-    if (tilt.live) tilt.view.update(dt);
+    tilt.update(dt);
     const goal = tilt.live ? tilt.view : this.mouse;
     const k = 1 - Math.exp(-dt / EASE);
     this.x += (goal.x - this.x) * k;

@@ -33,8 +33,8 @@ import java.util.Map;
  * file:// access. Any request outside that origin is refused, and navigation
  * away from it is blocked.
  *
- * The page gets four native calls on TitanDoomHost: exit(), for the main
- * menu's Exit button, and saveGet/savePut/saveRemove, a second copy of the
+ * The page gets five native calls on TitanDoomHost: exit(), for the main
+ * menu's Exit button, tilt(), how the phone is held (TiltReader), and saveGet/savePut/saveRemove, a second copy of the
  * save in the app's private preferences (localStorage is flushed lazily and
  * can lose the last seconds when the app is swiped away). Only the game's own origin is ever loaded, so
  * nothing else can reach it.
@@ -65,12 +65,14 @@ public class MainActivity extends Activity {
     }
 
     private WebView web;
+    private TiltReader tilt;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        tilt = new TiltReader(this);
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         WebSettings s = web.getSettings();
@@ -98,6 +100,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void exit() {
             runOnUiThread(MainActivity.this::finish);
+        }
+
+        @JavascriptInterface
+        public String tilt() {
+            return tilt.reading();
         }
 
         @JavascriptInterface
@@ -200,6 +207,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         web.evaluateJavascript("window.titanDoom && window.titanDoom.pause()", null);
         web.onPause();
+        tilt.stop();
         super.onPause();
     }
 
@@ -207,6 +215,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        tilt.start();
         hideBars();
     }
 
