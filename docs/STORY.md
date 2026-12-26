@@ -36,7 +36,7 @@ everything around them looks like an enemy.
 |---|---|---|
 | **The player** | Cadet, Falcon pilot. Named by the player during the first call. | Decided |
 | **Cmdr. Halcyon Voss** | High commander of the station. Stern, tired, carries every loss. Secretly sent the first squad after the Alien Tech. | Decided |
-| **Zephyr Rook** | Squad leader and mentor. Flies beside the player, and faces them at the end. | Decided (ship: Tempest, proposed) |
+| **Zephyr Rook** | The most experienced pilot, and a mentor. Flies beside the player, and faces them at the end. | Decided (ship: Tempest, proposed) |
 | **The lifeform** | Hides aboard the Titan mothership. Came to kill the Titan and destroy the tech. Has lost all its companions. | Decided (name open) |
 | **Onyx Barrow** | Hammer pilot. Big laugh, steady hands, cooks for the squad. | Proposed |
 | **Cinder Quayle** | Viper pilot. Reckless, competitive, keeps score against the player. | Proposed |
@@ -107,31 +107,30 @@ never by the characters. Dots are typed one by one.
 - Voss asks for the artifact before anything else, and won't answer about the squad.
 - The explosion, the camera and the first lines come back after the choice (section 6).
 
-## 5. Chapters (proposed)
+## 5. The four acts (decided)
 
-Five chapters of about five missions. Each mission introduces **one** new thing and has its
-own goal, not only "survive the waves". Chapter 1 is built first, as a trial.
+About five missions per act. Each act is a phase of the player's life. ACT I is played by a
+few people from start to end before ACT II is built.
 
-| Ch. | Story | New aliens | Ends with |
-|---|---|---|---|
-| **1. Sole Survivor** | The escape. The station takes the cadet in. Meet Rook and Barrow. | Stinger, Lancer Drone, Splitter | Stinger Mothership |
-| **2. The Squad** | Quayle, Ash and Marlow join. Rescues, escorts, rivalry. First promotion. | Medic Carrier, Juggernaut | Mother Medic |
-| **3. No Origin** | Strange signals from the station itself. Nobody answers questions about it. | Cloaker | Hive Queen |
-| **4. The Dinner** | High rank. Voss invites the squad to dinner and reveals the Alien Tech. | Elite versions | Juggernaut Alpha, Leviathan |
-| **5. Titan** | The whole task force attacks. The search inside. The lifeform. The choice. | – | TITAN, then a finale |
+| Act | Phase | What happens |
+|---|---|---|
+| **I. The Escape** | Learn | Coming home, mastering the Falcon, meeting the allies and Voss. Light, fun missions, many of them flown alone. |
+| **II** | Belong | The bond with the allies, above all. Each lends the player their ship for a mission. Ship specials. Voss makes the player team leader. |
+| **III** | Lose certainty | An unknown Titan falls upon the base. It feels like the end. A desperate defence of home. Hints that something is wrong. All allies survive. |
+| **IV** | Choose | Voss calls a meeting about the Alien Tech. The player is let down by it; the allies talk them into going. The serpent guards the way, then a quiet break-in, the lifeform, the choice (section 6). |
 
-### Chapter 1 missions
-
-| Mission | Goal | Teaches | Bond |
-|---|---|---|---|
-| 1. Sole Survivor | Get home | Steering, firing, charged salvo | Voss |
-| 2. Second Chance | Fly a patrol with Rook | Drift, edge arrows, comms range | Rook teaches, and covers a mistake |
-| 3. Supply Line | Escort a convoy | Lancer Drones, power-ups | Barrow is flying the convoy |
-| 4. What's Left | Search the wreck field of the first squad | Splitters, first special | The player finds a squad mate's last message |
-| 5. The Nest | Destroy the Stinger Mothership | Calling in companions | First win together |
-
-**Endless unlocks after mission 5.** Every alien, boss, power-up and special met in the
-story is then added to Endless.
+**Decided**
+- **Voss tells half the truth in ACT IV:** the tech makes monsters, so the station must hold
+  it. The lifeform adds the rest: anyone who holds it, including the player.
+- **The Titan of ACT III is a member of the lost first squad**, who did get the artifact. The
+  player finds out only in ACT IV. Until then there are only hints.
+- **The Titans of ACT III and IV are different**, in look and in how they are fought.
+- **Nobody leads the squad** but Voss until the player is appointed in ACT II.
+- **Missions never depend on rank**, nor on which ships or upgrades the player owns.
+- **Story and Endless are the game.** The story replaces the campaign.
+- **Alien Tech stays the currency** of the Store and Endless. The story doesn't explain it
+  before ACT IV.
+- **A ship can be bought once the player has flown it in the story.**
 
 ## 6. The choice and the two finales (decided)
 
@@ -189,7 +188,7 @@ doubt: the player never gets proof that it is telling the truth.
 1. Is the mothership in the opening the **same** one as the Titan's? *Suggested: yes, so the
    returning scene makes sense. The Titan drove the first squad out.*
 2. Does Voss know what the station is for, or are they also being used?
-3. Do any allies die before the finale, or do all of them live to face the player?
+3. Which member of the lost squad became the Titan of ACT III?
 4. The lifeform's name and look.
 5. Are the ally names and personalities right?
 6. How does the story branch after the returning scene, beyond section 6?
