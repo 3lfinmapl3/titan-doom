@@ -7,8 +7,9 @@ watch. Rules are in the simulation, looks in `src/render`.
 |---|---|
 | `config/wreck.ts` | All numbers: how long a hull burns, pieces, damage |
 | `sim/systems/wreckage.ts` | Burning hulls, flying pieces and what they hit |
-| `render/WreckRenderer.ts`, `render/shards.ts` | The dying hull, and jagged pieces cut from the alien's own picture |
-| `render/EffectsRenderer.ts` | Fire, soot, embers, flashes |
+| `render/WreckRenderer.ts` | The dying hull, and painted pieces tinted with the alien's colour |
+| `render/Fireballs.ts` | Painted fire frames, blended from one to the next |
+| `render/EffectsRenderer.ts` | Smoke, embers, flashes, and which fire goes where |
 | `render/KillMoments.ts` | Which death is worth a moment, and how it is filmed |
 | `render/CameraDirector.ts` | Slow motion and zoom |
 | `ui/MomentTitle.ts` | Black bars, the name of the moment, TAP TO SKIP |
@@ -23,6 +24,8 @@ watch. Rules are in the simulation, looks in `src/render`.
 Kills by wreckage count for whoever killed the first alien, so chains can be planned. Aliens
 that split explode at once, and neither their blast nor their pieces harm the brood. Small
 aliens just burst.
+
+The paintings are `public/assets/v3/fx_*`, cut from `ClaudeAssets` by `tools/process-art-v3.ps1`.
 
 ## Moments
 | Moment | When |

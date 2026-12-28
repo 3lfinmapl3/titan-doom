@@ -23,6 +23,7 @@ npm run android    # web build + debug APK in platform/android/
 # after new paintings land in ../art_v1 (strips watermark, crops, resizes into public/assets/v1)
 powershell -ExecutionPolicy Bypass -File tools/process-art.ps1
 powershell -ExecutionPolicy Bypass -File tools/process-art-v2.ps1
+powershell -ExecutionPolicy Bypass -File tools/process-art-v3.ps1
 
 # after a ship painting changes (../ship_<name>_t<tier>.png): its picture and outline for the 3D hangar ship
 powershell -ExecutionPolicy Bypass -File tools/process-ships-3d.ps1

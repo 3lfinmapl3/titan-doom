@@ -42,8 +42,8 @@ Clips marked `stage` in `Samples.ts` belong to the screen they started on.
 player into the next level.
 
 ## Recordings
-The music is recordings only, from `ClaudeAssets/music_v2`. Until its own song arrives, the TITAN
-uses the boss song. The first songs and the synth score left the game in v0.19; the original
+The music is recordings only, from `ClaudeAssets/music_v2`. The TITAN
+has its own song. The first songs and the synth score left the game in v0.19; the original
 files stay in `ClaudeAssets/art_v1/sfx`.
 `config/music.ts` lists every recording with where it starts and where it hands
 over. Songs are streamed through media elements, because decoded they would
@@ -53,12 +53,15 @@ one plays.
 - **Menu:** the two hangar themes in turn.
 - **Battle:** the battle tracks in turn, starting with a random one, without quiet
   openings: the first two songs start two seconds before their beat drops.
-- **Boss:** blends over to `boss` and repeats it until the
-  level ends.
+- **Boss:** blends over to `boss_2`, or `titan` for the TITAN (`BOSS_SONGS`), and repeats it until
+  the level ends.
 - **Story:** `STORY_CUES` gives each scene its song, loudness and blends. `a1_dread` starts so
   that it breaks off at the explosion, where `a1_escape` begins with its impact; the chase
   jumps to where that recording's drums begin. Cues that can't wait are loaded ahead
   (`SongPlayer.prepare`). The homecoming plays on through the debrief.
+  Mission 2 uses `hangar`, `yard`, `alone` and `bill`; `music.cut()` stops a song dead when the
+  light appears.
+- **Missing:** the victory and defeat stings. Nothing plays in their place.
 
 ## Balance
 Effects have their own compressor, so a wild fight can't bury the music or push

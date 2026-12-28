@@ -65,6 +65,17 @@ export class Dialogue {
     else this.current = null;
   }
 
+  /** Everything stops, in the middle of the word if need be. */
+  cut(): void {
+    this.queue.length = 0;
+    this.current = null;
+  }
+
+  /** The current line has been typed out, whether it has been read or not. */
+  get spoken(): boolean {
+    return this.current !== null && this.shown >= this.current.text.length;
+  }
+
   update(dt: number): void {
     if (this.current) {
       this.age += dt;

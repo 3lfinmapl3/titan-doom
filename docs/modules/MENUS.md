@@ -84,3 +84,8 @@ main menu returns `'exit'`, which closes the app.
 Screens are laid out for the 1920×1080 safe area plus whatever extra width the
 phone has. Menu scenes simply restart on a resize; the battle HUD re-lays out
 in place.
+
+## Story picker and badges
+
+STORY opens `ui/MissionPicker.ts`, with the next mission highlighted. A badge sits on STORY while a
+mission waits. Buttons that spend EXP use the gold plate (`MetalButton`, `buy`).

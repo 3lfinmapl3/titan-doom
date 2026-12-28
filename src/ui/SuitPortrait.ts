@@ -31,6 +31,10 @@ const BUSTS: Readonly<Record<CastId, Bust>> = {
     key: TEX.portrait('voss'), crop: { x: 76, y: 0, size: 480 }, thick: 9,
     lamps: [[[255, 193], [270, 209], [293, 216]], [[369, 190], [348, 208], [321, 216]]],
   },
+  barrow: {
+    key: TEX.portrait('barrow'), crop: { x: 80, y: 0, size: 500 }, thick: 13,
+    lamps: [[[262, 196], [284, 212], [318, 214]], [[446, 192], [424, 210], [388, 214]]],
+  },
 };
 
 type Layer = 'lamp' | 'spill';

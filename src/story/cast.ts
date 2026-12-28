@@ -6,7 +6,7 @@
  * painting with a dark visor; what a character feels shows in the light behind
  * it (see visor.ts and ui/SuitPortrait.ts).
  */
-export type CastId = 'pilot' | 'voss';
+export type CastId = 'pilot' | 'voss' | 'barrow';
 
 /** What the light in a visor shows. */
 export type Mood = 'calm' | 'stern' | 'alert' | 'grief';
@@ -50,6 +50,11 @@ export const CAST: Readonly<Record<CastId, CastMember>> = {
   voss: {
     name: 'CMDR. VOSS', title: 'COMMANDER VOSS', color: 0xffb27a, light: 0xff5a3a,
     voice: { type: 'sawtooth', pitch: 118, spread: 0.12, dur: 0.075, every: 3, gain: 0.085, lowpass: 900, growl: 0.55 },
+  },
+  // Big, warm and in no hurry.
+  barrow: {
+    name: 'BARROW', title: 'ONYX BARROW', color: 0xffc46b, light: 0xffa02e,
+    voice: { type: 'square', pitch: 172, spread: 0.3, dur: 0.07, every: 2, gain: 0.05, lowpass: 720, growl: 0.2 },
   },
 };
 

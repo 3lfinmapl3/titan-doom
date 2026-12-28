@@ -10,10 +10,12 @@ import Phaser from 'phaser';
 import { DEPTH } from '../config/display';
 import type { SimEvents } from '../sim/events';
 import type { World } from '../sim/World';
-import { TEX } from './textures';
+import { Fireballs } from './Fireballs';
+import { SHEETS, TEX } from './textures';
 
-/** Width of the puff picture. */
+/** Width of the puff picture, and of the smoke in a painted frame. */
 const PUFF = 128;
+const SMOKE = 220;
 const sizes = new WeakMap<object, number>();
 
 interface FadingLine {
@@ -33,6 +35,7 @@ export class EffectsRenderer {
   private readonly smoke: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly fire: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly soot: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly balls: Fireballs;
   private readonly embers: Phaser.GameObjects.Particles.ParticleEmitter;
   /** Size of the next puffs of fire and soot, in world units. */
   private puff = 100;
@@ -60,17 +63,19 @@ export class EffectsRenderer {
     }).setDepth(DEPTH.effects - 2);
 
     // Puffs swell fast, then hang; each keeps the size it was born with.
-    const swell = (from: number, to: number) => ({
+    const swell = (from: number, to: number, art = PUFF) => ({
       onEmit: (p?: Phaser.GameObjects.Particles.Particle) => {
-        const size = (this.puff / PUFF) * (0.6 + Math.random() * 0.8);
+        const size = (this.puff / art) * (0.6 + Math.random() * 0.8);
         if (p) sizes.set(p, size);
         return size * from;
       },
       onUpdate: (p: Phaser.GameObjects.Particles.Particle, _k: string, t: number) => (sizes.get(p) ?? 1) * (from + (to - from) * (1 - (1 - t) ** 3)),
     });
-    this.soot = scene.add.particles(0, 0, TEX.puff, {
+    this.balls = new Fireballs(scene, DEPTH.effects - 1);
+    this.soot = scene.add.particles(0, 0, TEX.smoke, {
+      frame: Array.from({ length: SHEETS.smoke.frames }, (_, i) => i),
       emitting: false, lifespan: { min: 700, max: 1500 }, speed: { min: 10, max: 120 }, rotate: { min: 0, max: 360 },
-      scale: swell(0.7, 1.9), alpha: { start: 0.5, end: 0 }, tint: 0x2b2320, maxAliveParticles: 70,
+      scale: swell(0.7, 1.9, SMOKE), alpha: { start: 0.62, end: 0 }, tint: 0x3a3230, maxAliveParticles: 70,
     }).setDepth(DEPTH.effects - 4);
     this.fire = scene.add.particles(0, 0, TEX.puff, {
       emitting: false, lifespan: { min: 260, max: 760 }, speed: { min: 20, max: 210 }, rotate: { min: 0, max: 360 },
@@ -124,6 +129,7 @@ export class EffectsRenderer {
   update(dt: number, pace = 1): void {
     dt *= pace;
     for (const e of [this.sparks, this.smoke, this.fire, this.soot, this.embers]) e.timeScale = pace;
+    this.balls.update(dt);
     this.scene.tweens.timeScale = Math.max(0.05, pace);
     const g = this.lines;
     g.clear();
@@ -147,12 +153,14 @@ export class EffectsRenderer {
     const { x, y, radius } = e;
     this.puff = radius * 1.1;
     this.soot.explode(Math.min(12, 3 + radius / 28), x, y);
-    this.fire.explode(Math.min(26, 6 + radius / 12), x, y);
+    this.fire.explode(Math.min(12, 3 + radius / 26), x, y);
+    this.balls.add(x, y, radius * 2.3, 0.5 + Math.min(0.75, radius / 400));
     this.puff = radius * 0.5;
     for (let i = 0; i < Math.min(6, radius / 45); i++) {
       const a = Math.random() * Math.PI * 2;
       const r = radius * (0.35 + Math.random() * 0.45);
-      this.fire.explode(3, x + Math.cos(a) * r, y + Math.sin(a) * r);
+      this.fire.explode(2, x + Math.cos(a) * r, y + Math.sin(a) * r);
+      if (i % 2 === 0) this.balls.add(x + Math.cos(a) * r, y + Math.sin(a) * r, radius * (0.8 + Math.random() * 0.5), 0.45 + Math.random() * 0.5);
     }
     this.embers.explode(Math.min(36, 6 + radius / 7), x, y);
     this.burst(x, y, e.color, Math.min(14, 4 + radius / 24), 1);
@@ -219,7 +227,8 @@ export class EffectsRenderer {
   private alienKilled(e: SimEvents['alienKilled']): void {
     // Small ones burn out in a moment; the big ones also explode via the 'explosion' event.
     this.puff = e.radius * 1.7;
-    this.fire.explode(6, e.x, e.y);
+    this.fire.explode(3, e.x, e.y);
+    this.balls.add(e.x, e.y, e.radius * 5, 0.5);
     this.soot.explode(2, e.x, e.y);
     this.embers.explode(7, e.x, e.y);
     this.burst(e.x, e.y, e.color, 5, 1);

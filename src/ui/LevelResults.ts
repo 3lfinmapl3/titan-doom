@@ -35,7 +35,7 @@ export interface ResultsOptions {
   /** How the picked order ended. */
   order?: OrderState | null;
   /** A story mission: its own rewards and a medal in place of the rank. */
-  story?: { rewards: Row[]; medal: string; line: string };
+  story?: { rewards: Row[]; medal: string; head: string; line: string };
 }
 
 export type Row = [label: string, value: string, color?: string];
@@ -109,7 +109,7 @@ function highlights(scene: Phaser.Scene, screen: ConsoleDisplay, world: World, p
 
 function storyMedal(scene: Phaser.Scene, screen: ConsoleDisplay, story: NonNullable<ResultsOptions['story']>, left: number, accent: string): void {
   screen.add(scene.add.image(left + 100, 145, story.medal).setDisplaySize(215, 215));
-  screen.type(text(scene, left + 240, 110, 'FIRST MEDAL', 38, accent).setOrigin(0, 0.5));
+  screen.type(text(scene, left + 240, 110, story.head, 38, accent).setOrigin(0, 0.5));
   screen.type(text(scene, left + 240, 165, story.line, 24).setOrigin(0, 0.5));
 }
 

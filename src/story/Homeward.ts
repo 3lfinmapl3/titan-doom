@@ -22,13 +22,23 @@ const BEHIND = 1.1;
 const ARRIVAL = 2200;
 const UNITS_PER_KM = 100;
 
+/** A flight home: how far it is at first, the least it gets while there is story left, and how fast it goes by. */
+export interface Journey {
+  start: number;
+  hold: number;
+  pace: number;
+}
+
 export class Homeward {
   x = 0;
-  y = -START;
-  private left = START;
+  y: number;
+  private left: number;
   private landed = false;
 
-  constructor(private readonly world: World) {}
+  constructor(private readonly world: World, private readonly journey: Journey = { start: START, hold: HOLD, pace: PACE }) {
+    this.left = journey.start;
+    this.y = -journey.start;
+  }
 
   get distance(): number {
     const p = this.world.player;
@@ -47,7 +57,7 @@ export class Homeward {
 
   update(dt: number): void {
     if (this.landed) return;
-    this.left = Math.max(HOLD, this.left - PACE * dt);
+    this.left = Math.max(this.journey.hold, this.left - this.journey.pace * dt);
     this.place(clamp(this.distance, this.left * AHEAD, this.left * BEHIND));
   }
 

@@ -1,6 +1,6 @@
 # ACT I, mission 2: "Three Blinks"
 
-**Nothing here is built yet.** Every line is a draft: change, cut or rewrite any of them. About
+**Built from this draft on 2026-12-29.** Every line can still be changed, cut or rewritten. About
 9 minutes: 2 in the hangar, 6 flying, 1 back home.
 
 **Decided:** the friend is **Lark**; Voss recognises the signal and never admits it. Nobody counts

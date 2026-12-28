@@ -10,11 +10,17 @@ import type { ShipId } from '../config/ships';
 import { PIECES } from '../sim/hazards/HazardField';
 import { shieldStrength } from '../sim/combat';
 import type { Alien } from '../sim/types';
+import { PRACTICE_DRONES, practiceLook } from '../story/practice';
 import { DEVICE_KINDS, ROCK_LOOKS, deviceTexture, rockTexture } from './hazardTextures';
 
 export const TEX = {
   glow: 'fx-glow',
   spark: 'fx-spark',
+  /** Sheets of painted frames (SHEETS): an explosion from burst to embers, clouds of smoke, torn-off pieces. */
+  fire: 'fx-fire',
+  smoke: 'fx-smoke',
+  wreckSmall: 'fx-wreck-small',
+  wreckBig: 'fx-wreck-big',
   /** A ragged cloud, tinted into fire or smoke. */
   puff: 'fx-puff',
   ring: 'fx-ring',
@@ -32,7 +38,7 @@ export const TEX = {
   commPanel: 'comm-panel',
   commander: 'commander',
   /** Suited pilots standing, by rank: 1..3. */
-  portrait: (who: 'pilot' | 'voss') => `portrait-${who}`,
+  portrait: (who: 'pilot' | 'voss' | 'barrow') => `portrait-${who}`,
   titanHull: 'titan-hull',
   titanWound: 'titan-wound',
   titanFull: 'titan-full',
@@ -47,6 +53,17 @@ export const TEX = {
   holoPanel: 'holo-panel',
   console: 'console-display',
   button: 'button-plate',
+  buttonBuy: 'button-buy',
+  badge: 'badge-alert',
+  /** ACT I, mission 2. */
+  hangarPads: 'story-hangar-pads',
+  hangarWindow: 'story-hangar-window',
+  hangarCup: 'story-hangar-cup',
+  barrowWorking: 'story-barrow-working',
+  barrowBill: 'story-barrow-bill',
+  helmet: 'story-helmet',
+  gate: 'story-gate',
+  signalWreck: 'story-signal-wreck',
   juggernautCracked: 'alien-juggernaut-cracked',
   juggernautBare: 'alien-juggernaut-bare',
   hiveQueen: 'boss-hive-queen',
@@ -69,6 +86,7 @@ const ALIEN_ART: Partial<Record<AlienId, string>> = {
 
 /** Texture for an alien in its current state (damage stages, boss art). */
 export function alienTexture(a: Alien): string {
+  if (a.def.look) return a.def.look;
   if (a.def.boss?.id === 'hiveQueen') return TEX.hiveQueen;
   const art = ALIEN_ART[a.def.id];
   if (art) return art;
@@ -91,6 +109,7 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   scene.load.image(TEX.commPanel, 'assets/v1/comm_panel.png');
   scene.load.image(TEX.commander, 'assets/v2/suit_voss.png');
   preloadV2(scene);
+  preloadV3(scene);
   for (let t = 0; t < RANK_TIERS.length; t++) scene.load.image(TEX.medal(t), `assets/v1/medal_${t + 1}.png`);
   scene.load.image(TEX.revive, 'assets/v1/revive.png');
   scene.load.image(TEX.statsPanel, 'assets/v1/stats_panel.png');
@@ -105,6 +124,33 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   for (const part of ['head', 'body', 'tail'] as const) scene.load.image(TEX.leviathan(part), `assets/v1/boss_leviathan_${part}.png`);
   scene.load.image(TEX.tech, 'assets/item_alien_tech.png');
   scene.load.image(TEX.capsule, 'assets/item_powerup_capsule.png');
+}
+
+/** Painted frames in a sheet: how many, and the edge of one in pixels. */
+export const SHEETS = {
+  fire: { file: 'fx_fire.jpg', frames: 9, size: 256 },
+  smoke: { file: 'fx_smoke.png', frames: 4, size: 256 },
+  wreckSmall: { file: 'fx_wreck_small.png', frames: 16, size: 128 },
+  wreckBig: { file: 'fx_wreck_big.png', frames: 9, size: 192 },
+} as const;
+
+function preloadV3(scene: Phaser.Scene): void {
+  const load = (key: string, file: string): void => void scene.load.image(key, `assets/v3/${file}`);
+  for (const [name, { file, size }] of Object.entries(SHEETS)) {
+    scene.load.spritesheet(TEX[name as keyof typeof SHEETS], `assets/v3/${file}`, { frameWidth: size, frameHeight: size });
+  }
+  load(TEX.buttonBuy, 'button_buy.png');
+  load(TEX.badge, 'badge_alert.png');
+  load(TEX.portrait('barrow'), 'portrait_barrow.jpg');
+  load(TEX.hangarPads, 'hangar_pads.jpg');
+  load(TEX.hangarWindow, 'hangar_window.jpg');
+  load(TEX.hangarCup, 'hangar_cup.jpg');
+  load(TEX.barrowWorking, 'barrow_working.jpg');
+  load(TEX.barrowBill, 'barrow_bill.jpg');
+  load(TEX.helmet, 'helmet_frame.png');
+  for (let i = 0; i < PRACTICE_DRONES; i++) load(practiceLook(i), `practice_${i}.png`);
+  load(TEX.gate, 'yard_gate.png');
+  load(TEX.signalWreck, 'signal_wreck.png');
 }
 
 /** Ships seen around the station. */

@@ -17,15 +17,15 @@ import { GpsPointer } from '../ui/GpsPointer';
 import { MetalButton } from '../ui/MetalButton';
 import { RenameOverlay } from '../ui/RenameOverlay';
 import { CommPanel } from '../ui/CommPanel';
-import { ConsoleDisplay } from '../ui/ConsoleDisplay';
-import { fillResults, type Row } from '../ui/LevelResults';
+import { BillTicker } from '../ui/BillTicker';
+import { showDebrief } from '../ui/debrief';
+import { LAUNCH_LIGHT } from '../ui/HangarShip';
+import { PlaceMark } from '../ui/PlaceMark';
 import { StoryComm } from '../ui/StoryComm';
 import { StoryHint } from '../ui/StoryHint';
-import { finishActOne } from '../meta/story';
-import { TEX } from '../render/textures';
-import { ACTS } from '../story/acts';
+import { finishMission } from '../meta/story';
 import { COMPUTER_VOICE } from '../story/cast';
-import type { RadioNote } from '../story/OpeningMission';
+import type { RadioNote } from '../story/StoryMission';
 import type { MissionSession } from './MissionScene';
 
 const COVER_DEPTH = 200;
@@ -45,6 +45,8 @@ export class MissionHudScene extends Phaser.Scene {
   private hint!: StoryHint;
   private pointers!: EdgePointers;
   private gps!: GpsPointer;
+  private mark!: PlaceMark;
+  private ticker: BillTicker | null = null;
   private hull!: Phaser.GameObjects.Graphics;
   private pauseBtn!: Phaser.GameObjects.Text;
   private pauseMenu: Phaser.GameObjects.Container | null = null;
@@ -68,6 +70,8 @@ export class MissionHudScene extends Phaser.Scene {
 
     this.pointers = new EdgePointers(this, HUD_DEPTH.pointers);
     this.gps = new GpsPointer(this, HUD_DEPTH.pointers);
+    this.mark = new PlaceMark(this, HUD_DEPTH.pointers);
+    this.ticker = session.mission.bill && new BillTicker(this, session.mission.bill, HUD_DEPTH.panels);
     this.hull = this.add.graphics().setDepth(HUD_DEPTH.panels);
     this.joystick = new VirtualJoystick(this, HUD_DEPTH.controls);
     this.fire = new FireButton(this, HUD_DEPTH.controls, () => ({
@@ -94,7 +98,11 @@ export class MissionHudScene extends Phaser.Scene {
     });
     this.layout();
 
-    if (session.seamless) {
+    if (session.entry === 'light') {
+      this.cameras.main.setAlpha(1).fadeIn(520, ...LAUNCH_LIGHT);
+      return;
+    }
+    if (session.entry === 'seamless') {
       // The controls come up gently over the picture the opening left.
       this.cameras.main.setAlpha(0);
       this.tweens.add({ targets: this.cameras.main, alpha: 1, duration: 1400, delay: 700 });
@@ -118,6 +126,8 @@ export class MissionHudScene extends Phaser.Scene {
     if (paused) return;
     const { home } = mission;
     this.gps.update(deltaMs / 1000, mission.gps && !this.over, home.bearing, home.distance, home.km, width, height);
+    this.mark.update(deltaMs / 1000, this.over ? null : mission.mark, camera, width, height);
+    this.ticker?.update();
     this.comm.setVisible(!this.naming && !this.over);
     this.comm.setHeld(mission.calling);
     this.comm.update(deltaMs / 1000);
@@ -207,39 +217,24 @@ export class MissionHudScene extends Phaser.Scene {
     this.over = true;
     this.input.enabled = false;
     const { profile, store } = this.session;
-    this.paid = finishActOne(profile);
+    this.paid = finishMission(profile, this.session.index);
     store.save(profile);
     samples.fadeStage();
+    const { epilogue } = this.session;
     const { width, height } = this.scale;
     const dark = this.add.rectangle(width / 2, height / 2, width * 2, height * 2, 0x000000).setDepth(COVER_DEPTH).setAlpha(0);
     this.tweens.add({
       targets: dark, alpha: 1, duration: DARK_MS, ease: 'Sine.easeIn',
       onComplete: () => {
         this.session.paused = true;
-        this.time.delayedCall(900, () => this.showEnd());
+        this.time.delayedCall(900, () => (epilogue ? epilogue(this.paid) : this.showEnd()));
       },
     });
   }
 
-  /** The debrief, on the same console as after any level. */
   private showEnd(): void {
     this.input.enabled = true;
-    const { world, profile } = this.session;
-    const rewards: Row[] = this.paid
-      ? [['EXP', `+${this.paid.exp}`, COLORS.comm], ['SHIP', 'FALCON', COLORS.comm], ['MEDAL', 'THE ESCAPE', COLORS.comm]]
-      : [['FLOWN AGAIN', 'FOR THE LOVE OF IT']];
-    const screen = new ConsoleDisplay(this, COVER_DEPTH + 1);
-    fillResults(this, screen, world, profile, {
-      title: `ACT - ${ACTS[0]!.number}  COMPLETE`, good: true, stars: null,
-      story: { rewards, medal: TEX.medal(0), line: 'You brought her home.' },
-      buttons: [{
-        label: 'CONTINUE', accent: 0xffc21a, primary: true,
-        onClick: () => {
-          this.input.enabled = false;
-          this.session.leave();
-        },
-      }],
-    });
-    screen.boot();
+    const { world, profile, index, leave } = this.session;
+    showDebrief(this, COVER_DEPTH + 1, { world, profile, index, paid: this.paid, onDone: leave });
   }
 }

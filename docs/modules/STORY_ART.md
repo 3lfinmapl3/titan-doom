@@ -33,5 +33,10 @@ cartoon. `story/visor.ts` shows a mood by light alone:
 | alert | A quick, fine shimmer |
 | grief | Burns down to embers, slowly. Speaking barely lifts it. |
 
-Painted suits for Rook, Barrow, Quayle, Ash and Marlow are in `ClaudeAssets/art_v2`. They come
-into the game when those characters speak.
+Barrow is in the game since mission 2. Painted suits for Rook, Quayle, Ash and Marlow are in
+`ClaudeAssets/art_v2` and come in when those characters speak.
+
+## The hangar, seen from inside a helmet
+
+`ui/HelmetView.ts` puts a painted helmet rim around `HangarStoryScene`. The views (pads, cup, window,
+Barrow at work, Barrow with the bill) are in `public/assets/v3`, cut by `tools/process-art-v3.ps1`.

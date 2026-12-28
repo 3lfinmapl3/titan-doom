@@ -77,7 +77,7 @@ export class CutsceneScene extends Phaser.Scene {
     const { store, profile } = this.data_;
     profile.story.openingSeen = true;
     store.save(profile);
-    this.scene.start('mission', { store, profile, seamless });
+    this.scene.start('mission', { store, profile, index: 0, entry: seamless ? 'seamless' : 'dark' });
   }
 
   private build(): void {

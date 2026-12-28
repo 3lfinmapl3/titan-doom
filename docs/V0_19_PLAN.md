@@ -1,7 +1,7 @@
 # v0.19: fix list
 
-**Status, 2026-12-28:** built, except the remaining songs and the art (waiting for the files), ACT I
-mission 2, and point 6, which needs a phone.
+**Status, 2026-12-29:** built, with the new songs, the art and ACT I mission 2. Open: the victory and
+defeat stings, and point 6, which needs a phone.
 
 From the user's notes of 2026-12-28. "Now" is what the game does
 today, read from the code. Numbers under "Plan" are proposals.

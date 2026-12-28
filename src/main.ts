@@ -9,6 +9,7 @@ import { BattleScene } from './scenes/BattleScene';
 import { BootScene } from './scenes/BootScene';
 import { CutsceneScene } from './scenes/CutsceneScene';
 import { FleetScene } from './scenes/FleetScene';
+import { HangarStoryScene } from './scenes/HangarStoryScene';
 import { HudScene } from './scenes/HudScene';
 import { InfoScene } from './scenes/InfoScene';
 import { LandingScene } from './scenes/LandingScene';
@@ -38,7 +39,7 @@ const game = new Phaser.Game({
   // Sound goes through our own audio engine (src/audio), not Phaser's sound manager.
   audio: { noAudio: true },
   fps: { target: 60 },
-  scene: [BootScene, TitleScene, TitleRevealScene, MenuScene, FleetScene, StoreScene, SettingsScene, InfoScene, BattleScene, HudScene, CutsceneScene, MissionScene, LandingScene, MissionHudScene],
+  scene: [BootScene, TitleScene, TitleRevealScene, MenuScene, FleetScene, StoreScene, SettingsScene, InfoScene, BattleScene, HudScene, CutsceneScene, MissionScene, LandingScene, MissionHudScene, HangarStoryScene],
 });
 
 // Dev builds only: expose the game for debugging from the console. Stripped from production builds.

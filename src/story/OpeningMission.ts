@@ -11,48 +11,18 @@
  * step and `update` once per frame in real time (so slow motion doesn't slow
  * the dialogue), and reads the public fields to know what to show.
  */
-import type { AlienDef } from '../config/aliens';
 import { clamp } from '../core/math';
-import type { HazardField } from '../sim/hazards/HazardField';
 import type { ControlIntent } from '../sim/types';
 import type { World } from '../sim/World';
 import { BURST_SLOWMO, BurstLesson } from './BurstLesson';
-import type { Mood } from './cast';
-import { Dialogue, type CommLayout } from './Dialogue';
-import { Homeward } from './Homeward';
-import { PilotMonitor } from './PilotMonitor';
 import { LANDING_SECONDS } from './film/LandingFilm';
-import { ScriptRunner, until, wait, type Script, type Wait } from './script';
+import { until, wait, type Script } from './script';
 import { breather, leftovers, squadron, TRAINER } from './squadrons';
-
-/** What the player is being shown how to do. */
-export type Hint = 'steer' | 'fire' | 'charge';
-/** What the scene should play underneath. */
-export type Score = 'calm' | 'hunted' | 'home';
-/** How the camera should frame the ship. */
-export type Shot = 'flight' | 'fight' | 'arrival';
-
-/** What the ship's computer puts on the comms panel. `waiting` keeps it there, with running dots. */
-export interface RadioNote {
-  text: string;
-  waiting: boolean;
-  alert: boolean;
-}
+import { StoryMission } from './StoryMission';
 
 /** Shares of full hull: after the escape, and after the mine. */
 const HULL_AT_START = 0.5;
 const HULL_AFTER_MINE = 0.2;
-/** Nobody is shot down while still learning: until the last fight the hull never drops below this share. */
-const HULL_FLOOR = 0.15;
-/** The ship patches itself up: seconds without a hit, share of hull per second, and the most it can do. */
-const REPAIR = { after: 4, rate: 0.022, upTo: 0.5 } as const;
-const SPAWN_BEHIND = 1150;
-/**
- * Hunters may not circle out of gun range for ever, or fall behind a ship that
- * runs. Each is drawn in: seconds after it appears, how near it gets, and how
- * the pull (units/s) grows.
- */
-const PULL = { after: 3, reach: 480, growth: 60, max: 340 } as const;
 /**
  * The final squadron comes once the mission has run this long (seconds), so a
  * quick player gets a longer last fight. It always lasts between `least` and `most`.
@@ -69,57 +39,20 @@ const STANDSTILL = 6;
 /** The autopilot turns her towards the base before the station takes over. */
 const LINE_UP_SECONDS = 2.6;
 
-export class OpeningMission {
-  readonly dialogue = new Dialogue();
-  readonly field: HazardField;
-  readonly home: Homeward;
-  readonly monitor: PilotMonitor;
-  /** Controls the player has been given. */
-  readonly controls = { stick: false, fire: false };
-  hint: Hint | null = null;
-  /** The comms panel's message; null = the panel is away. */
-  radio: RadioNote | null = null;
-  /** The opening call: nothing to fly yet, and the big call panel is in use. */
-  calling = true;
-  /** The name screen should be open. */
-  naming = false;
-  /** The GPS shows the way to the base. */
-  gps = false;
-  /** null = nothing but the sound of space. */
-  score: Score | null = 'calm';
-  shot: Shot = 'flight';
-  /** Time scale the scene should hold, or null for normal. */
-  slowTo: number | null = null;
-
-  /** Seconds into the landing (film/LandingFilm.ts), or null before it. */
-  landing: number | null = null;
-
-  private readonly runner: ScriptRunner;
+export class OpeningMission extends StoryMission {
   private readonly burst: BurstLesson;
-  private readonly offs: (() => void)[];
-  private kills = 0;
-  private salvo = false;
-  /** Holding FIRE charges the salvo. */
-  private charging = false;
-  /** The ship can be shot down. */
-  private mortal = false;
-  private repairing = false;
-  private untouched = 0;
-  private flown = 0;
-  private clock = 0;
   /** Who flies while the player can't: the autopilot, nobody, or the autopilot on its way into the base. */
   private autopilot: 'cruise' | 'off' | 'dock' = 'cruise';
 
   /** `name` is null for a pilot who hasn't been asked yet. */
-  constructor(private readonly world: World, private name: string | null) {
-    this.field = world.hazards;
+  constructor(world: World, name: string | null) {
+    super(world, name);
     // Shoves only, until the player has learned to fly.
     this.field.harm = 0;
     this.field.territory = 'titan';
-    this.home = new Homeward(world);
-    this.monitor = new PilotMonitor(world, this.field);
+    this.calling = true;
+    this.score = 'calm';
     this.burst = new BurstLesson(world);
-    this.runner = new ScriptRunner(this.script());
     const p = world.player;
     p.angle = p.aim = -Math.PI / 2;
     p.vy = -p.def.speed * 0.6;
@@ -127,30 +60,10 @@ export class OpeningMission {
     // Wreckage on both sides from the first second, clear of the autopilot's path.
     for (let i = 0; i < 9; i++) this.field.addRock({ x: (i % 2 ? 1 : -1) * world.rng.range(330, 950), y: 300 - i * 330 });
     this.field.setCount(5);
-    this.offs = [
-      world.bus.on('alienKilled', () => this.kills++),
-      world.bus.on('heavyFired', () => (this.salvo = true)),
-      world.bus.on('shipHit', () => (this.untouched = 0)),
-      world.bus.on('shipDestroyed', () => this.monitor.onDown()),
-    ];
-  }
-
-  destroy(): void {
-    this.offs.forEach((off) => off());
-  }
-
-  /** The player has typed a name. */
-  setName(name: string): void {
-    this.name = name;
-    this.naming = false;
-  }
-
-  get pilotName(): string {
-    return this.name ?? 'CADET';
   }
 
   /** What the ship does with the player's input: autopilot at first, then only the controls handed over. */
-  steer(input: ControlIntent): ControlIntent {
+  override steer(input: ControlIntent): ControlIntent {
     const fire = this.controls.fire && input.fire;
     if (this.controls.stick) return { moveX: input.moveX, moveY: input.moveY, fire };
     if (this.autopilot === 'off') return { moveX: 0, moveY: 0, fire };
@@ -160,38 +73,14 @@ export class OpeningMission {
     return { moveX: Math.sin(this.clock * 0.8) * 0.16, moveY: -0.6, fire };
   }
 
-  /** After every simulation step. */
-  step(dt: number): void {
-    const { world } = this;
-    const p = world.player;
-    this.clock += dt;
-    this.home.update(dt);
+  override step(dt: number): void {
     this.burst.step(dt);
-    this.monitor.step(dt);
-    if (this.controls.stick && Math.hypot(p.thrustX, p.thrustY) > 0.2) this.flown += Math.hypot(p.vx, p.vy) * dt;
-    this.untouched += dt;
-    if (p.status === 'active') {
-      const share = p.hull / p.maxHull;
-      if (this.repairing && this.untouched > REPAIR.after && share < REPAIR.upTo) p.hull = Math.min(REPAIR.upTo, share + REPAIR.rate * dt) * p.maxHull;
-      if (!this.mortal) p.hull = Math.max(p.hull, p.maxHull * HULL_FLOOR);
-    }
-    // Nothing to collect in this mission.
-    world.drops.length = 0;
-    this.drawIn(dt);
-    // The burst is its own lesson, later: until then holding FIRE only fires the cannons.
-    if (!this.charging) p.charge = 0;
-  }
-
-  /** Once per frame, in real seconds. */
-  update(dt: number): void {
-    this.dialogue.update(dt);
-    this.runner.update(dt);
-    if (this.landing !== null) this.landing += dt;
+    super.step(dt);
   }
 
   // ---------------------------------------------------------------- the mission
 
-  private *script(): Script {
+  protected *script(): Script {
     yield* this.reconnect();
     yield* this.mine();
     yield* this.steerLesson();
@@ -392,47 +281,11 @@ export class OpeningMission {
     this.gps = false;
     this.landing = 0;
     yield wait(LANDING_SECONDS);
-    this.world.level.phase = 'victory';
-    this.world.level.timer = 0.1;
+    this.end();
   }
-
-  // ---------------------------------------------------------------- lines and enemies
 
   /** The ship's computer sees them first, and the music turns with it. */
   private warn(text: string): void {
-    this.radio = { text, waiting: false, alert: true };
-    this.score = 'hunted';
-  }
-
-  private voss(mood: Mood, text: string, layout: CommLayout = 'field'): Wait {
-    return until(this.dialogue.say({ speaker: { who: 'voss', mood }, text, layout }));
-  }
-
-  private pilot(text: string, layout: CommLayout = 'field', mood: Mood = 'calm'): Wait {
-    return until(this.dialogue.say({ speaker: { who: 'pilot', mood }, text, layout }));
-  }
-
-  /** Aliens that come up from behind the ship, off screen. */
-  private spawn(defs: readonly AlienDef[]): void {
-    const p = this.world.player;
-    const speed = Math.hypot(p.vx, p.vy);
-    const back = (speed > 40 ? Math.atan2(p.vy, p.vx) : p.angle) + Math.PI;
-    defs.forEach((def, i) => {
-      const a = back + (i - (defs.length - 1) / 2) * Math.min(0.35, 1.9 / defs.length);
-      const d = SPAWN_BEHIND + (i % 3) * 90;
-      this.world.spawnAlien(def, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { waveId: null, warping: false, angle: a + Math.PI });
-    });
-  }
-
-  private drawIn(dt: number): void {
-    const { player: p, aliens } = this.world;
-    if (p.status !== 'active') return;
-    for (const a of aliens) {
-      const pull = Math.min(PULL.max, (a.age - PULL.after) * PULL.growth);
-      const d = Math.hypot(p.x - a.x, p.y - a.y);
-      if (pull <= 0 || !a.alive || d <= PULL.reach) continue;
-      a.x += ((p.x - a.x) / d) * pull * dt;
-      a.y += ((p.y - a.y) / d) * pull * dt;
-    }
+    this.alarm(text, 'hunted');
   }
 }

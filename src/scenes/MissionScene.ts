@@ -19,17 +19,23 @@ import { CameraDirector } from '../render/CameraDirector';
 import { HazardRenderer } from '../render/HazardRenderer';
 import { EffectsRenderer } from '../render/EffectsRenderer';
 import { SpaceDust } from '../render/SpaceDust';
+import { StoryProps } from '../render/StoryProps';
 import { WreckRenderer } from '../render/WreckRenderer';
 import { WorldRenderer } from '../render/WorldRenderer';
 import { TitanBelow } from '../render/film/TitanBelow';
 import { newSkillRecord } from '../sim/director/SkillRecord';
 import { World } from '../sim/World';
-import { OpeningMission, type Score, type Shot } from '../story/OpeningMission';
+import { OpeningMission } from '../story/OpeningMission';
+import type { Score, Shot, StoryMission } from '../story/StoryMission';
+import { ThreeBlinks } from '../story/ThreeBlinks';
+import * as sfx from '../audio/sounds';
 import { HANDOVER } from '../story/film/EscapeFilm';
 import type { MenuData } from '../ui/screen';
 import type { LandingData } from './LandingScene';
 import { FixedStep, unzoomedView } from './FixedStep';
 
+/** Which battle backdrop each mission flies in front of. */
+const BACKDROPS = [0, 3] as const;
 /** Keeps the ship clear of the big comms panel. */
 const CALL_LIFT = -170;
 /**
@@ -42,14 +48,17 @@ const CAMERA: Readonly<Record<Shot, { view: number; lean: number }>> = {
   flight: { view: 1.32, lean: 1.7 }, fight: { view: 1.15, lean: 0.4 }, arrival: { view: 0.85, lean: 1 },
 };
 
-/** `seamless`: the opening's last picture is on screen, and the mission goes on from it. */
-export type MissionData = MenuData & { seamless?: boolean };
+/** How the picture opens: on from the film before it, out of the dark, or out of the light of a take-off. */
+export type Entry = 'seamless' | 'dark' | 'light';
+/** `index`: which mission (story/missions.ts). */
+export type MissionData = MenuData & { index?: number; entry?: Entry };
 
 /** Shared with MissionHudScene. */
 export interface MissionSession {
-  seamless: boolean;
+  index: number;
+  entry: Entry;
   world: World;
-  mission: OpeningMission;
+  mission: StoryMission;
   input: InputHub;
   camera: Phaser.Cameras.Scene2D.Camera;
   profile: Profile;
@@ -57,6 +66,8 @@ export interface MissionSession {
   paused: boolean;
   /** Switches to the menu; the HUD has already covered the screen. */
   leave(): void;
+  /** The mission has a last scene in the hangar: goes there. `paid`: what it earned. */
+  epilogue: ((paid: { exp: number } | null) => void) | null;
 }
 
 export class MissionScene extends Phaser.Scene {
@@ -64,9 +75,13 @@ export class MissionScene extends Phaser.Scene {
   private clock!: FixedStep;
   private worldRenderer!: WorldRenderer;
   private hazards!: HazardRenderer;
-  private titan!: TitanBelow;
+  /** Only where the first mission begins. */
+  private titan: TitanBelow | null = null;
   private effects!: EffectsRenderer;
   private wrecks!: WreckRenderer;
+  private props!: StoryProps;
+  /** Rings in a row. */
+  private chimes = 0;
   private backdrop!: Backdrop;
   private dust!: SpaceDust;
   private feel!: CameraDirector;
@@ -79,7 +94,7 @@ export class MissionScene extends Phaser.Scene {
     super('mission');
   }
 
-  create({ store, profile, seamless = false }: MissionData): void {
+  create({ store, profile, index = 0, entry = 'dark' }: MissionData): void {
     this.clock = new FixedStep();
     this.score = undefined;
     const world = new World({
@@ -87,33 +102,49 @@ export class MissionScene extends Phaser.Scene {
       // A throwaway record: the story never counts towards rank.
       skill: newSkillRecord(), tech: 0, now: Date.now(), scripted: true,
     });
-    const mission = new OpeningMission(world, profile.pilot.name);
+    const three = index === 1 ? new ThreeBlinks(world, profile.pilot.name) : null;
+    const mission = three ?? new OpeningMission(world, profile.pilot.name);
+    this.chimes = 0;
+    mission.onMoment = (m) => {
+      if (m === 'gate') sfx.ring(this.chimes++);
+      else {
+        this.chimes = 0;
+        sfx.billed();
+      }
+    };
     const input = new InputHub();
     input.add(new KeyboardControls(this));
 
-    this.backdrop = new Backdrop(this, 0);
+    this.backdrop = new Backdrop(this, BACKDROPS[index] ?? 0);
     this.dust = new SpaceDust(this);
     this.worldRenderer = new WorldRenderer(this, world);
     this.hazards = new HazardRenderer(this, world);
-    this.titan = new TitanBelow(this);
+    this.props = new StoryProps(this, mission);
+    this.titan = index === 0 ? new TitanBelow(this) : null;
     this.effects = new EffectsRenderer(this, world, profile.settings);
     this.wrecks = new WreckRenderer(this, world, (x, y, size) => this.effects.burn(x, y, size));
     const cam = this.cameras.main;
     cam.setBackgroundColor('#05060f');
     this.feel = new CameraDirector(cam, world, profile.settings);
     this.feel.view = CAMERA.flight.view;
-    this.feel.lift = CALL_LIFT;
-    this.feel.startFrom(HANDOVER.zoom);
+    if (index === 0) {
+      this.feel.lift = CALL_LIFT;
+      this.feel.startFrom(HANDOVER.zoom);
+    }
     this.sound_ = new BattleAudio(world, () => cam.worldView, false);
     this.ambience = new Ambience();
 
     this.session = {
-      seamless, world, mission, input, camera: cam, profile, store, paused: false,
+      index, entry, world, mission, input, camera: cam, profile, store, paused: false,
       leave: () => {
         this.scene.stop('landing');
         this.scene.stop('missionHud');
         this.scene.start('menu', { store, profile });
       },
+      epilogue: three && ((paid) => {
+        this.scene.stop('missionHud');
+        this.scene.start('hangarStory', { store, profile, after: { world, bill: three.bill, obeyed: three.obeyed ?? true, paid } });
+      }),
     };
     this.scale.on('resize', this.onResize, this);
     this.events.once('shutdown', () => {
@@ -140,13 +171,14 @@ export class MissionScene extends Phaser.Scene {
         world.step({ dt, intent: mission.steer(input.read()), view: unzoomedView(cam) });
         mission.step(dt);
       });
-      this.playScore(mission.score);
+      this.playScore(mission.score, mission.abrupt);
       if (mission.landing !== null && !this.scene.isActive('landing')) this.land(cam);
     }
     this.feel.update(realDt, paused);
     this.worldRenderer.render();
     this.hazards.render(paused ? 0 : realDt * this.feel.timeScale);
-    this.titan.update(cam, paused ? 0 : realDt);
+    this.titan?.update(cam, paused ? 0 : realDt);
+    this.props.render(paused ? 0 : realDt, cam.worldView);
     this.wrecks.render(paused ? 0 : realDt * this.feel.timeScale);
     this.effects.update(realDt, paused ? 0 : this.feel.timeScale);
     this.backdrop.update(cam);
@@ -167,10 +199,11 @@ export class MissionScene extends Phaser.Scene {
     this.worldRenderer.showShips = false;
   }
 
-  private playScore(score: Score | null): void {
+  private playScore(score: Score | null, abrupt: boolean): void {
     if (score === this.score) return;
     this.score = score;
-    music.play(score);
+    if (score === null && abrupt) music.cut();
+    else music.play(score);
   }
 
   private onResize(size: Phaser.Structs.Size): void {

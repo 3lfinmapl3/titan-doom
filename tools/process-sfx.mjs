@@ -46,7 +46,7 @@ const MP3S = {
 /** The soundtrack, from ClaudeAssets/music_v2. Copied as it is; the game does the cutting (src/config/music.ts). */
 const MUSIC_SOURCE = join(root, '..', 'music_v2');
 const MUSIC_DEST = join(root, 'public', 'assets', 'v2', 'music');
-const MUSIC = ['menu_theme', 'menu_theme_2', 'fight_1', 'fight_2', 'fight_3', 'boss', 'a1_dread', 'a1_escape', 'a1_signal', 'a1_hunted', 'a1_home'];
+const MUSIC = ['menu_theme', 'menu_theme_2', 'fight_1', 'fight_2', 'fight_3', 'boss_2', 'titan', 'a1_dread', 'a1_escape', 'a1_signal', 'a1_hunted', 'a1_home', 'a1_hangar', 'a1_yard', 'a1_alone'];
 /** Anything quieter than this share of the peak counts as silence. */
 const SILENCE = 0.012;
 const FADE_IN = 0.004;

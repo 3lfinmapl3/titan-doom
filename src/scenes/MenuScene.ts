@@ -22,11 +22,13 @@ import { isNewcomer } from '../platform/profile';
 import { loadShipModel } from '../render/ship3d/ShipModel';
 import { TEX } from '../render/textures';
 import { ACTS, actTitle } from '../story/acts';
+import { MISSIONS, storyWaits } from '../story/missions';
 import { showAdvice } from '../ui/AdviceCard';
 import { GlitchTitle } from '../ui/GlitchTitle';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { HangarShip } from '../ui/HangarShip';
 import { MetalButton } from '../ui/MetalButton';
+import { pickMission } from '../ui/MissionPicker';
 import { MenuTutor } from '../tutorial/MenuTutor';
 import { rankLine, StatsPanel } from '../ui/StatsPanel';
 import { OrderPicker, ORDERS_HEIGHT } from '../ui/OrderPicker';
@@ -181,7 +183,7 @@ export class MenuScene extends Phaser.Scene {
     if (!newcomer) {
       item('FLEET', () => goTo(this, 'fleet', data), 0x38e8ff, hint?.place === 'fleet');
       item('STORE', () => goTo(this, 'store', data), 0x3dffc5, hint?.place === 'store' || newShipAffordable(p));
-      item('STORY', () => this.playStory(data), 0xff9a3c);
+      item('STORY', () => pickMission(this, p.story.completed, 950, (i) => this.playStory(data, i)), 0xff9a3c, p.story.completed > 0 && storyWaits(p.story.completed));
     }
     // The rest is there when it is needed.
     const small: [string, () => void][] = [
@@ -197,8 +199,7 @@ export class MenuScene extends Phaser.Scene {
   private badge(x: number, y: number): void {
     const dot = this.add.container(x, y, [
       this.add.image(0, 0, TEX.glow).setTint(0xffc21a).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(110, 110),
-      this.add.circle(0, 0, 19, 0xffc21a).setStrokeStyle(3, 0x1a1204),
-      text(this, 0, -1, '!', 26, '#1a1204').setOrigin(0.5),
+      this.add.image(0, 0, TEX.badge).setDisplaySize(60, 61),
     ]);
     this.tweens.add({ targets: dot, scale: 1.18, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
@@ -216,11 +217,11 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /** No blast doors here: the menu sinks into the dark the story opens on. */
-  private playStory({ store, profile }: MenuData): void {
+  private playStory({ store, profile }: MenuData, index = 0): void {
     this.input.enabled = false;
     music.play(null);
     this.cameras.main.fadeOut(1400, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('cutscene', { store, profile }));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(MISSIONS[index]!.scene, { store, profile }));
   }
 
   /** Asks a pilot from before the story for a name, once. SKIP gives them a callsign; Settings can change it later. */

@@ -78,6 +78,10 @@ interface Spark {
 }
 
 export class HangarShip {
+  /** Engines while she stands: 0 cold, 0.3 idling, up to 1. */
+  idle = 0.3;
+  /** Her lamps while they do something of their own, 0..1; null = as always. */
+  blink: number | null = null;
   private readonly model: ShipModel;
   private readonly shadows: Phaser.GameObjects.Image[];
   private readonly pool: Phaser.GameObjects.Image;
@@ -152,13 +156,18 @@ export class HangarShip {
     model.gear = a > 0 ? keyed(a, GEAR) : 1;
     model.mirror = 0.2 * Math.exp(-gone * 2);
     const flicker = 1 + 0.07 * Math.sin(t * 31) * Math.sin(t * 17);
-    model.heat = (a > 0 ? keyed(a, HEAT) : 0.3 + 0.05 * Math.sin(t * 1.7)) * flicker;
+    model.heat = (a > 0 ? keyed(a, HEAT) : this.idle * (1 + 0.16 * Math.sin(t * 1.7))) * flicker;
 
     this.drawFloor(gone, a);
-    this.drawPlume(a > 0 ? keyed(a, PLUME) : 0.1, flicker, t);
+    this.drawPlume(a > 0 ? keyed(a, PLUME) : this.idle * 0.33, flicker, t);
     this.drawLamps(t, gone);
     this.drawPuffs(a);
     this.drawBurst(flying);
+  }
+
+  /** Out of sight, for a view from inside her. */
+  hide(): void {
+    for (const o of [...this.shadows, this.pool, this.model, ...this.plume, ...this.lamps]) o.setVisible(false);
   }
 
   launch(done: () => void): void {
@@ -259,8 +268,9 @@ export class HangarShip {
   private drawLamps(t: number, gone: number): void {
     this.model.mesh.tips.forEach((tip, i) => {
       const p = this.model.project(tip);
-      const on = Math.pow(Math.max(0, Math.sin(t * 2.6)), 6);
-      this.lamps[i]!.setPosition(p.x, p.y).setDisplaySize(LAMP * p.scale, LAMP * p.scale).setAlpha((0.25 + 0.75 * on) * Math.exp(-gone * 0.4));
+      const on = this.blink ?? Math.pow(Math.max(0, Math.sin(t * 2.6)), 6);
+      const size = LAMP * p.scale * (this.blink === null ? 1 : 1 + 7 * this.blink);
+      this.lamps[i]!.setPosition(p.x, p.y).setDisplaySize(size, size).setAlpha((this.blink === null ? 0.25 + 0.75 * on : on) * Math.exp(-gone * 0.4));
     });
   }
 
@@ -291,7 +301,7 @@ function blend(a: number, b: number, k: number): number {
 }
 
 /** The light a launch ends in. The battle fades in from the same colour. */
-export function flyOut(scene: Phaser.Scene, done: () => void): void {
-  scene.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, done);
-  scene.cameras.main.fadeOut(FADE, ...LAUNCH_LIGHT);
+export function flyOut(scene: Phaser.Scene, done: () => void, camera = scene.cameras.main): void {
+  camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, done);
+  camera.fadeOut(FADE, ...LAUNCH_LIGHT);
 }

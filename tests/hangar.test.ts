@@ -5,7 +5,8 @@ import { Rng } from '../src/core/rng';
 import { canLaunch, readyToFly } from '../src/meta/fleet';
 import { ahead, bestMoment, closestGoal } from '../src/meta/goals';
 import { dealOrders, orderState, pickOrder, settleOrder, type RunFacts } from '../src/meta/orders';
-import { ACT_ONE_EXP, finishActOne } from '../src/meta/story';
+import { finishMission } from '../src/meta/story';
+import { MISSIONS, nextMission, storyWaits } from '../src/story/missions';
 import { addShip, defaultProfile, isNewcomer, isProfile, repairProfile } from '../src/platform/profile';
 
 const facts = (over: Partial<RunFacts> = {}): RunFacts => ({ kills: 0, trapKills: 0, chain: 0, dodges: 0, hull: 1, accuracy: 0, seconds: 0, ...over });
@@ -93,11 +94,16 @@ describe('orders', () => {
 describe('Act I', () => {
   it('pays the Falcon and EXP once', () => {
     const p = defaultProfile();
-    expect(finishActOne(p)).toEqual({ exp: ACT_ONE_EXP });
+    expect(finishMission(p, 0)).toEqual({ exp: MISSIONS[0]!.exp });
     expect(p.fleet.map((s) => s.type)).toEqual(['falcon']);
     expect(canLaunch(p).ok).toBe(true);
     expect(isNewcomer(p)).toBe(false);
-    expect(finishActOne(p)).toBeNull();
-    expect(p.exp).toBe(ACT_ONE_EXP);
+    expect(finishMission(p, 0)).toBeNull();
+    expect(p.exp).toBe(MISSIONS[0]!.exp);
+    expect(finishMission(p, 1)).toEqual({ exp: MISSIONS[1]!.exp });
+    expect([p.story.completed, p.fleet.length, nextMission(p.story.completed), storyWaits(p.story.completed)]).toEqual([2, 1, 1, false]);
+    // Flying the first one again takes nothing back.
+    expect(finishMission(p, 0)).toBeNull();
+    expect(p.story.completed).toBe(2);
   });
 });

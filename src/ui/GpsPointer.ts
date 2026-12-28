@@ -28,7 +28,7 @@ export class GpsPointer {
     this.label = scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: '28px', color: '#ffd23c' }).setOrigin(0.5).setDepth(depth).setStroke('#1a0f05', 6);
   }
 
-  update(dt: number, on: boolean, bearing: number, distance: number, km: number, width: number, height: number): void {
+  update(dt: number, on: boolean, bearing: number, distance: number, km: number | null, width: number, height: number): void {
     this.clock += dt;
     this.shown = clamp(this.shown + (on && distance > IN_SIGHT ? dt : -dt) * 2.5, 0, 1);
     this.g.clear();
@@ -45,7 +45,7 @@ export class GpsPointer {
       const t = (this.clock * 1.3 + i / CHEVRONS) % 1;
       this.chevron(x + cos * (20 + t * RUN), y + sin * (20 + t * RUN), cos, sin, SIZE * 0.6, (1 - t) * this.shown);
     }
-    this.label.setText(`BASE  ${km} KM`).setPosition(x - cos * 100, y - sin * 62);
+    this.label.setText(km === null ? '' : `BASE  ${km} KM`).setPosition(x - cos * 100, y - sin * 62);
   }
 
   private arrow(x: number, y: number, cos: number, sin: number, size: number, alpha: number): void {

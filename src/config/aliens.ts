@@ -21,6 +21,8 @@ export interface AlienDef {
   speed: number;
   radius: number;
   drawScale: number;
+  /** Texture to draw in place of the usual one (story props). */
+  look?: string;
   mass: number;
   /** Damage per shot or per contact hit. */
   damage: number;

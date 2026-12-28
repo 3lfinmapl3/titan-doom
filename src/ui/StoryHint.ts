@@ -6,10 +6,12 @@ import Phaser from 'phaser';
 import { PixelTexture } from '../render/pixelTexture';
 import { GLYPH_WIDTH, drawText } from '../story/pixel/font';
 import { PixelGrid } from '../story/pixel/PixelGrid';
-import type { Hint } from '../story/OpeningMission';
+import type { Hint } from '../story/StoryMission';
 
-const PIXEL = 6;
+export const ARROW_PIXEL = 6;
+const PIXEL = ARROW_PIXEL;
 const CAPTION_PIXEL = 4;
+const ARROW = 'story-arrow';
 const COLOR = 0xffd23c;
 const INK = 0x1a0f05;
 /** Steps of the arrow's little walk, then a blink. */
@@ -26,18 +28,24 @@ export interface HintTargets {
   charged: boolean;
 }
 
+/** The arrow, pointing up. Drawn once for a scene, whoever asks first. */
+export function arrowTexture(scene: Phaser.Scene): string {
+  if (scene.textures.exists(ARROW)) return ARROW;
+  const g = new PixelGrid(17, 17);
+  g.poly([[8, 1], [15, 8.5], [11, 8.5], [11, 15], [5, 15], [5, 8.5], [1, 8.5]], [0xd98a12, COLOR, 0xfff3a8], (u, v) => 0.55 - u * 0.35 - v * 0.2);
+  g.outline(INK);
+  const tex = new PixelTexture(scene, ARROW, g.width, g.height);
+  tex.show(g);
+  return tex.key;
+}
+
 export class StoryHint {
   private readonly arrow: Phaser.GameObjects.Image;
   private readonly captions: Record<Caption, Phaser.GameObjects.Image>;
   private clock = 0;
 
   constructor(scene: Phaser.Scene, depth: number) {
-    const g = new PixelGrid(17, 17);
-    g.poly([[8, 1], [15, 8.5], [11, 8.5], [11, 15], [5, 15], [5, 8.5], [1, 8.5]], [0xd98a12, COLOR, 0xfff3a8], (u, v) => 0.55 - u * 0.35 - v * 0.2);
-    g.outline(INK);
-    const tex = new PixelTexture(scene, 'story-arrow', g.width, g.height);
-    tex.show(g);
-    this.arrow = scene.add.image(0, 0, tex.key).setScale(PIXEL).setDepth(depth).setVisible(false);
+    this.arrow = scene.add.image(0, 0, arrowTexture(scene)).setScale(PIXEL).setDepth(depth).setVisible(false);
     this.captions = Object.fromEntries((Object.keys(CAPTIONS) as Caption[]).map((k) => {
       const words = CAPTIONS[k];
       const c = new PixelGrid(words.length * GLYPH_WIDTH + 3, 11);

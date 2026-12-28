@@ -423,6 +423,50 @@ export const liftOff = (): void =>
     audio.noise(t, { filter: 'highpass', freq: 2400, to: 700, dur: 0.5, gain: 0.15 });
   });
 
+/** Through a ring: two clear notes, a step higher with every one in a row. */
+export const ring = (step: number): void =>
+  play('ring', 0.1, 0.9, (t) => {
+    const f = 523 * 2 ** (([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, step)] ?? 0) / 12);
+    [f, f * 1.5].forEach((freq, i) => audio.tone(t, { type: 'triangle', freq, dur: 0.7, gain: 0.11, at: i * 0.07 }));
+  });
+
+/** One more line on the bill: an old till. */
+export const billed = (): void =>
+  play('billed', 0.3, 0.5, (t) => {
+    audio.noise(t, { filter: 'bandpass', freq: 2600, q: 3, dur: 0.05, gain: 0.16 });
+    audio.tone(t, { type: 'square', freq: 1320, dur: 0.3, gain: 0.03, at: 0.06, lowpass: 4000 });
+    audio.tone(t, { type: 'triangle', freq: 1760, dur: 0.4, gain: 0.05, at: 0.06 });
+  });
+
+/** Someone at work on a hull, not far away. */
+export const tapMetal = (): void =>
+  play('tap-metal', 0.08, 0.5, (t) => {
+    const f = 1400 + Math.random() * 500;
+    audio.tone(t, { type: 'triangle', freq: f, dur: 0.28, gain: 0.07 });
+    audio.tone(t, { type: 'sine', freq: f * 2.76, dur: 0.12, gain: 0.03 });
+    audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.03, gain: 0.08 });
+  });
+
+/** A lamp coming on far away: hardly a sound at all. */
+export const blink = (): void =>
+  play('blink', 0.1, 0.5, (t) => {
+    audio.tone(t, { type: 'sine', freq: 880, dur: 0.35, gain: 0.045, attack: 0.02 });
+  });
+
+/** A helmet waking up. */
+export const visorOn = (): void =>
+  play('visor', 0.3, 1, (t) => {
+    audio.noise(t, { filter: 'bandpass', freq: 3200, q: 5, dur: 0.07, gain: 0.1 });
+    audio.tone(t, { type: 'sine', freq: 240, to: 720, dur: 0.5, gain: 0.05, at: 0.12 });
+  });
+
+/** An old engine that would rather not. */
+export const engineCough = (): void =>
+  play('cough', 0.2, 0.6, (t) => {
+    audio.noise(t, { filter: 'lowpass', freq: 700, to: 90, dur: 0.4, gain: 0.4 });
+    audio.tone(t, { type: 'sawtooth', freq: 70, to: 32, dur: 0.35, gain: 0.16, lowpass: 400 });
+  });
+
 /** A medal landing on steel. */
 export const medalSlam = (): void =>
   play('medal', 0.5, 1.4, (t) => {

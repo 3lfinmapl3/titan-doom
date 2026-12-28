@@ -107,3 +107,26 @@ decides who sees the short first menu: no missions, ships, EXP or levels. After 
 opening the flight training is skipped, because the mission has already taught it.
 The first time Act I is finished it pays the Falcon, 300 EXP and the first medal
 (`meta/story.ts`). Flying it again pays nothing.
+
+## Mission 2: "Three Blinks"
+
+The script with every line is [ACT1_MISSION2.md](../story/ACT1_MISSION2.md).
+
+| File | Job |
+|---|---|
+| `story/missions.ts` | The list of missions and which one is next |
+| `story/StoryMission.ts` | What all missions share: dialogue, controls, score, hull rules |
+| `story/ThreeBlinks.ts` | The flight: rings, practice, scavengers, the light, the way home |
+| `story/Course.ts`, `practice.ts` | The rings, and the pods, turrets and wires to train on |
+| `story/Signal.ts`, `blinks.ts` | The far light and the three-blink pattern |
+| `story/Bill.ts` | What each knock costs |
+| `story/HangarVisit.ts` | The scripts before and after the flight |
+| `scenes/HangarStoryScene.ts` | Shows both scripts; `after` in its data means the return |
+| `ui/debrief.ts` | Rewards and the closing line of each mission |
+
+The STORY button opens a picker once the first mission is done. The path is hangar visit, flight
+(`MissionScene` with `index: 1`), hangar again with the bill, then the debrief. Following the light or
+turning back both work: only Voss's words change. The first finish pays 300 EXP.
+
+To add a mission: extend `StoryMission`, list it in `MISSIONS`, and give it rewards in
+`meta/story.ts` and a line in `ui/debrief.ts`.

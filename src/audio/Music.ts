@@ -40,6 +40,12 @@ export class Music {
     else if (fight) this.playFight(id, before);
   }
 
+  /** Breaks off, as if someone had pulled the plug. */
+  cut(): void {
+    this.track = null;
+    for (const p of [this.menu, this.battle, this.story]) p.stop(0.05);
+  }
+
   get current(): TrackId | null {
     return this.track;
   }

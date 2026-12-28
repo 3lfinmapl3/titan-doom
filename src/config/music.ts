@@ -16,7 +16,9 @@ export const RECORDINGS = {
   fight1: { file: 'v2/music/fight_1.mp3', from: 13.1, to: 172 },
   fight2: { file: 'v2/music/fight_2.mp3', from: 5, to: 171.5 },
   fight3: { file: 'v2/music/fight_3.mp3', from: 0, to: 171 },
-  boss: { file: 'v2/music/boss.mp3', from: 0, to: 169 },
+  boss: { file: 'v2/music/boss_2.mp3', from: 1.5, to: 170 },
+  // Two and a half seconds of its long rise, then it hits.
+  titan: { file: 'v2/music/titan.mp3', from: 12.5, to: 175 },
 
   // Breaks off at 35 s, still rising: started here, that is the moment of the explosion.
   dread: { file: 'v2/music/a1_dread.mp3', from: 20.45, to: 38 },
@@ -25,6 +27,10 @@ export const RECORDINGS = {
   signal: { file: 'v2/music/a1_signal.mp3', from: 0, to: 171 },
   hunted: { file: 'v2/music/a1_hunted.mp3', from: 0, to: 172 },
   home: { file: 'v2/music/a1_home.mp3', from: 0, to: 98 },
+  hangar: { file: 'v2/music/a1_hangar.mp3', from: 1.4, to: 164 },
+  yard: { file: 'v2/music/a1_yard.mp3', from: 0, to: 171 },
+  // Builds for twenty seconds before it breaks loose.
+  alone: { file: 'v2/music/a1_alone.mp3', from: 8, to: 170 },
 } as const satisfies Record<string, Recording>;
 
 export type Song = keyof typeof RECORDINGS;
@@ -34,8 +40,8 @@ export const THEMES = ['theme1', 'theme2'] as const satisfies readonly Song[];
 
 /** In turn, starting with a random one. */
 export const BATTLE = ['fight1', 'fight2', 'fight3'] as const satisfies readonly Song[];
-/** Take over when a boss arrives, and when it is the TITAN (which has none of its own yet). */
-export const BOSS_SONGS = { boss: 'boss', titan: 'boss' } as const satisfies Record<string, Song>;
+/** Take over when a boss arrives, and when it is the TITAN. */
+export const BOSS_SONGS = { boss: 'boss', titan: 'titan' } as const satisfies Record<string, Song>;
 
 interface StoryCue {
   song: Song;
@@ -55,6 +61,10 @@ export const STORY_CUES = {
   calm: { song: 'signal', level: 0.36, fadeIn: 2.5, fadeOut: 2.5, next: 'hunted' },
   hunted: { song: 'hunted', level: 0.55, fadeIn: 0.3, fadeOut: 0.8, next: 'signal' },
   home: { song: 'home', level: 0.55, fadeIn: 0.4, fadeOut: 0.9 },
+  hangar: { song: 'hangar', level: 0.42, fadeIn: 2, fadeOut: 1.5, next: 'yard' },
+  yard: { song: 'yard', level: 0.4, fadeIn: 0.8, fadeOut: 1.5, next: 'alone' },
+  alone: { song: 'alone', level: 0.6, fadeIn: 1, fadeOut: 0.8, next: 'home' },
+  bill: { song: 'home', level: 0.36, fadeIn: 2, fadeOut: 1.5 },
 } as const satisfies Record<string, StoryCue>;
 export type StoryTrack = keyof typeof STORY_CUES;
 /** How slowly story music dies away into silence, seconds. */
