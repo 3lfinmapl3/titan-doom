@@ -12,10 +12,10 @@ interface Recording {
 export const RECORDINGS = {
   theme1: { file: 'v2/music/menu_theme.mp3', from: 0, to: 165 },
   theme2: { file: 'v2/music/menu_theme_2.mp3', from: 0, to: 165 },
-  // The recording falls almost silent from 98 to 112 s, so it is played as two pieces.
-  battle1: { file: 'v2/music/battle_1.mp3', from: 0, to: 92.5 },
-  battle1b: { file: 'v2/music/battle_1.mp3', from: 112.2, to: 168.5 },
-  battle2: { file: 'v2/music/battle_2.mp3', from: 0, to: 169.5 },
+  // The first two open quietly: started two seconds before the beat drops.
+  fight1: { file: 'v2/music/fight_1.mp3', from: 13.1, to: 172 },
+  fight2: { file: 'v2/music/fight_2.mp3', from: 5, to: 171.5 },
+  fight3: { file: 'v2/music/fight_3.mp3', from: 0, to: 171 },
   boss: { file: 'v2/music/boss.mp3', from: 0, to: 169 },
 
   // Breaks off at 35 s, still rising: started here, that is the moment of the explosion.
@@ -33,7 +33,7 @@ export type Song = keyof typeof RECORDINGS;
 export const THEMES = ['theme1', 'theme2'] as const satisfies readonly Song[];
 
 /** In turn, starting with a random one. */
-export const BATTLE = ['battle1', 'battle2', 'battle1b'] as const satisfies readonly Song[];
+export const BATTLE = ['fight1', 'fight2', 'fight3'] as const satisfies readonly Song[];
 /** Take over when a boss arrives, and when it is the TITAN (which has none of its own yet). */
 export const BOSS_SONGS = { boss: 'boss', titan: 'boss' } as const satisfies Record<string, Song>;
 

@@ -1,6 +1,6 @@
 # v0.19: fix list
 
-**Status, 2026-12-28:** built, except the new songs and art (waiting for the files), ACT I
+**Status, 2026-12-28:** built, except the remaining songs and the art (waiting for the files), ACT I
 mission 2, and point 6, which needs a phone.
 
 From the user's notes of 2026-12-28. "Now" is what the game does

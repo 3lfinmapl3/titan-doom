@@ -52,7 +52,7 @@ one plays.
 
 - **Menu:** the two hangar themes in turn.
 - **Battle:** the battle tracks in turn, starting with a random one, without quiet
-  openings. `battle_1` falls almost silent for 14 seconds, so it is played as two pieces.
+  openings: the first two songs start two seconds before their beat drops.
 - **Boss:** blends over to `boss` and repeats it until the
   level ends.
 - **Story:** `STORY_CUES` gives each scene its song, loudness and blends. `a1_dread` starts so
