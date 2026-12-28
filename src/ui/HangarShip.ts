@@ -1,14 +1,16 @@
 /**
  * The pilot's ship, parked on the hangar floor with its engines to the player
  * and its nose to the open bay: a solid model (render/ship3d) that turns a
- * little as the view moves. `launch` spools the engines up, then throws it out
- * of the bay on a wall of fire; the battle opens out of the light it leaves.
+ * little as the view moves. `launch` is the take-off of something heavy: the
+ * reactor catches (wake), the engines climb and she squats against them
+ * (spool), hangs over the floor (hold), and only then lets go (release) in a
+ * wall of fire; the battle opens out of the light it leaves.
  */
 import Phaser from 'phaser';
 import type { ShipId } from '../config/ships';
 import { clamp } from '../core/math';
 import { keyed, type Keys } from '../core/ease';
-import { liftOff } from '../audio/sounds';
+import { engineWake, liftOff } from '../audio/sounds';
 import { hullOf } from '../render/ship3d/hulls';
 import { ShipModel } from '../render/ship3d/ShipModel';
 import { TEX } from '../render/textures';
@@ -24,24 +26,37 @@ const PITCH = 0.15;
 /** The Falcon's wings, in ship units: the other ships are scaled to match. */
 const SPAN = 0.7;
 
-/** The launch, in seconds: engines rise, she lifts, and at BURST everything lets go. */
-const BURST = 0.62;
-const FADE_AT = 1.6;
+/** The launch, in seconds: the reactor catches, the engines climb from SPOOL, and at BURST everything lets go. */
+const IGNITE = 0.42;
+const SPOOL = 0.95;
+const BURST = 2.65;
+const FADE_AT = 3.3;
 const FADE = 340;
-const HEAT: Keys = [[0, 0.3], [0.5, 0.95], [BURST, 1.05], [BURST + 0.05, 2.6], [1.1, 1.9], [2, 1.7]];
-const PLUME: Keys = [[0, 0.1], [0.5, 0.3], [BURST, 0.34], [BURST + 0.07, 1.75], [1.15, 1.35], [2, 1.1]];
-const LIFT: Keys = [[0.2, 0], [0.38, -0.012], [BURST, 0.05]];
-const GEAR: Keys = [[0.42, 1], [0.8, 0]];
-const ROLL: Keys = [[BURST, 0], [1, 0.16], [1.6, 0.5]];
-/** How hard the burst throws her, units/s², and the climb out of the bay. */
-const PUSH = 19;
+/** A second tap of the finger that pressed LAUNCH doesn't count as hurrying. */
+const PATIENCE = 0.35;
+const HEAT: Keys = [[0, 0.3], [0.15, 0.05], [IGNITE - 0.06, 0.05], [IGNITE, 1], [0.62, 0.42], [SPOOL, 0.55], [2.2, 1.25], [BURST, 1.4], [BURST + 0.07, 2.6], [3.2, 1.9], [4, 1.7]];
+const PLUME: Keys = [[0, 0.1], [0.15, 0.02], [IGNITE - 0.06, 0.02], [IGNITE, 0.4], [0.64, 0.13], [SPOOL, 0.18], [2.2, 0.5], [BURST, 0.56], [BURST + 0.1, 1.75], [3.25, 1.35], [4, 1.1]];
+/** Down on her legs as the thrust comes on, then slowly, reluctantly, up. */
+const LIFT: Keys = [[SPOOL, 0], [1.4, -0.02], [1.85, -0.012], [BURST, 0.08]];
+const NOSE: Keys = [[SPOOL, 0], [1.4, -0.05], [1.9, -0.03], [BURST, 0.06]];
+const GEAR: Keys = [[2.25, 1], [2.95, 0]];
+/** She rocks on her own thrust before she steadies. */
+const ROLL: Keys = [[1.8, 0], [2.12, -0.035], [2.42, 0.022], [BURST, 0], [3.2, 0.14], [3.8, 0.4]];
+/** The hangar sinks into the dark behind her light. */
+const DIM: Keys = [[0, 0], [0.4, 0.42], [BURST, 0.5], [BURST + 0.12, 0]];
+/** Kicks of the camera: when, for how long, how hard. */
+const SHAKES = [[IGNITE, 300, 0.005], [SPOOL, 640, 0.0016], [1.55, 560, 0.003], [2.1, 560, 0.0048], [BURST, 720, 0.015]] as const;
+/** The release: ship lengths after `t` seconds is PUSH * t^WEIGHT. Slow to start, then nothing stops her. */
+const PUSH = 14;
+const WEIGHT = 2.4;
 const CLIMB = 0.128;
 
 const LAMP = 0.045;
 const DISCS = 13;
 const SPARKS = 60;
-/** Vapour the blast drives over the floor. */
+/** Vapour the blast drives over the floor, and what the engines blow up before it. */
 const PUFFS = 26;
+const WASH = 34;
 
 interface Puff {
   img: Phaser.GameObjects.Image;
@@ -49,6 +64,9 @@ interface Puff {
   reach: number;
   size: number;
   life: number;
+  /** When it starts, on the launch clock. */
+  born: number;
+  thick: number;
 }
 
 interface Spark {
@@ -73,6 +91,10 @@ export class HangarShip {
   /** Seconds since LAUNCH, or null while parked. */
   private away: number | null = null;
   private burst = false;
+  private shaken = 0;
+  private done: (() => void) | null = null;
+  private hush: () => void = () => undefined;
+  private readonly dark: Phaser.GameObjects.Rectangle;
 
   /** Fills `room` pixels of the screen around `x`. */
   constructor(private readonly scene: Phaser.Scene, private readonly x: number, private readonly room: number, ship: ShipId, tier: number) {
@@ -81,6 +103,7 @@ export class HangarShip {
       return add ? img.setBlendMode(Phaser.BlendModes.ADD) : img;
     };
     this.glow = hullOf(ship, tier).glow;
+    this.dark = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x02030a).setOrigin(0).setAlpha(0);
     this.shadows = [0, 1, 2].map(() => image(TEX.glow, 0x000000, false));
     this.pool = image(TEX.glow, this.glow);
     this.model = new ShipModel(scene, ship, tier);
@@ -96,25 +119,34 @@ export class HangarShip {
     const { height } = this.scene.scale;
     const t = time / 1000;
     const a = this.away === null ? 0 : (this.away += dt);
-    if (this.away !== null && !this.burst && a >= BURST) this.letGo();
+    while (a > 0 && this.shaken < SHAKES.length && a >= SHAKES[this.shaken]![0]) {
+      const [, ms, force] = SHAKES[this.shaken++]!;
+      this.scene.cameras.main.shake(ms, force, true);
+    }
+    if (a >= BURST && !this.burst) this.letGo();
+    if (a >= FADE_AT && this.done) {
+      flyOut(this.scene, this.done);
+      this.done = null;
+    }
+    this.dark.setAlpha(a > 0 ? keyed(a, DIM) : 0);
 
-    // Nearer than the back of the hangar, so it moves a little more.
+    // She stands on the painted floor, so she moves with it and stays between its lines.
     const eye = model.eye;
     eye.distance = EYE.distance;
     eye.height = EYE.height;
     eye.focal = (this.room / SPAN) * EYE.distance;
-    eye.x = this.x + view.shiftX * 1.3;
-    eye.horizon = height * FLOOR - (EYE.height * eye.focal) / EYE.distance + view.shiftY * 1.3;
+    eye.x = this.x + view.shiftX;
+    eye.horizon = height * FLOOR - (EYE.height * eye.focal) / EYE.distance + view.shiftY;
 
     const flying = Math.max(0, a - BURST);
-    const gone = 0.5 * PUSH * flying * flying;
-    const tremble = a > 0 && a < BURST ? (a / BURST) * 0.0035 : 0;
+    const gone = PUSH * Math.pow(flying, WEIGHT);
+    const tremble = a > IGNITE && a < BURST ? Math.pow(a / BURST, 2) * 0.004 : 0;
     Object.assign(model.pose, {
       x: Math.sin(t * 71) * tremble,
       y: model.stance + (a > 0 ? keyed(a, LIFT) : 0) + gone * CLIMB + Math.sin(t * 83) * tremble,
       z: gone,
       yaw: view.x * 0.2 * Math.exp(-gone),
-      pitch: PITCH - view.y * 0.06 + Math.min(0.12, gone * 0.05),
+      pitch: PITCH - view.y * 0.06 + (a > 0 ? keyed(a, NOSE) * Math.exp(-gone) : 0) + Math.min(0.12, gone * 0.05),
       roll: a > 0 ? keyed(a, ROLL) : 0,
     });
     model.gear = a > 0 ? keyed(a, GEAR) : 1;
@@ -125,28 +157,34 @@ export class HangarShip {
     this.drawFloor(gone, a);
     this.drawPlume(a > 0 ? keyed(a, PLUME) : 0.1, flicker, t);
     this.drawLamps(t, gone);
+    this.drawPuffs(a);
     this.drawBurst(flying);
   }
 
   launch(done: () => void): void {
     this.away = 0;
-    const { scene } = this;
-    liftOff(BURST);
-    scene.cameras.main.shake(BURST * 1000, 0.0022);
-    scene.time.delayedCall(FADE_AT * 1000, () => flyOut(scene, done));
+    this.done = done;
+    this.hush = engineWake(IGNITE, BURST);
+    for (let i = 0; i < WASH; i++) {
+      const k = i / WASH;
+      this.addPuff(i, SPOOL + 0.1 + k * (BURST - SPOOL), 0.25 + 0.6 * k);
+    }
+  }
+
+  /** The pilot won't wait: straight to the release. */
+  hurry(): void {
+    if (this.away === null || this.away < PATIENCE || this.away >= BURST) return;
+    this.away = BURST;
+    this.shaken = SHAKES.length - 1;
+    for (const p of this.puffs) p.born = Math.min(p.born, BURST - 0.1);
   }
 
   /** The moment everything lets go. */
   private letGo(): void {
     this.burst = true;
-    this.scene.cameras.main.shake(620, 0.014, true);
-    for (let i = 0; i < PUFFS; i++) {
-      const lit = i % 3 === 0;
-      this.puffs.push({
-        img: this.scene.add.image(0, 0, TEX.glow).setTint(lit ? blend(this.glow, 0xffffff, 0.45) : 0x8f86a8),
-        side: (i % 2 ? 1 : -1) * (0.12 + Math.random() * 0.88), reach: 0.25 + Math.random() * 0.75, size: 0.34 + Math.random() * 0.4, life: 0.75 + Math.random() * 0.6,
-      });
-    }
+    this.hush();
+    liftOff();
+    for (let i = 0; i < PUFFS; i++) this.addPuff(i, BURST, 1);
     for (let i = 0; i < SPARKS; i++) {
       const hot = i % 3 === 0;
       this.sparks.push({
@@ -155,6 +193,29 @@ export class HangarShip {
         angle: (i % 2 ? 0 : Math.PI) + (Math.random() - 0.35) * 1.5 * (i % 2 ? 1 : -1),
         speed: 900 + Math.random() * 2100, delay: Math.random() * 0.16, life: 0.32 + Math.random() * 0.4,
       });
+    }
+  }
+
+  private addPuff(i: number, born: number, thick: number): void {
+    const lit = i % 3 === 0;
+    this.puffs.push({
+      img: this.scene.add.image(0, 0, TEX.puff).setTint(lit ? blend(this.glow, 0xffffff, 0.45) : 0x8f86a8).setRotation(Math.random() * 6).setVisible(false),
+      side: (i % 2 ? 1 : -1) * (0.12 + Math.random() * 0.88), reach: 0.25 + Math.random() * 0.75, size: 0.34 + Math.random() * 0.4, life: 0.75 + Math.random() * 0.6,
+      born, thick,
+    });
+  }
+
+  /** Rolls out to the sides and towards the player, and lifts as it thins. */
+  private drawPuffs(a: number): void {
+    const { model } = this;
+    for (const p of this.puffs) {
+      const k = (a - p.born) / p.life;
+      p.img.setVisible(k > 0 && k < 1);
+      if (k <= 0 || k >= 1) continue;
+      const out = 1 - Math.pow(1 - k, 3);
+      const at = model.floor(p.side * (0.15 + out * 1.15), -0.4 - p.reach * out * 0.75);
+      const size = p.size * (0.35 + out) * at.scale;
+      p.img.setPosition(at.x, at.y - size * (0.12 + k * 0.16)).setDisplaySize(size * 1.3, size * 1.1).setAlpha(Math.min(1, k * 12) * (1 - k) * 0.4 * p.thick);
     }
   }
 
@@ -213,16 +274,6 @@ export class HangarShip {
     // A shock wave over the floor.
     const wave = flying / 0.5;
     this.ring.setVisible(wave < 1).setPosition(mouth.x, mouth.y - 10).setDisplaySize(300 + wave * 2600, 70 + wave * 620).setAlpha(Math.max(0, 1 - wave) * 0.8);
-    for (const p of this.puffs) {
-      const k = flying / p.life;
-      p.img.setVisible(k < 1);
-      if (k >= 1) continue;
-      // Rolls out to the sides and towards the player, and lifts as it thins.
-      const out = 1 - Math.pow(1 - k, 3);
-      const at = model.floor(p.side * (0.15 + out * 1.15), -0.4 - p.reach * out * 0.75);
-      const size = p.size * (0.35 + out) * at.scale;
-      p.img.setPosition(at.x, at.y - size * (0.12 + k * 0.16)).setDisplaySize(size * 1.5, size * 0.9).setAlpha(Math.min(1, k * 12) * (1 - k) * 0.34);
-    }
     for (const s of this.sparks) {
       const k = (flying - s.delay) / s.life;
       s.img.setVisible(k > 0 && k < 1);

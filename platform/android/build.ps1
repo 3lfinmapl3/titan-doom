@@ -7,8 +7,8 @@
 # Usage: powershell -ExecutionPolicy Bypass -File platform/android/build.ps1 [-Version 0.5] [-VersionCode 2]
 param(
   [string]$Sdk = $(if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:USERPROFILE\Android\Sdk" }),
-  [string]$Version = "0.18.1",
-  [int]$VersionCode = 9
+  [string]$Version = "0.19.0",
+  [int]$VersionCode = 10
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot

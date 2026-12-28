@@ -9,9 +9,9 @@
 export const MAX_THRUSTERS = 3;
 
 /** Forward push per thruster level, in units/s² for a ship of average handling. */
-export const THRUST = [760, 900, 1120, 1500] as const;
+export const THRUST = [820, 940, 1120, 1500] as const;
 /** Push against leftover speed (sideways slide, stopping, turning back). Low = drifty. */
-export const GRIP = [310, 520, 880, 1700] as const;
+export const GRIP = [450, 620, 920, 1700] as const;
 /** The handling value (config/ships.ts) that gets exactly the numbers above. */
 export const AVERAGE_HANDLING = 6;
 

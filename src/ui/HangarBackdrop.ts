@@ -21,6 +21,9 @@ interface Layer {
   baseY: number;
 }
 
+/** The middle of the painted runway where a ship stands, between its yellow lines: a fraction of layer 3's width. */
+const RUNWAY = 0.526;
+
 export class HangarBackdrop {
   private readonly layers: Layer[] = [];
   private readonly flyers: Phaser.GameObjects.Image[] = [];
@@ -63,6 +66,11 @@ export class HangarBackdrop {
     }
 
     if (calm) scene.add.rectangle(width / 2, height / 2, width, height, 0x03050c, 0.62);
+  }
+
+  /** Where a ship stands across the screen. */
+  get runway(): number {
+    return this.bay.baseX + (RUNWAY - 0.5) * this.bay.img.displayWidth;
   }
 
   /** How far the hangar floor has moved on the screen, and where the player looks (-1..1). */

@@ -25,9 +25,6 @@ export interface StoreData extends MenuData {
   tab?: Tab;
   /** Where Back goes (the Fleet when opened from there). */
   returnTo?: 'menu' | 'fleet';
-  mode?: 'campaign' | 'endless';
-  /** Passed through from a mid-level Fleet visit. */
-  resume?: boolean;
 }
 
 const POWERUP_INFO: Record<PowerUpKind, string> = {
@@ -86,8 +83,7 @@ export class StoreScene extends Phaser.Scene {
 
   private back(): void {
     const { store, profile } = this.data_;
-    if (this.data_.returnTo === 'fleet') goTo(this, 'fleet', { store, profile, mode: this.data_.mode ?? 'campaign', resume: this.data_.resume });
-    else goTo(this, 'menu', { store, profile });
+    goTo(this, this.data_.returnTo ?? 'menu', { store, profile });
   }
 
   private act(r: Result, msg: string): void {
@@ -134,20 +130,20 @@ export class StoreScene extends Phaser.Scene {
       add(this.add.image(x + 115, y + 140, TEX.glow).setTint(def.color).setAlpha(0.3).setDisplaySize(270, 270));
       const art = add(this.add.image(x + 115, y + 140, TEX.ship(id, 0)).setDisplaySize(235, 235).setInteractive({ useHandCursor: true }));
       art.on('pointerup', () => showShipViewer(this, id, 0, def.name.toUpperCase()));
-      add(text(this, x + 115, y + 262, 'TAP TO VIEW', 13, COLORS.uiDim).setOrigin(0.5));
+      add(text(this, x + 115, y + 250, 'TAP TO VIEW', 13, COLORS.uiDim).setOrigin(0.5));
       const hex = `#${def.color.toString(16).padStart(6, '0')}`;
       add(text(this, x + 235, y + 24, def.name.toUpperCase(), 32, hex));
       add(text(this, x + 235, y + 66, def.role.toUpperCase(), 18, COLORS.uiDim));
       add(text(this, x + 235, y + 100, `HULL ${def.hull}  ·  SPEED ${def.speed}`, 16));
       add(text(this, x + 235, y + 128, def.heavy.name.toUpperCase(), 16, COLORS.warn));
       add(text(this, x + 235, y + 156, def.signature, 14, COLORS.uiDim).setWordWrapWidth(cw - 255));
-      const owned = p.fleet.filter((s) => s.type === id).length;
-      if (owned > 0) add(text(this, x + 24, y + 22, `OWNED ×${owned}`, 16, COLORS.comm));
-      const can = canBuyShip(p, id);
-      add(new MetalButton(this, x + 160, y + ch - 50, def.price === 0 ? (owned > 0 ? 'FREE: ONE AT A TIME' : 'CLAIM FREE') : `BUY ${def.price} EXP`, () => {
-        this.act(buyShip(p, id), `${def.name.toUpperCase()} JOINS YOUR FLEET`);
-      }, { width: 270, height: 64, fontSize: 22, accent: can.ok ? 0xffc21a : 0x44556a }));
-      add(new MetalButton(this, x + cw - 122, y + ch - 50, 'SPECIALS', () => this.specials(id), { width: 194, height: 64, fontSize: 22, accent: def.color }));
+      if (p.fleet.some((s) => s.type === id)) add(text(this, x + 160, y + ch - 52, 'IN YOUR FLEET', 24, COLORS.comm).setOrigin(0.5));
+      else {
+        add(new MetalButton(this, x + 164, y + ch - 54, def.price === 0 ? 'CLAIM FREE' : `BUY  ${def.price.toLocaleString('en-US')} EXP`, () => {
+          this.act(buyShip(p, id), `${def.name.toUpperCase()} JOINS YOUR FLEET`);
+        }, { width: 296, height: 88, fontSize: 27, accent: 0x44556a, buy: canBuyShip(p, id).ok, sound: () => undefined }));
+      }
+      add(new MetalButton(this, x + cw - 110, y + ch - 54, 'SPECIALS', () => this.specials(id), { width: 184, height: 64, fontSize: 21, accent: def.color }));
     });
   }
 
@@ -166,9 +162,9 @@ export class StoreScene extends Phaser.Scene {
       add(text(this, x + 180, y + 30, def.name.toUpperCase(), 26));
       add(text(this, x + 180, y + 76, POWERUP_INFO[k], 17, COLORS.uiDim).setWordWrapWidth(cw - 200));
       add(text(this, x + 180, y + 160, `IN STOCK: ${p.stock[k]}`, 18, COLORS.comm));
-      add(new MetalButton(this, x + cw / 2, y + ch - 46, `BUY ${POWERUP_PRICE[k]} EXP`, () => {
+      add(new MetalButton(this, x + cw / 2, y + ch - 56, `BUY  ${POWERUP_PRICE[k]} EXP`, () => {
         this.act(buyPowerUp(p, k), `${def.name.toUpperCase()} +1`);
-      }, { width: cw - 60, height: 60, fontSize: 22, accent: p.exp >= POWERUP_PRICE[k] ? 0xffc21a : 0x44556a }));
+      }, { width: cw - 60, height: 88, fontSize: 28, accent: 0x44556a, buy: p.exp >= POWERUP_PRICE[k], sound: () => undefined }));
     });
     add(text(this, width / 2, 960, 'Pack up to 3 power-ups per level in the Fleet screen. Unused ones stay packed.', 20, COLORS.uiDim).setOrigin(0.5));
   }

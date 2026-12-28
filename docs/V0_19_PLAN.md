@@ -1,11 +1,14 @@
 # v0.19: fix list
 
-From the user's notes of 2026-12-28. **Nothing here is built yet.** "Now" is what the game does
+**Status, 2026-12-28:** built, except the new songs and art (waiting for the files), ACT I
+mission 2, and point 6, which needs a phone.
+
+From the user's notes of 2026-12-28. "Now" is what the game does
 today, read from the code. Numbers under "Plan" are proposals.
 
 | # | Change | Now | Plan |
 |---|---|---|---|
-| 1 | **Battle music** | `battle_1`, `battle_2`, `boss`; settings NEW / CLASSIC / SYNTH | New tracks from `music_v2/PROMPTS_2.md`. The soundtrack setting, the first songs and the synth score leave the game. |
+| 1 | **Battle music** | `battle_1`, `battle_2`, `boss`; settings NEW / CLASSIC / SYNTH | New tracks from `music_v2/SONG_PROMPTS.md`. The soundtrack setting, the first songs and the synth score leave the game. |
 | 2 | **Kill cam** | Slows to 25% for 1.2 s on every big kill or 4 quick kills, at most every 12 s. Never says why. | Four different moments, see below |
 | 3 | **Beginners** | A starter Falcon needs about 1 s to stop from full speed | Mk I slides about 30% less, Mk II about 15% less. Gentler first five levels. |
 | 4 | **Boss pause** | FLEET leaves the battle and opens the whole Fleet screen | One small panel inside the battle: hull bars, REPAIR, REPAIR ALL, power-ups for the lead ship, ADVANCE. No upgrades or specials. |
@@ -17,6 +20,11 @@ today, read from the code. Numbers under "Plan" are proposals.
 | 10 | **Fleet** | 5 ships owned, slots up to 10, duplicates allowed | One ship per type. Any number owned, up to 4 wingmen in the fleet. Spots cost 3000 / 5000 / 7000 / 10000 EXP. |
 | 11 | **BUY buttons** | The same plate as every other button | Bigger, gold, a slow shine passing over them, a glow when affordable |
 | 12 | **Fresh starts** | The ship appears at rest, always the same way | Arrives at speed, with a random place, heading and approach. Full hull for the lead and all wingmen, wrecks included, at every new level. Not at the boss pause. |
+
+**Decided afterwards:** all four fleet spots cost EXP, so the player starts alone. Allies must be worth
+it: tougher, and able to dodge, retreat and use specials, better with every Mk. Endless takes the
+campaign's place. The advisor goes; one clear suggestion appears where it can't be missed. Extra ships
+of a type are refunded in full.
 
 ## 2. Kill cam: four moments
 Every one says what it is for in one or two words. At most three per level, and never the same

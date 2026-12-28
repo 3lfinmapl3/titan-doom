@@ -7,9 +7,9 @@
  *   with speed, so the ship shifts in the frame instead of being nailed to it.
  * - Close view: the player's own zoom choice. The camera sits much closer and
  *   follows harder, trading sight of what's coming for speed and detail.
- * - Kill cam: on a dramatic kill, time slows and the camera glides in to frame
- *   both the player and the kill, then glides back. At most once every
- *   KILL_CAM_COOLDOWN seconds; can be switched off in Settings.
+ * - Kill cam: the few kills worth watching (render/KillMoments.ts) play out
+ *   slowly, with the camera on them. Nothing can hurt the squad meanwhile, a
+ *   tap ends it, and Settings can switch it off.
  * - Hit-stop: a few milliseconds of near-freeze on heavy impacts.
  * - Victory slow-mo: the level's final moments play out slowly.
  *
@@ -19,17 +19,16 @@
  */
 import type Phaser from 'phaser';
 import { smooth } from '../core/ease';
-import { approach, clamp, lerp } from '../core/math';
+import { approach, clamp, dist, lerp } from '../core/math';
 import type { SimEvents } from '../sim/events';
 import type { World } from '../sim/World';
+import { KillMoments, SHOTS, type Shot } from './KillMoments';
 
-const KILL_CAM_COOLDOWN = 12;
-const KILL_CAM_SECONDS = 1.2; // real time
-const KILL_CAM_SCALE = 0.25;
-const KILL_CAM_ZOOM = 1.45;
 export const CLOSE_VIEW_ZOOM = 1.8;
 /** In the close view the kill cam still moves in, but only a little further. */
-const KILL_CAM_CLOSE_ZOOM = 2.1;
+const CLOSE_SHOT = 1.4;
+/** Simulated seconds of safety after a moment, to find one's bearings. */
+const SAFE_AFTER = 0.5;
 const HIT_STOP_SCALE = 0.05;
 const HIT_STOP_MAX_MS = 120;
 const VICTORY_SCALE = 0.3;
@@ -71,7 +70,9 @@ export class CameraDirector {
   view = 1;
   reach = 1;
   private killCamLeft = 0;
-  private killCamCooldown = 4;
+  private readonly moments = new KillMoments();
+  private shot: Shot = SHOTS.story;
+  private hulk: Target | null = null;
   private hitStopLeft = 0;
   private killFocus: Target = { x: 0, y: 0 };
   private scale = 1;
@@ -95,6 +96,7 @@ export class CameraDirector {
     camera.centerOn(this.cx, this.cy);
     this.offs.push(
       world.bus.on('killCam', (e) => this.killCam(e)),
+      world.bus.on('levelStarted', () => this.moments.newLevel()),
       world.bus.on('hitStop', (e) => {
         if (this.settings.hitStop) this.hitStopLeft = Math.min(HIT_STOP_MAX_MS, Math.max(this.hitStopLeft * 1000, e.ms)) / 1000;
       }),
@@ -122,7 +124,7 @@ export class CameraDirector {
   update(realDt: number, paused: boolean): void {
     if (!paused) {
       if (this.hitStopLeft > 0) this.hitStopLeft -= realDt;
-      if (this.killCamCooldown > 0) this.killCamCooldown -= realDt;
+      this.moments.tick(realDt);
       if (this.killCamLeft > 0) this.killCamLeft -= realDt;
       const target = this.targetScale();
       this.scale = approach(this.scale, target, target < this.scale ? SLOW_IN_RATE : SLOW_OUT_RATE, realDt);
@@ -132,7 +134,7 @@ export class CameraDirector {
   }
 
   private targetScale(): number {
-    if (this.killCamLeft > 0) return KILL_CAM_SCALE;
+    if (this.killCamLeft > 0) return this.shot.scale;
     if (this.slowTo !== null) return this.slowTo;
     if (this.world.level.phase === 'victory') return VICTORY_SCALE;
     return 1;
@@ -142,16 +144,16 @@ export class CameraDirector {
     const p = this.world.player;
     const framing = this.killCamLeft > 0;
     const close = this.settings.closeView;
-    const killZoom = close ? KILL_CAM_CLOSE_ZOOM : Math.max(KILL_CAM_ZOOM, this.view * 1.25);
+    const killZoom = close ? this.shot.zoom * CLOSE_SHOT : Math.max(this.shot.zoom, this.view * 1.25);
     const flying = p.status === 'active';
     this.lookX = approach(this.lookX, flying ? clamp(p.vx * LOOK_AHEAD * this.reach, -LOOK_MAX_X * this.reach, LOOK_MAX_X * this.reach) : 0, LOOK_RATE, dt);
     this.lookY = approach(this.lookY, flying ? clamp(p.vy * LOOK_AHEAD * this.reach, -LOOK_MAX_Y * this.reach, LOOK_MAX_Y * this.reach) : 0, LOOK_RATE, dt);
     const pull = flying ? 1 - SPEED_PULL * Math.min(1, Math.hypot(p.vx, p.vy) / p.def.speed) : 1;
-    // Frame the player and the kill, but never push the player out of shot.
-    const reachX = (this.camera.width / 2 / killZoom) * 0.55;
-    const reachY = (this.camera.height / 2 / killZoom) * 0.55;
-    const tx = framing ? p.x + clamp((this.killFocus.x - p.x) / 2, -reachX, reachX) : p.x + this.lookX;
-    const ty = framing ? p.y + clamp((this.killFocus.y - p.y) / 2, -reachY, reachY) : p.y + this.lookY + this.lift;
+    // A burning hulk keeps drifting: stay on it.
+    if (framing && this.hulk) this.killFocus = { x: this.hulk.x, y: this.hulk.y };
+    const { share } = this.shot;
+    const tx = framing ? lerp(p.x, this.killFocus.x, share) : p.x + this.lookX;
+    const ty = framing ? lerp(p.y, this.killFocus.y, share) : p.y + this.lookY + this.lift;
     const rate = framing ? FOCUS_RATE : close ? FOLLOW_RATE_CLOSE : FOLLOW_RATE;
     this.cx = approach(this.cx, tx, rate, dt);
     this.cy = approach(this.cy, ty, rate, dt);
@@ -169,12 +171,20 @@ export class CameraDirector {
     this.camera.centerOn(lerp(p.x, this.cx, k), lerp(p.y, this.cy, k));
   }
 
+  /** The player has seen enough. */
+  skip(): void {
+    this.killCamLeft = 0;
+  }
+
   private killCam(e: SimEvents['killCam']): void {
-    const important = e.reason === 'boss' || e.reason === 'lastKill' || e.reason === 'story';
-    if (!this.settings.killCam || this.killCamLeft > 0) return;
-    if (this.killCamCooldown > 0 && !important) return;
-    this.killCamCooldown = KILL_CAM_COOLDOWN;
-    this.killCamLeft = KILL_CAM_SECONDS * (important ? 1.4 : 1);
+    if (!this.settings.killCam || this.killCamLeft > 0 || !this.moments.allow(e.reason, this.world.level.boss !== null)) return;
+    this.shot = SHOTS[e.reason];
+    this.killCamLeft = this.shot.seconds;
+    this.world.calm = Math.max(this.world.calm, this.shot.seconds * this.shot.scale + SAFE_AFTER);
+    // The hulk is made right after the cue; a short look is enough to find it.
+    this.hulk = null;
+    queueMicrotask(() => (this.hulk = this.world.hulks.find((h) => dist(h.x, h.y, e.x, e.y) < 60) ?? null));
+    this.world.bus.emit('moment', { title: this.shot.title, note: e.note ?? '', seconds: this.shot.seconds });
     this.killFocus = { x: e.x, y: e.y };
   }
 }

@@ -22,24 +22,24 @@ const HOW_TO: [string, string][] = [
   ].join('\n\n')],
   ['THE SQUAD', [
     'The ships in your lineup wait on deck. Kills charge the Command meter around CMD; once it passes the marker, open CMD and call a wingman in. Each call drains the meter.',
-    'Wingmen fight on their own and pull fire off you. SEND BACK returns every wingman; they burn for home at full thrust and repair while docked.',
+    'Wingmen fight on their own, dodge, use their specials and go home before they are shot down. A higher Mk makes a better pilot. SEND BACK returns every wingman; they burn for home at full thrust and repair while docked.',
     'Fall low on hull and your squad may answer a mayday unasked. While they hold the line, Send back stays locked until you recover.',
   ].join('\n\n')],
   ['STAYING ALIVE', [
     'When your ship goes down, choose: revive, or lead one of your companion ships at whatever hull it has left. Each level grants three free revives (the green icons, top right). After that a revive costs 10 Alien Tech, then 20, then 40.',
     'A revived ship returns clear of the fight, with a few seconds of protection. Opening fire ends it early.',
     'The arena ends at comms range, a faint ring out in the dark. Cross it and you have ten seconds to return before the signal, and the ship, are lost for good.',
-    'Before a boss there is a pause. Refit in FLEET (repairs, upgrades, power-ups) or ADVANCE when you are ready. The swarm will wait; it will not get easier.',
+    'Before a boss there is a pause. Repair your ships, pack power-ups, and ADVANCE when you are ready. The swarm will wait; it will not get easier.',
   ].join('\n\n')],
   ['RANK', [
-    'Every pilot starts Unranked. Clear five campaign levels in good form and Command gives you a first rank; from there each step takes steady recent flying and three orders, listed under RANK ORDERS in the Fleet. Hours alone earn nothing.',
+    'Every pilot starts Unranked. Clear five levels in good form and Command gives you a first rank; from there each step takes steady recent flying and three orders, listed under RANK ORDERS in the Fleet. Hours alone earn nothing.',
     'You are judged on survival, gunnery, evasion, tempo, targets, composure, discipline and teamwork. Call wingmen before you are desperate, shoot enemies off their tail, and send them home before they break.',
-    'Higher ranks face tougher aliens and faster shots. Keep flying below your rank and it goes under review, then it is lost. Learner and Endless levels do not count; walking out of a level counts as a loss.',
+    'Higher ranks face tougher aliens and faster shots. Keep flying below your rank and it goes under review, then it is lost. Learner levels do not count; walking out of a level counts as a loss.',
   ].join('\n\n')],
   ['FLEET AND ECONOMY', [
-    'EXP comes from every kill and every cleared level. It buys ships, repairs, fleet slots and power-up packs in the Store.',
+    'EXP comes from every kill and every cleared level. It buys ships and power-ups in the Store, upgrades, and places for wingmen in the Fleet.',
     'Alien Tech is rare: bosses and big kills drop it. Upgrades need both, and specials need Tech alone: open them from any ship card in the Store, eight per ship, four in battle.',
-    'A destroyed wingman is wrecked until repaired. Pack up to three power-ups before a level and trigger them from the buttons above FIRE. The zoom button (Z on a keyboard) switches to a close view of your ship. The Threat Director adjusts the swarm to how well you fly: the better you are, the harder it pushes.',
+    'A wingman who is shot down is back for the next level, or sooner if you pay for the repair before a boss. Pack up to three power-ups before a level and trigger them from the buttons above FIRE. The zoom button (Z on a keyboard) switches to a close view of your ship. The Threat Director adjusts the swarm to how well you fly: the better you are, the harder it pushes.',
   ].join('\n\n')],
   ['KNOW YOUR ENEMY', [
     'Stingers wind up, then dash through you. Lancer Drones paint a red line before they fire. Splitters burst into Spawnlings. Cloakers are invisible until close.',

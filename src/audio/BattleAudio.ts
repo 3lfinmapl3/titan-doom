@@ -70,7 +70,7 @@ export class BattleAudio {
       bus.on('comm', (e) => {
         if (e.priority === 'alert') sfx.radio();
       }),
-      bus.on('killCam', () => sfx.killCamWhoosh()),
+      bus.on('moment', () => sfx.killCamWhoosh()),
       // The boss's own sound waits until the player can see it (update()).
       bus.on('bossArrived', (e) => music.play(e.id === 'titan' ? 'titan' : 'boss')),
       bus.on('waveStarted', () => sfx.waveIncoming()),

@@ -27,7 +27,7 @@ describe('profile save', () => {
     const storage = new MemoryStorage();
     const store = createProfileStore(storage);
     const p = { ...defaultProfile(), level: 12 };
-    p.fleet.push({ uid: 1, type: 'hammer', name: 'BIG RED', tier: 2, wrecked: true, spent: 900 });
+    p.fleet.push({ uid: 1, type: 'hammer', name: 'BIG RED', tier: 2, spent: 900 });
     p.nextUid = 2;
     p.lineup.lead = 1;
     store.save(p);
@@ -56,7 +56,7 @@ describe('profile save', () => {
 describe('profile validation and migration', () => {
   const withShip = () => {
     const p = defaultProfile();
-    p.fleet.push({ uid: 1, type: 'falcon', name: 'FALCON', tier: 0, wrecked: false, spent: 0 });
+    p.fleet.push({ uid: 1, type: 'falcon', name: 'FALCON', tier: 0, spent: 0 });
     p.nextUid = 2;
     p.lineup.lead = 1;
     return p;
@@ -96,7 +96,7 @@ describe('profile validation and migration', () => {
 
   it('v4 -> v5: ranks start over, ships and money stay', () => {
     const { rank: _r, ...oldSkill } = newSkillRecord();
-    const { closeView: _c, menuSong: _m, soundtrack: _s, ...settings } = defaultProfile().settings;
+    const { closeView: _c, ...settings } = defaultProfile().settings;
     const v4 = { ...withShip(), exp: 500, tech: 9, settings, tutorial: { step: 'done', squadLesson: true, tips: [] },
       skill: { ...oldSkill, rating: 1400, rankIndex: 9, demoteCount: 0, promoProtectLevels: 1 } };
     const p = migrate(4, v4);
@@ -108,14 +108,31 @@ describe('profile validation and migration', () => {
     expect([prof.exp, prof.tech, prof.fleet.length]).toEqual([500, 9, 1]);
   });
 
-  it('v5 -> v6: adds the menu song and keeps everything else', () => {
-    const { menuSong: _m, ...settings } = defaultProfile().settings;
-    const p = withShip();
-    p.exp = 777;
-    const next = migrate(5, { ...p, settings: { ...settings, closeView: true } });
-    expect(isProfile(next)).toBe(true);
-    expect(next).toEqual({ ...p, settings: { ...settings, closeView: true, menuSong: 'mix' } });
-    expect(isProfile({ ...p, settings: { ...p.settings, menuSong: 'song9' } })).toBe(false);
+  describe('v10 -> v11: one ship of each type, bought wing spots', () => {
+    const ship = (uid: number, type: string, tier: number, spent: number) => ({ uid, type, name: type.toUpperCase(), tier, wrecked: uid === 3, spent });
+    const { wings: _w, ...base } = withShip();
+    const v10 = {
+      ...base, exp: 100, tech: 1, bestLevel: 6, endlessBest: 11, slots: 7,
+      settings: { ...base.settings, soundtrack: 'classic', menuSong: 'song2' },
+      fleet: [ship(1, 'falcon', 0, 0), ship(2, 'viper', 0, 700), ship(3, 'viper', 2, 1900), ship(4, 'viper', 1, 1100), ship(5, 'hammer', 0, 450)],
+      nextUid: 6, lineup: { lead: 2, squad: [1, 3, 5] },
+    };
+
+    it('keeps the best of each and gives everything else back', () => {
+      const p = migrate(10, v10) as ReturnType<typeof defaultProfile>;
+      expect(isProfile(p)).toBe(true);
+      expect(p.fleet.map((s) => s.uid)).toEqual([1, 3, 5]);
+      // Two Vipers and two extra slots (1000 + 2000), and the Alien Tech of one Mk II.
+      expect([p.exp, p.tech]).toEqual([100 + 700 + 1100 + 3000, 1 + 2]);
+      // The Viper that stays leads in place of the one that led; the wingmen keep their places.
+      expect([p.lineup, p.wings, p.bestLevel]).toEqual([{ lead: 3, squad: [1, 5] }, 2, 11]);
+    });
+
+    it('happens once, also when the save needs repair', () => {
+      const p = migrate(10, v10);
+      expect(repairProfile(p)).toEqual(p);
+      expect(repairProfile(v10)).toEqual(p);
+    });
   });
 
   it('loads a v2 save through the store', () => {
@@ -136,7 +153,7 @@ describe('progress is never thrown away', () => {
     p.pilot.name = 'MAPLE';
     p.level = p.bestLevel = 14;
     p.exp = 4321;
-    p.fleet.push({ uid: 3, type: 'viper', name: 'NIGHT OWL', tier: 2, wrecked: false, spent: 900 });
+    p.fleet.push({ uid: 3, type: 'viper', name: 'NIGHT OWL', tier: 2, spent: 900 });
     p.nextUid = 4;
     p.lineup.lead = 3;
     p.skill.rank = { ...p.skill.rank, index: 7, peak: 8 };
@@ -156,15 +173,15 @@ describe('progress is never thrown away', () => {
 
   it('one bad value costs that value, not the save', () => {
     const p = veteran();
-    const bad = { ...p, exp: null, settings: { ...p.settings, menuSong: 'gone', sfxVolume: 3 }, lineup: { lead: 99, squad: [3, 3] },
-      fleet: [...p.fleet, { uid: 9, type: 'retired', name: 'X', tier: 0, wrecked: false, spent: 0 }], tutorial: { step: 'cut-step' },
+    const bad = { ...p, exp: null, settings: { ...p.settings, musicVolume: 99, sfxVolume: 3 }, lineup: { lead: 99, squad: [3, 3] },
+      fleet: [...p.fleet, { uid: 9, type: 'retired', name: 'X', tier: 0, spent: 0 }], tutorial: { step: 'cut-step' },
       skill: { ...p.skill, history: 'oops', rank: { ...p.skill.rank, form: [{ score: 1.2 }] } } };
     const s = new MemoryStorage();
     s.setItem(KEY, envelope(8, bad));
     const got = createProfileStore(s).load();
     expect(isProfile(got)).toBe(true);
     expect([got.level, got.exp, got.pilot.name, got.skill.rank.index, got.skill.rank.peak]).toEqual([14, 0, 'MAPLE', 7, 8]);
-    expect([got.settings.menuSong, got.settings.sfxVolume]).toEqual(['mix', 3]);
+    expect([got.settings.musicVolume, got.settings.sfxVolume]).toEqual([6, 3]);
     expect([got.fleet.length, got.lineup.lead, got.tutorial.step]).toEqual([1, 3, 'done']);
     expect(s.getItem(KEY + '.old')).toBe(envelope(8, bad));
   });
@@ -255,11 +272,11 @@ describe('EventBus', () => {
 describe('settings added in v0.14', () => {
   it('are filled in on older saves, which keep everything else', () => {
     const p = defaultProfile();
-    const { soundtrack: _s, ...settings } = p.settings;
+    const { closeView: _c, ...settings } = p.settings;
     const old = { ...p, tech: 9, settings: { ...settings, sfxVolume: 3 }, story: { completed: 1, openingSeen: true } };
     const got = repairProfile(old);
     expect(isProfile(got)).toBe(true);
-    expect(got.settings).toMatchObject({ soundtrack: 'recordings', sfxVolume: 3 });
+    expect(got.settings).toMatchObject({ closeView: false, sfxVolume: 3 });
     expect(got.story).toEqual({ completed: 1, openingSeen: true, look: 'painted' });
     expect(got.tech).toBe(9);
   });
@@ -269,12 +286,5 @@ describe('settings added in v0.14', () => {
     p.story = { completed: 1, openingSeen: true, look: 'pixel' };
     expect(migrate(8, p)).toEqual({ ...p, story: { ...p.story, look: 'painted' } });
     expect(repairProfile(p).story.look).toBe('pixel');
-  });
-
-  it('puts the recordings back on once for saves from v8 and v9', () => {
-    const p = defaultProfile();
-    const old = { ...p, settings: { ...p.settings, soundtrack: 'score' as const } };
-    for (const from of [8, 9]) expect(migrate(from, old)).toEqual(p);
-    expect(repairProfile(old).settings.soundtrack).toBe('score');
   });
 });

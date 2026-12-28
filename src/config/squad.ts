@@ -26,7 +26,7 @@ export const COMMAND_CALL_COST = 30;
 /** Meter gained per kill = alien threat cost x this (at least 2). */
 export const COMMAND_PER_COST = 4;
 
-/** Docked ships repair this share of max hull per second. Wrecked ships don't. */
+/** Docked ships repair this share of max hull per second while there is fighting. Wrecked ships don't. */
 export const DOCK_REPAIR_PER_SECOND = 0.02;
 
 /** Emergency auto-call thresholds (player hull fraction). */
@@ -51,6 +51,9 @@ export const DEPLOY_MAX = 1900;
 /** Seconds of protection after returning; firing ends it early (after a short grace). */
 export const PROTECT_SECONDS = 3;
 export const PROTECT_FIRE_GRACE = 0.5;
+
+/** A level opens with the ship already at full speed, flying itself until the stick is touched or this is over. */
+export const CRUISE_SECONDS = 2.2;
 
 /** Formation: companions hold slots on a ring around the player. */
 export const FORMATION_RADIUS = 190;

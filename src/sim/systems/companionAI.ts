@@ -1,63 +1,74 @@
 /**
- * Companion pilots: hold formation around the player, engage aliens that
- * threaten the squad, and fire heavy shots when the moment is right.
+ * Wingmen. Each one picks the alien that matters most to the squad, fights it
+ * from its weapon's distance while circling, slips the shots it sees coming,
+ * uses its specials on crowds, and goes home to be repaired before it is shot
+ * down. How well it does all that depends on the ship's Mk (config/pilots.ts).
  */
 import { COMMS_RANGE } from '../../config/arena';
 import { PILOT_THRUSTERS } from '../../config/flight';
-import { aliensWithin, findAlien } from '../queries';
+import { pilotSkill, TACTICS } from '../../config/pilots';
+import { aliensWithin } from '../queries';
+import { danger } from '../pilot/danger';
+import { chooseSpecial, chooseTarget, firingPoint } from '../pilot/tactics';
 import type { Ship } from '../types';
 import type { StepContext, System, World } from '../World';
 import { fly } from './flight';
-import { acquireTarget, steerAim } from './playerControl';
+import { steerAim } from './playerControl';
 import { formationPoint } from './squad';
 
-/** Short-range weapons close in; long-range ones stay near formation. */
-const CLOSE_IN: ReadonlySet<string> = new Set(['flame', 'shotgun']);
 /** Companions defend the area around the player, not the whole map. */
 const LEASH = 900;
 
 export class CompanionAISystem implements System {
+  private think = 0;
+
   update(world: World, { dt }: StepContext): void {
     const p = world.player;
+    this.think -= dt;
+    const thinking = this.think <= 0;
+    if (thinking) this.think = TACTICS.thinkEvery;
     for (const s of world.ships) {
       if (s === p || s.status !== 'active') continue;
       if (s.flash > 0) s.flash -= dt;
       this.pilot(world, s, dt);
+      if (thinking) this.decide(world, s);
     }
   }
 
   private pilot(world: World, s: Ship, dt: number): void {
     const p = world.player;
     const w = s.def.weapon;
-    // Look for targets near the player so companions protect rather than wander.
-    acquireTarget(world, s, Math.min(LEASH, w.range * 1.3), p.x, p.y);
-    const target = findAlien(world.aliens, s.targetId);
+    const skill = pilotSkill(s.def.tier);
+    const careful = s.hull < s.maxHull * TACTICS.careful;
+    const target = chooseTarget(world, s, Math.min(LEASH, w.range * 1.3 + 150));
+    s.targetId = target?.id ?? null;
 
-    let goalX: number;
-    let goalY: number;
-    if (target) {
-      const d = Math.hypot(target.x - s.x, target.y - s.y);
-      const want = CLOSE_IN.has(w.kind) ? w.range * 0.55 : w.range * 0.75;
-      const k = d > want ? 1 : -0.4;
-      goalX = s.x + ((target.x - s.x) / Math.max(1, d)) * 200 * k;
-      goalY = s.y + ((target.y - s.y) / Math.max(1, d)) * 200 * k;
-    } else {
-      const slot = formationPoint(world, s.slot);
-      goalX = slot.x;
-      goalY = slot.y;
+    const goal = target ? firingPoint(s, target, skill, careful) : formationPoint(world, s.slot);
+    // Never drift out of comms range, nor far from the player.
+    const lead = Math.hypot(goal.x - p.x, goal.y - p.y);
+    if (lead > LEASH) {
+      goal.x = p.x + ((goal.x - p.x) * LEASH) / lead;
+      goal.y = p.y + ((goal.y - p.y) * LEASH) / lead;
     }
-    // Never drift out of comms range.
-    const r = Math.hypot(goalX, goalY);
+    const r = Math.hypot(goal.x, goal.y);
     if (r > COMMS_RANGE - 150) {
-      goalX *= (COMMS_RANGE - 150) / r;
-      goalY *= (COMMS_RANGE - 150) / r;
+      goal.x *= (COMMS_RANGE - 150) / r;
+      goal.y *= (COMMS_RANGE - 150) / r;
     }
 
-    const dx = goalX - s.x;
-    const dy = goalY - s.y;
+    const dx = goal.x - s.x;
+    const dy = goal.y - s.y;
     const dist = Math.hypot(dx, dy);
     const throttle = dist > 40 ? Math.min(1, dist / 220) / dist : 0;
-    fly(s, dx * throttle, dy * throttle, dt, Math.max(PILOT_THRUSTERS, s.def.tier ?? 0));
+    const push = danger(world, s, skill);
+    let wantX = dx * throttle + push.x;
+    let wantY = dy * throttle + push.y;
+    const want = Math.hypot(wantX, wantY);
+    if (want > 1) {
+      wantX /= want;
+      wantY /= want;
+    }
+    fly(s, wantX, wantY, dt, Math.max(PILOT_THRUSTERS, s.def.tier ?? 0));
 
     const inRange = target !== null && Math.hypot(target.x - s.x, target.y - s.y) <= w.range;
     s.firing = inRange;
@@ -67,5 +78,18 @@ export class CompanionAISystem implements System {
       if (target.def.big || cluster >= 3) s.firing = false;
     }
     steerAim(world, s, dt);
+  }
+
+  private decide(world: World, s: Ship): void {
+    const p = world.player;
+    if (world.level.phase !== 'combat') return;
+    const needed = p.status === 'active' && p.hull < p.maxHull * TACTICS.loyal;
+    if (s.hull < s.maxHull * TACTICS.leave && !needed && !world.noSignal) {
+      world.breakOff(s);
+      return;
+    }
+    const skill = pilotSkill(s.def.tier);
+    const slot = chooseSpecial(world, s, skill);
+    if (slot !== null) world.castSpecial(s, slot, skill.recharge);
   }
 }

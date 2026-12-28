@@ -16,7 +16,8 @@
 
 ```
 Title → Menu ─┬─ Story → Cutscene → Mission + MissionHud → Menu
-              ├─ Campaign / Endless → Fleet ── LAUNCH → Battle + HUD
+              ├─ LAUNCH → Battle + HUD
+              ├─ Fleet ── LAUNCH → Battle + HUD
               ├─ Store ◄──────────────── (from Fleet too)
               ├─ How to Play / Credits (InfoScene)
               ├─ Settings
@@ -54,8 +55,8 @@ them into sounds (see [modules/AUDIO.md](modules/AUDIO.md)).
 
 ## Time control
 `CameraDirector` (render/) owns the camera and a time scale: hit-stop (near
-freeze for a few ms), kill cam (0.25× plus a zoom that frames the player and
-the kill), victory slow-mo (0.3×).
+freeze for a few ms), kill cam (named moments, see
+[modules/EXPLOSIONS.md](modules/EXPLOSIONS.md)), victory slow-mo (0.3×).
 
 - Slow motion **shortens each step** (dt = 1/60 × scale) instead of skipping
   steps, so things keep moving every frame. (v0.6 skipped steps, which made
@@ -68,13 +69,13 @@ the kill), victory slow-mo (0.3×).
 `combat` (waves, 75% rule) → optional `break` before a boss (ADVANCE) →
 `victory` (slow-mo) → `complete` (hangar doors + results; ADVANCE starts the
 next level). Results are saved to the profile on `levelComplete` and on
-failure, once per level: EXP, Alien Tech, campaign level or Endless best,
-wrecked ships and unused supplies. Endless skips the doors between levels
-(a banner, then straight on).
+failure, once per level: EXP, Alien Tech, the level reached
+and unused supplies. At the `break`, `ui/RefitPanel.ts` sells repairs and power-ups
+([modules/FLEET.md](modules/FLEET.md)).
 
 ## Ending and restarting
 `shipDestroyed` or `shipLost` sets `world.outcome = 'lost'`. HudScene shows
-the end overlay: REPAIR, RETRY (`session.restart()`), FLEET or EXIT TO MENU
+the end overlay: RETRY (`session.restart()`), FLEET or EXIT TO MENU
 (`session.leave()`). Leaving or restarting mid-level calls `world.forfeit()`: it
 counts as a loss, gives no rewards, and keeps Alien Tech spent on revives spent.
 The HUD closes the doors in its own scene, because the battle scene's tweens are

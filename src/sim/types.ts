@@ -198,6 +198,8 @@ export interface Zone {
   leech: number;
   color: number;
   cast: number;
+  /** The ship that cast it. */
+  by: EntityId;
   tick: number;
   hitIds: EntityId[];
 }

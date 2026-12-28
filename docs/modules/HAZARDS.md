@@ -9,7 +9,7 @@ player, the wingmen and the aliens alike.
 | `sim/hazards/HazardField.ts` | Holds the pieces and devices around the ship: adds them ahead, drops them behind |
 | `sim/systems/hazards.ts` | What they do: knocks, blocked shots, breaking, blasts, wires, wells, turrets |
 | `sim/systems/hazardSense.ts` | How aliens and wingmen steer around them, take cover and shoot pods |
-| `sim/director/HazardDirector.ts` | How much there is, and which devices, in campaign and Endless |
+| `sim/director/HazardDirector.ts` | How much there is, and which devices |
 | `render/HazardRenderer.ts`, `render/hazardTextures.ts` | How they look, and the names of their pictures |
 
 They are on when the World is made with `hazards: true` (`BattleScene`). A story mission sets
@@ -25,7 +25,7 @@ scenery never changes what the waves do.
 | `yard` | Station scrap; few comets | Fuel pods, wires, turrets |
 
 The first mission goes `titan`, then `belt` and `comets` once the ship is clear, then `yard`
-near the base. Campaign levels follow their backdrop (`LEVEL_TERRITORY`).
+near the base. Levels follow their backdrop (`LEVEL_TERRITORY`).
 
 ## Pieces
 - **Rocks** stop shots, so they are cover for both sides. Weak shots barely mark the biggest

@@ -103,8 +103,8 @@ describe('rank ladder', () => {
       expect(standards(i).form).toBeGreaterThan(standards(i - 1).form);
       expect(standards(i).revives).toBeLessThanOrEqual(standards(i - 1).revives);
     }
-    expect(effectiveLevel(200)).toBeLessThanOrEqual(15);
-    expect(effectiveLevel(7)).toBe(7);
+    expect(effectiveLevel(200)).toBeLessThanOrEqual(13);
+    expect(effectiveLevel(3)).toBe(3);
   });
 });
 

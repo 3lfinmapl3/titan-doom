@@ -19,6 +19,7 @@ const RADIAL = 190;
 export class CommandMenu {
   private readonly root: Phaser.GameObjects.Container;
   private readonly meter: Phaser.GameObjects.Graphics;
+  private readonly label: Phaser.GameObjects.Text;
   private readonly sendBack: Phaser.GameObjects.Container;
   private readonly sendBackG: Phaser.GameObjects.Graphics;
   private readonly sendBackLabel: Phaser.GameObjects.Text;
@@ -26,17 +27,21 @@ export class CommandMenu {
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: World, depth: number) {
     this.meter = scene.add.graphics();
-    const label = scene.add.text(0, 0, 'CMD', { fontFamily: FONT, fontSize: '24px', color: COLORS.uiText }).setOrigin(0.5);
-    this.root = scene.add.container(0, 0, [this.meter, label]).setDepth(depth);
+    this.label = scene.add.text(0, 0, 'CMD', { fontFamily: FONT, fontSize: '24px', color: COLORS.uiText, align: 'center' }).setOrigin(0.5);
+    this.root = scene.add.container(0, 0, [this.meter, this.label]).setDepth(depth);
     this.root.setInteractive(new Phaser.Geom.Circle(0, 0, BTN * 1.3), Phaser.Geom.Circle.Contains);
-    this.root.on('pointerup', () => (this.radial ? this.closeRadial() : this.openRadial()));
+    this.root.on('pointerup', () => {
+      if (this.radial) this.closeRadial();
+      else if (this.world.noSignal) uiDeny();
+      else this.openRadial();
+    });
 
     this.sendBackG = scene.add.graphics();
     this.sendBackLabel = scene.add.text(0, 0, 'SEND\nBACK', { fontFamily: FONT, fontSize: '18px', color: COLORS.uiText, align: 'center' }).setOrigin(0.5);
     this.sendBack = scene.add.container(0, 0, [this.sendBackG, this.sendBackLabel]).setDepth(depth);
     this.sendBack.setInteractive(new Phaser.Geom.Circle(0, 0, 58), Phaser.Geom.Circle.Contains);
     this.sendBack.on('pointerup', () => {
-      if (this.world.squad.sendBackLocked) uiDeny();
+      if (this.world.squad.sendBackLocked || this.world.noSignal) uiDeny();
       else this.world.sendBackAllCompanions();
     });
   }
@@ -52,10 +57,13 @@ export class CommandMenu {
     const sq = this.world.squad;
     const g = this.meter;
     const k = sq.meter / COMMAND_MAX;
-    const canCall = sq.meter >= COMMAND_CALL_COST && this.world.callable().length > 0;
+    const dead = this.world.noSignal;
+    if (dead) this.closeRadial();
+    this.label.setText(dead ? 'NO\nSIGNAL' : 'CMD').setFontSize(dead ? 17 : 24).setColor(dead ? '#ff8a96' : COLORS.uiText);
+    const canCall = !dead && sq.meter >= COMMAND_CALL_COST && this.world.callable().length > 0;
     g.clear();
     g.fillStyle(0x0a1830, 0.75).fillCircle(0, 0, BTN);
-    g.lineStyle(4, 0x2a4a6a, 1).strokeCircle(0, 0, BTN);
+    g.lineStyle(4, dead ? 0xff5466 : 0x2a4a6a, 1).strokeCircle(0, 0, BTN);
     g.lineStyle(8, canCall ? 0x3dffc5 : 0x5a7a9a, canCall ? 0.8 + 0.2 * Math.sin(t * 5) : 0.8);
     g.beginPath();
     g.arc(0, 0, BTN + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
@@ -65,13 +73,13 @@ export class CommandMenu {
     g.lineStyle(3, 0xffffff, 0.6).lineBetween(Math.cos(ca) * (BTN + 2), Math.sin(ca) * (BTN + 2), Math.cos(ca) * (BTN + 15), Math.sin(ca) * (BTN + 15));
 
     const fielded = this.world.ships.some((s) => s !== this.world.player && (s.status === 'active' || s.status === 'inbound'));
-    const locked = sq.sendBackLocked;
+    const locked = dead || sq.sendBackLocked;
     this.sendBack.setVisible(fielded);
     const sg = this.sendBackG;
     sg.clear();
     sg.fillStyle(locked ? 0x2a1010 : 0x10202a, 0.75).fillCircle(0, 0, 48);
     sg.lineStyle(3, locked ? 0xff5466 : 0x7fd8ff, 0.9).strokeCircle(0, 0, 48);
-    this.sendBackLabel.setText(locked ? 'LOCKED' : 'SEND\nBACK').setColor(locked ? '#ff8a96' : COLORS.uiText);
+    this.sendBackLabel.setText(dead ? 'NO\nSIGNAL' : locked ? 'LOCKED' : 'SEND\nBACK').setColor(locked ? '#ff8a96' : COLORS.uiText);
 
     if (this.radial) this.refreshRadial();
   }

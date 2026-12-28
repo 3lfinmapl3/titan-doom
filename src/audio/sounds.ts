@@ -394,14 +394,33 @@ export const touchdown = (): void =>
     audio.noise(t, { filter: 'highpass', freq: 1800, to: 5200, dur: 1.1, gain: 0.12, at: 0.05 });
   });
 
-/** Engines spooling up for `spool` seconds, then all of it at once. */
-export const liftOff = (spool: number): void =>
-  play('lift-off', 1, spool + 1.6, (t) => {
-    audio.tone(t, { type: 'sawtooth', freq: 48, to: 210, dur: spool + 0.1, gain: 0.16, attack: spool * 0.8, lowpass: 900 });
-    audio.noise(t, { filter: 'bandpass', freq: 260, to: 2600, q: 0.8, dur: spool + 0.12, gain: 0.2, attack: spool * 0.85 });
-    audio.tone(t, { type: 'sine', freq: 92, to: 27, dur: 1, gain: 0.7, at: spool });
-    audio.noise(t, { filter: 'lowpass', freq: 5200, to: 190, dur: 1.4, gain: 0.62, at: spool });
-    audio.noise(t, { filter: 'highpass', freq: 2400, to: 700, dur: 0.5, gain: 0.2, at: spool });
+/**
+ * A big engine waking: a relay, the reactor catching at `ignite` seconds, then
+ * turbines climbing under a floor-shaking rumble until `until`. Returns what
+ * silences it, for a pilot who won't wait.
+ */
+export function engineWake(ignite: number, until: number): () => void {
+  const t = audio.voice('engine-wake', 1, until);
+  if (t === null) return () => undefined;
+  const bus = audio.ctx!.createGain();
+  bus.connect(audio.sfx);
+  const climb = until - ignite;
+  audio.noise(t, { filter: 'bandpass', freq: 1700, q: 5, dur: 0.05, gain: 0.3 }, bus);
+  audio.tone(t, { type: 'sine', freq: 64, to: 31, dur: 0.75, gain: 0.6, at: ignite }, bus);
+  audio.noise(t, { filter: 'lowpass', freq: 900, to: 120, dur: 0.6, gain: 0.45, at: ignite }, bus);
+  // Two turbines a little apart: they beat against each other, as real ones do.
+  for (const detune of [-9, 9]) audio.tone(t, { type: 'sawtooth', freq: 34, to: 118, dur: climb + 0.1, gain: 0.13, attack: climb * 0.85, at: ignite, detune, lowpass: 520 }, bus);
+  audio.tone(t, { type: 'triangle', freq: 190, to: 1150, dur: climb + 0.1, gain: 0.035, attack: climb * 0.9, at: ignite }, bus);
+  audio.noise(t, { filter: 'lowpass', freq: 130, to: 620, dur: climb + 0.12, gain: 0.5, attack: climb * 0.9, at: ignite }, bus);
+  return () => bus.gain.setTargetAtTime(0, audio.now, 0.04);
+}
+
+/** All of it at once. */
+export const liftOff = (): void =>
+  play('lift-off', 1, 2.2, (t) => {
+    audio.tone(t, { type: 'sine', freq: 78, to: 22, dur: 1.6, gain: 0.8 });
+    audio.noise(t, { filter: 'lowpass', freq: 4200, to: 110, dur: 2.1, gain: 0.7 });
+    audio.noise(t, { filter: 'highpass', freq: 2400, to: 700, dur: 0.5, gain: 0.15 });
   });
 
 /** A medal landing on steel. */

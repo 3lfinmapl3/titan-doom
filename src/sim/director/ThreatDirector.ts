@@ -238,7 +238,7 @@ export class ThreatDirector {
   private targetPressure(): number {
     const r = this.record;
     let t = ((r.rating - DIRECTOR.startRating) / 1000) * DIRECTOR.pressurePerRating;
-    t -= Math.min(0.15, r.failStreak * 0.05);
+    t -= Math.min(DIRECTOR.failReliefMax, r.failStreak * DIRECTOR.failRelief);
     t -= Math.min(0.1, r.rageQuits * 0.02);
     if (r.rustWavesLeft > 0) t += DIRECTOR.rustPressure;
     return t;

@@ -8,7 +8,6 @@ import type { OrderState } from '../meta/orders';
 import type { Profile } from '../platform/profile';
 import type { SaveStore } from '../platform/SaveStore';
 import type { World } from '../sim/World';
-import type { RunMode } from './FleetScene';
 
 export interface BattleSession {
   world: World;
@@ -16,7 +15,6 @@ export interface BattleSession {
   camera: Phaser.Cameras.Scene2D.Camera;
   profile: Profile;
   store: SaveStore<Profile>;
-  mode: RunMode;
   paused: boolean;
   /** Came straight out of the hangar: opens from the launch light instead of the doors. Used once. */
   flyIn: boolean;
@@ -27,10 +25,10 @@ export interface BattleSession {
   restart(): void;
   /** Leave the battle for another screen ('menu' or 'fleet'). */
   leave(to: 'menu' | 'fleet'): void;
-  /** Pre-boss break: open the Fleet without ending the level. */
-  openFleet(): void;
   /** Save the state of the fleet mid-battle, in case the app never comes back. */
   checkpoint(): void;
   /** Save battle results into the profile now. */
   commit(): void;
+  /** Ends the slow-motion shot of a kill. */
+  skipMoment(): void;
 }

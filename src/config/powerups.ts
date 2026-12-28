@@ -22,11 +22,16 @@ export const POWERUPS: Readonly<Record<PowerUpKind, PowerUpDef>> = {
   overcharge: { kind: 'overcharge', name: 'Overcharge', color: 0xff4d6d, glyph: 'OC', seconds: 7, weight: 10 },
   ricochet: { kind: 'ricochet', name: 'Ricochet', color: 0xffd23c, glyph: 'RC', seconds: 9, weight: 10 },
   rapidFire: { kind: 'rapidFire', name: 'Rapid Fire', color: 0x38e8ff, glyph: 'RF', seconds: 8, weight: 12 },
-  repair: { kind: 'repair', name: 'Hull Repair', color: 0x5cff8a, glyph: '+', seconds: 0, weight: 16 },
+  repair: { kind: 'repair', name: 'Hull Repair', color: 0x5cff8a, glyph: '+', seconds: 0, weight: 0 },
 };
 
 export const MAX_ACTIVE_POWERUPS = 2;
-export const DROP_CHANCE = 0.06;
+export const DROP_CHANCE = 0.047;
+/**
+ * Repairs are rolled apart from the other power-ups, by need. A big alien
+ * always leaves one for a ship below `hurt`; at most `max` lie around at once.
+ */
+export const REPAIR_DROP = { small: 0.045, big: 0.35, hurt: 0.5, hurtMul: 2, max: 3 } as const;
 export const DROP_LIFETIME = 14;
 export const PICKUP_RADIUS = 70;
 /** Drops drift toward the player inside this radius. */
@@ -38,3 +43,5 @@ export const OVERCHARGE_SIZE = 1.5;
 export const RAPID_FIRE_COOLDOWN = 0.55;
 export const EXPLOSIVE_SPLASH = 70;
 export const REPAIR_AMOUNT = 0.35;
+/** Wingmen in the fight get this much from the player's repair. */
+export const WING_REPAIR = 0.25;

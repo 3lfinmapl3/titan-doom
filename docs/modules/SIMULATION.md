@@ -25,6 +25,7 @@ runs each system once in order:
 | 14 | Director | Threat Director 10 s pressure loop and flee/kite tracking |
 | 15 | Cleanup | Drop dead entities last, so every system saw them this step |
 
+Dying ships and their wreckage (`systems/wreckage.ts`) are described in [EXPLOSIONS.md](EXPLOSIONS.md).
 Debris and traps run between these when the World has `hazards` on: [HAZARDS.md](HAZARDS.md).
 
 Related module docs: [SQUAD.md](SQUAD.md), [WEAPONS.md](WEAPONS.md),
@@ -55,7 +56,8 @@ Heroes have thrust and grip, not instant velocity. `fly()` pushes the ship
 toward the wanted velocity; the part of its motion that points elsewhere only
 fades at the ship's **grip**. Low thruster levels have little grip, so a fast
 ship keeps sliding the old way after a hard turn. `drift(s)` (0..1) says how
-much it is sliding, for effects and sound. Companions fly as if at thruster
+much it is sliding, for effects and sound. At Mk I and II the slide is shortened further
+(a third at Mk I), so beginners stay in control. Companions fly as if at thruster
 level 2 or better, so the squad doesn't scatter. Numbers: `config/flight.ts`.
 
 ## Movement model of aliens

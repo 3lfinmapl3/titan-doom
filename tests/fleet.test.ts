@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SELL_REFUND, slotCost, upgradeCost } from '../src/config/economy';
+import { SELL_REFUND, upgradeCost, WING_PRICES } from '../src/config/economy';
 import { SHIPS } from '../src/config/ships';
 import {
-  advise, buyPowerUp, buyShip, buySlot, canLaunch, launchLineup, packSupply, removeShip, rename, repair, sell, setLead,
-  shipDefFor, toggleSquad, unpackSupply, upgrade,
+  buyPowerUp, buyShip, buyWing, canLaunch, launchLineup, packSupply, removeShip, rename, sell, setLead, shipDefFor, toggleSquad,
+  unpackSupply, upgrade, wingPrice,
 } from '../src/meta/fleet';
 import { defaultProfile, isProfile } from '../src/platform/profile';
 import { World } from '../src/sim/World';
@@ -22,23 +22,25 @@ describe('store', () => {
     expect(buyShip(p, 'falcon').ok).toBe(true);
     expect(p.lineup.lead).toBe(p.fleet[0]!.uid);
     expect(canLaunch(p).ok).toBe(true);
-    expect(buyShip(p, 'falcon').ok).toBe(false); // one free ship at a time
+    expect(buyShip(p, 'falcon').ok).toBe(false); // one of each
     expect(buyShip(p, 'hammer').ok).toBe(false); // can't afford
     expect(isProfile(p)).toBe(true);
   });
 
-  it('bought ships fill the squad, then reserve; slots cap the fleet', () => {
+  it('owns every type once, and flies with as many as it has bought places for', () => {
     const p = rich();
-    for (const id of ['falcon', 'hammer', 'viper', 'lancer', 'hornet'] as const) expect(buyShip(p, id).ok).toBe(true);
-    expect(p.lineup.squad).toHaveLength(4);
-    expect(buyShip(p, 'tempest').ok).toBe(false);
-    const before = p.exp;
-    expect(buySlot(p).ok).toBe(true);
-    expect(before - p.exp).toBe(slotCost(6));
-    expect(slotCost(6)).toBe(1000);
-    expect(slotCost(7)).toBe(2000);
-    expect(buyShip(p, 'tempest').ok).toBe(true);
-    expect(p.lineup.squad).toHaveLength(4); // squad full: tempest waits in reserve
+    for (const id of ['falcon', 'hammer', 'viper', 'lancer', 'hornet', 'tempest'] as const) expect(buyShip(p, id).ok).toBe(true);
+    expect(buyShip(p, 'viper').ok).toBe(false);
+    expect(p.lineup.squad).toHaveLength(0);
+    expect(toggleSquad(p, p.fleet[1]!).ok).toBe(false);
+    for (const [i, cost] of WING_PRICES.entries()) {
+      const before = p.exp;
+      expect(wingPrice(p)).toBe(cost);
+      expect(buyWing(p).ok).toBe(true);
+      expect(before - p.exp).toBe(cost);
+      expect(p.lineup.squad).toHaveLength(i + 1); // someone in reserve takes it at once
+    }
+    expect(buyWing(p).ok).toBe(false);
     expect(isProfile(p)).toBe(true);
   });
 
@@ -73,18 +75,17 @@ describe('fleet', () => {
     expect(upgrade(p, s).ok).toBe(false); // max tier
   });
 
-  it('wrecked ships must be repaired before they lead or join the squad', () => {
+  it('a new lead ship sends the old one to the squad, if there is a place', () => {
     const p = rich();
     buyShip(p, 'falcon');
     buyShip(p, 'hammer');
-    const hammer = p.fleet[1]!;
-    toggleSquad(p, hammer);
-    hammer.wrecked = true;
-    expect(setLead(p, hammer).ok).toBe(false);
-    expect(toggleSquad(p, hammer).ok).toBe(false);
-    expect(repair(p, hammer).ok).toBe(true);
-    expect(setLead(p, hammer).ok).toBe(true);
-    expect(p.lineup.squad).toContain(p.fleet[0]!.uid); // old lead joins the squad
+    const [falcon, hammer] = p.fleet;
+    expect(setLead(p, hammer!).ok).toBe(true);
+    expect(p.lineup.squad).toHaveLength(0);
+    buyWing(p);
+    expect(p.lineup.squad).toEqual([falcon!.uid]);
+    expect(setLead(p, falcon!).ok).toBe(true);
+    expect(p.lineup.squad).toEqual([hammer!.uid]);
   });
 
   it('sells for 75%, refuses to sell the last ship, and lost ships leave the lineup', () => {
@@ -115,6 +116,7 @@ describe('fleet', () => {
   it('the lineup becomes the battle squad with tiers and names', () => {
     const p = rich();
     buyShip(p, 'falcon');
+    buyWing(p);
     buyShip(p, 'tempest');
     upgrade(p, p.fleet[1]!);
     rename(p.fleet[1]!, 'STORMY');
@@ -128,13 +130,5 @@ describe('fleet', () => {
     expect(tempest.def.name).toBe('STORMY');
     expect(tempest.def.tier).toBe(1);
     expect(tempest.fleetUid).toBe(p.fleet[1]!.uid);
-  });
-
-  it('the advisor points a new pilot at the Store and flags wrecks', () => {
-    const p = defaultProfile();
-    expect(advise(p, 1)[0]).toContain('STORE');
-    buyShip(p, 'falcon');
-    p.fleet[0]!.wrecked = true;
-    expect(advise(p, 1)[0]).toContain('BACK IN ACTION');
   });
 });

@@ -130,7 +130,11 @@ few people from start to end before ACT II is built.
 - **Story and Endless are the game.** The story replaces the campaign.
 - **Alien Tech stays the currency** of the Store and Endless. The story doesn't explain it
   before ACT IV.
-- **A ship can be bought once the player has flown it in the story.**
+- **A ship can be bought once the player has flown it in the story.** Barrow's Hammer unlocks
+  at the end of ACT I.
+- **Promotions in the story are separate from the ranks of Endless.** Neither changes the other.
+- **There are no days.** It all happens in space: nobody says day, night, morning, tomorrow or
+  yesterday. Time is spoken of loosely: a while, last time, since you came back, when you wake.
 
 ## 6. The choice and the two finales (decided)
 

@@ -1,5 +1,5 @@
 /**
- * Player profile: settings, campaign progress, currencies, the fleet and the
+ * Player profile: settings, progress in Endless, currencies, the fleet and the
  * Threat Director's skill record.
  *
  * Version history:
@@ -7,19 +7,21 @@
  * - v2 (Milestone 2): difficulty, campaign level, EXP/Tech, skill record; every
  *   ship was free to fly (sandbox).
  * - v3 (Milestone 3): owned fleet with names and tiers, lineup, slots,
- *   power-up stock and supply pack, specials, audio volumes, Endless best.
+ *   power-up stock and supply pack, specials, audio volumes.
  * - v4 (v0.8): recruit tutorial progress.
  * - v5 (v0.9): new rank ladder (everyone starts Unranked), close-up battle view.
  * - v6 (v0.10): menu song choice.
  * - v7 (v0.11): specials per ship type. Berserk rounds are gone; owners get their Alien Tech back.
  * - v8 (v0.12): pilot ID and name, service record.
  *
+ * - v11 (v0.19): Endless is the main mode and carries the campaign's level. One ship
+ *   of each type; wingmen fly in bought spots. Ships no longer stay wrecked.
+ *
  * A new field with a sensible default needs no migration: repairProfile()
  * fills it in. Only a changed meaning does.
  */
 import { MODE_ORDER, type DifficultyMode } from '../config/difficulty';
-import { MAX_SLOTS, MAX_STOCK, MAX_TIER, NAME_PATTERN, START_SLOTS, SUPPLY_SLOTS } from '../config/economy';
-import { MENU_SONGS, SOUNDTRACKS, type MenuSong, type Soundtrack } from '../config/music';
+import { MAX_STOCK, MAX_TIER, MAX_WINGS, NAME_PATTERN, SUPPLY_SLOTS, upgradeCost } from '../config/economy';
 import { POWERUPS, type PowerUpKind } from '../config/powerups';
 import { SHIP_ORDER, SHIPS, type ShipId } from '../config/ships';
 import { LOADOUT_SIZE, SHIP_SPECIALS } from '../config/specials';
@@ -39,9 +41,6 @@ export interface Settings {
   /** 0..10 */
   sfxVolume: number;
   musicVolume: number;
-  soundtrack: Soundtrack;
-  /** Used when the soundtrack is the recordings. */
-  menuSong: MenuSong;
   /** Battle camera: true = the zoomed-in view. */
   closeView: boolean;
 }
@@ -52,8 +51,6 @@ export interface FleetShip {
   type: ShipId;
   name: string;
   tier: number;
-  /** Destroyed in battle: must be repaired before it can fly. */
-  wrecked: boolean;
   /** EXP spent on it (price + upgrades), for sell refunds. */
   spent: number;
 }
@@ -61,7 +58,7 @@ export interface FleetShip {
 export interface Lineup {
   /** Ship the player flies. */
   lead: number | null;
-  /** Companions that can be called in (up to 4). */
+  /** Companions that can be called in (up to `wings`). */
   squad: number[];
 }
 
@@ -89,13 +86,12 @@ export interface Profile {
   settings: Settings;
   level: number;
   bestLevel: number;
-  /** Most levels cleared in one Endless run. */
-  endlessBest: number;
   exp: number;
   tech: number;
   fleet: FleetShip[];
   nextUid: number;
-  slots: number;
+  /** Wing spots bought, 0..4. */
+  wings: number;
   lineup: Lineup;
   /** Power-ups bought in the Store, waiting to be packed. */
   stock: Record<PowerUpKind, number>;
@@ -110,10 +106,9 @@ export interface Profile {
   story: StoryProgress;
 }
 
-export const PROFILE_VERSION = 10;
+export const PROFILE_VERSION = 11;
 /** What Berserk rounds cost before v7, paid back on upgrade. */
 const BERSERK_REFUND = 12;
-export const MAX_SQUAD = 4;
 const MAX_MISSIONS = 1000;
 
 /** The first three on the list: a new pilot meets the debris first. */
@@ -130,7 +125,7 @@ const emptySpecials = (): Record<ShipId, SpecialKit> =>
   Object.fromEntries(SHIP_ORDER.map((id) => [id, { owned: [], loadout: [] }])) as unknown as Record<ShipId, SpecialKit>;
 
 export const defaultSettings = (): Settings => ({
-  screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true, sfxVolume: 8, musicVolume: 6, soundtrack: 'recordings', menuSong: 'mix', closeView: false,
+  screenShake: true, hitStop: true, killCam: true, mode: 'adaptive', emergencyCalls: true, sfxVolume: 8, musicVolume: 6, closeView: false,
 });
 
 /** A brand-new pilot: no ships yet (the Falcon is free in the Store), 3 Alien Tech. */
@@ -140,12 +135,11 @@ export const defaultProfile = (): Profile => ({
   settings: defaultSettings(),
   level: 1,
   bestLevel: 1,
-  endlessBest: 0,
   exp: 0,
   tech: 3,
   fleet: [],
   nextUid: 1,
-  slots: START_SLOTS,
+  wings: 0,
   lineup: { lead: null, squad: [] },
   stock: emptyStock(),
   supply: [],
@@ -178,16 +172,14 @@ function isSettings(s: unknown): s is Settings {
     isObject(s) &&
     typeof s.screenShake === 'boolean' && typeof s.hitStop === 'boolean' && typeof s.killCam === 'boolean' &&
     typeof s.emergencyCalls === 'boolean' && typeof s.closeView === 'boolean' && typeof s.mode === 'string' && (MODE_ORDER as readonly string[]).includes(s.mode) &&
-    isInt(s.sfxVolume, 0, 10) && isInt(s.musicVolume, 0, 10) &&
-    typeof s.soundtrack === 'string' && (SOUNDTRACKS as readonly string[]).includes(s.soundtrack) &&
-    typeof s.menuSong === 'string' && (MENU_SONGS as readonly string[]).includes(s.menuSong)
+    isInt(s.sfxVolume, 0, 10) && isInt(s.musicVolume, 0, 10)
   );
 }
 
 function isFleetShip(v: unknown): v is FleetShip {
   return (
     isObject(v) && isInt(v.uid, 1, 1e9) && isShip(v.type) && typeof v.name === 'string' && NAME_PATTERN.test(v.name) &&
-    isInt(v.tier, 0, MAX_TIER) && typeof v.wrecked === 'boolean' && isInt(v.spent, 0, 1e9)
+    isInt(v.tier, 0, MAX_TIER) && isInt(v.spent, 0, 1e9)
   );
 }
 
@@ -209,20 +201,20 @@ function isRecord(v: unknown): v is ServiceRecord {
 export function isProfile(data: unknown): data is Profile {
   if (!isObject(data) || !isSettings(data.settings)) return false;
   if (!isObject(data.pilot) || !isPilotId(data.pilot.id) || !isPilotName(data.pilot.name) || !isRecord(data.record)) return false;
-  if (!Array.isArray(data.fleet) || data.fleet.length > MAX_SLOTS || !data.fleet.every(isFleetShip)) return false;
+  if (!Array.isArray(data.fleet) || !data.fleet.every(isFleetShip)) return false;
+  if (new Set(data.fleet.map((s: FleetShip) => s.type)).size !== data.fleet.length || !isInt(data.wings, 0, MAX_WINGS)) return false;
   const uids = new Set(data.fleet.map((s: FleetShip) => s.uid));
   if (uids.size !== data.fleet.length) return false;
   const l = data.lineup;
   if (!isObject(l) || !(l.lead === null || (isInt(l.lead, 1, 1e9) && uids.has(l.lead)))) return false;
-  if (!Array.isArray(l.squad) || l.squad.length > MAX_SQUAD || !l.squad.every((u) => isInt(u, 1, 1e9) && uids.has(u) && u !== l.lead)) return false;
+  if (!Array.isArray(l.squad) || l.squad.length > data.wings || !l.squad.every((u) => isInt(u, 1, 1e9) && uids.has(u) && u !== l.lead)) return false;
   if (new Set(l.squad).size !== l.squad.length) return false;
   const stock = data.stock;
   if (!isObject(stock) || !POWERUP_KINDS.every((k) => isInt(stock[k], 0, MAX_STOCK))) return false;
   return (
-    isInt(data.level, 1, 10_000) && isInt(data.bestLevel, 1, 10_000) && isInt(data.endlessBest, 0, 10_000) &&
+    isInt(data.level, 1, 10_000) && isInt(data.bestLevel, 1, 10_000) &&
     isInt(data.exp, 0, 1e9) && isInt(data.tech, 0, 1e7) &&
     isInt(data.nextUid, 1, 1e9) && data.fleet.every((s: FleetShip) => s.uid < (data.nextUid as number)) &&
-    isInt(data.slots, START_SLOTS, MAX_SLOTS) && data.fleet.length <= data.slots &&
     Array.isArray(data.supply) && data.supply.length <= SUPPLY_SLOTS && data.supply.every(isPowerUp) &&
     isSpecials(data.specials) &&
     isSkillRecord(data.skill) &&
@@ -247,20 +239,59 @@ export function migrate(from: number, data: unknown): unknown {
     data = { ...rest, specials: emptySpecials() };
   }
   const old = migrateOlder(from, data as Record<string, unknown>);
-  return isObject(old) ? { pilot: newPilot(), record: newRecord(), ...old } : old;
+  return isObject(old) ? oneOfEach({ pilot: newPilot(), record: newRecord(), ...old }) : old;
+}
+
+/**
+ * v10 -> v11. Everything paid for ships and slots that no longer exist comes
+ * back in full: EXP and Alien Tech for every second ship of a type (the best
+ * one stays), and the EXP of bought fleet slots. Wingmen already flying keep
+ * their place, so nobody's squad gets smaller.
+ */
+function oneOfEach(old: Record<string, unknown>): Record<string, unknown> {
+  if ('wings' in old || !Array.isArray(old.fleet)) return old;
+  const { slots, endlessBest, ...data } = old;
+  if (isObject(old.settings)) {
+    const { soundtrack: _s, menuSong: _m, ...settings } = old.settings;
+    data.settings = settings;
+  }
+  const ships = old.fleet.filter((s): s is FleetShip => isObject(s) && isShip(s.type) && isInt(s.tier, 0, MAX_TIER) && isInt(s.spent, 0, 1e9));
+  const lineup = isObject(old.lineup) ? old.lineup : {};
+  const best = [...ships].sort((a, b) => b.tier - a.tier || Number(b.uid === lineup.lead) - Number(a.uid === lineup.lead));
+  const kept = new Map<ShipId, FleetShip>();
+  let exp = 0;
+  let tech = 0;
+  for (const s of best) {
+    if (!kept.has(s.type)) {
+      kept.set(s.type, s);
+      continue;
+    }
+    exp += s.spent;
+    for (let t = 0; t < s.tier; t++) tech += upgradeCost(s.type, t).tech;
+  }
+  // Slots were 5 to start with, then 1000 EXP, doubling.
+  if (isInt(slots, 5, 10)) exp += 1000 * (2 ** (slots - 5) - 1);
+  // A place in the lineup passes to the ship of its type that stays.
+  const now = (uid: unknown): number | null => {
+    const ship = ships.find((s) => s.uid === uid);
+    return ship ? kept.get(ship.type)!.uid : null;
+  };
+  const lead = now(lineup.lead);
+  const squad = [...new Set((Array.isArray(lineup.squad) ? lineup.squad : []).map(now))].filter((u) => u !== null && u !== lead).slice(0, MAX_WINGS);
+  const plus = (v: unknown, more: number) => (typeof v === 'number' ? v + more : v);
+  return {
+    ...data, exp: plus(old.exp, exp), tech: plus(old.tech, tech), lineup: { lead, squad }, wings: squad.length,
+    bestLevel: Math.max(typeof old.bestLevel === 'number' ? old.bestLevel : 1, isInt(endlessBest, 0, 10_000) ? endlessBest : 0),
+    fleet: ships.filter((s) => kept.get(s.type) === s).map(({ uid, type, name, tier, spent }) => ({ uid, type, name, tier, spent })),
+  };
 }
 
 function migrateOlder(from: number, data: Record<string, unknown>): unknown {
-  // v8 and v9 could only hold 'score' as the default of the time; the recordings are the soundtrack again.
-  if (from === 8 || from === 9) {
-    const next = { ...data, settings: isObject(data.settings) ? { ...data.settings, soundtrack: 'recordings' } : null };
-    // v8 -> v9: painted became the standard look; 'pixel' was only ever stored as the old default.
-    return from === 8 && isObject(data.story) ? { ...next, story: { ...data.story, look: 'painted' } } : next;
-  }
-  if (from === 6 || from === 7) return data;
-  if (from === 5) return { ...data, settings: isObject(data.settings) ? { ...data.settings, soundtrack: 'recordings', menuSong: 'mix' } : null };
+  // v8 -> v9: painted became the standard look; 'pixel' was only ever stored as the old default.
+  if (from === 8 && isObject(data.story)) return { ...data, story: { ...data.story, look: 'painted' } };
+  if (from >= 5) return data;
   if (from === 3 || from === 4) {
-    const settings = isObject(data.settings) ? { ...data.settings, closeView: false, soundtrack: 'recordings', menuSong: 'mix' } : null;
+    const settings = isObject(data.settings) ? { ...data.settings, closeView: false } : null;
     // v3 -> v4: everyone goes through the new recruit tutorial once.
     const tutorial = from === 3 ? { step: FIRST_STEP, squadLesson: false, tips: [] } : data.tutorial;
     return { ...data, settings, tutorial, skill: upgradeSkillRecord(data.skill) ?? newSkillRecord() };
@@ -291,10 +322,9 @@ function migrateOlder(from: number, data: Record<string, unknown>): unknown {
   const scrapped = Array.isArray(data.scrapped) ? data.scrapped : [];
   const keep = SHIP_ORDER.filter((id) => !scrapped.includes(id));
   for (const id of keep.length > 0 ? keep : ['falcon' as const]) addShip(p, id);
-  // A sandbox pilot may own all six ships: grant the slots they need.
-  p.slots = Math.max(START_SLOTS, p.fleet.length);
   const lead = p.fleet.find((s) => s.type === lastShip) ?? p.fleet[0]!;
-  p.lineup = { lead: lead.uid, squad: p.fleet.filter((s) => s !== lead).slice(0, MAX_SQUAD).map((s) => s.uid) };
+  p.lineup = { lead: lead.uid, squad: p.fleet.filter((s) => s !== lead).slice(0, MAX_WINGS).map((s) => s.uid) };
+  p.wings = p.lineup.squad.length;
   return p;
 }
 
@@ -303,9 +333,10 @@ function migrateOlder(from: number, data: Record<string, unknown>): unknown {
  * defaults. This is what lets a save survive a game update (or one damaged
  * value) without the player losing their rank, ships or progress.
  */
-export function repairProfile(data: unknown): Profile {
+export function repairProfile(raw: unknown): Profile {
   const p = defaultProfile();
-  if (!isObject(data)) return p;
+  if (!isObject(raw)) return p;
+  const data = oneOfEach(raw);
   const int = (v: unknown, lo: number, hi: number, otherwise: number): number =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : otherwise;
   const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -326,25 +357,24 @@ export function repairProfile(data: unknown): Profile {
 
   p.level = int(data.level, 1, 10_000, p.level);
   p.bestLevel = Math.max(p.level, int(data.bestLevel, 1, 10_000, p.bestLevel));
-  p.endlessBest = int(data.endlessBest, 0, 10_000, p.endlessBest);
   p.exp = int(data.exp, 0, 1e9, p.exp);
   p.tech = int(data.tech, 0, 1e7, p.tech);
 
   const seen = new Set<number>();
   for (const s of list(data.fleet)) {
-    if (!isObject(s) || !isShip(s.type) || !isInt(s.uid, 1, 1e9 - 1) || seen.has(s.uid) || p.fleet.length >= MAX_SLOTS) continue;
+    if (!isObject(s) || !isShip(s.type) || !isInt(s.uid, 1, 1e9 - 1) || seen.has(s.uid) || p.fleet.some((o) => o.type === s.type)) continue;
     seen.add(s.uid);
     p.fleet.push({
       uid: s.uid, type: s.type, name: typeof s.name === 'string' && NAME_PATTERN.test(s.name) ? s.name : SHIPS[s.type].name.toUpperCase(),
-      tier: int(s.tier, 0, MAX_TIER, 0), wrecked: s.wrecked === true, spent: int(s.spent, 0, 1e9, SHIPS[s.type].price),
+      tier: int(s.tier, 0, MAX_TIER, 0), spent: int(s.spent, 0, 1e9, SHIPS[s.type].price),
     });
   }
   p.nextUid = Math.max(int(data.nextUid, 1, 1e9, 1), ...p.fleet.map((s) => s.uid + 1));
-  p.slots = Math.max(p.fleet.length, int(data.slots, START_SLOTS, MAX_SLOTS, START_SLOTS));
+  p.wings = int(data.wings, 0, MAX_WINGS, 0);
 
   const lineup = isObject(data.lineup) ? data.lineup : {};
   const owned = (u: unknown): u is number => typeof u === 'number' && seen.has(u);
-  p.lineup.squad = [...new Set(list(lineup.squad).filter(owned))].filter((u) => u !== lineup.lead).slice(0, MAX_SQUAD);
+  p.lineup.squad = [...new Set(list(lineup.squad).filter(owned))].filter((u) => u !== lineup.lead).slice(0, p.wings);
   p.lineup.lead = owned(lineup.lead) ? lineup.lead : p.lineup.squad.shift() ?? p.fleet[0]?.uid ?? null;
 
   if (isObject(data.stock)) for (const k of POWERUP_KINDS) p.stock[k] = int(data.stock[k], 0, MAX_STOCK, 0);
@@ -370,7 +400,7 @@ export function repairProfile(data: unknown): Profile {
 
 /** Adds a ship to the fleet (no checks; see meta/fleet.ts for the rules). */
 export function addShip(p: Profile, type: ShipId): FleetShip {
-  const ship: FleetShip = { uid: p.nextUid++, type, name: SHIPS[type].name.toUpperCase(), tier: 0, wrecked: false, spent: SHIPS[type].price };
+  const ship: FleetShip = { uid: p.nextUid++, type, name: SHIPS[type].name.toUpperCase(), tier: 0, spent: SHIPS[type].price };
   p.fleet.push(ship);
   return ship;
 }

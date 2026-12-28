@@ -2,8 +2,8 @@
  * Prices and rules for the Fleet and the Store. Pure data.
  *
  * Currencies:
- * - EXP: earned from every kill and level clear. Buys ships, slots, repairs
- *   and power-up packs.
+ * - EXP: earned from every kill and level clear. Buys ships, wing spots,
+ *   repairs before a boss and power-up packs.
  * - Alien Tech: rare drops and boss rewards. Needed for upgrades, specials and
  *   paid revives.
  */
@@ -24,18 +24,23 @@ export function upgradeCost(ship: ShipId, fromTier: number): { exp: number; tech
   return { exp: Math.round((base * premium) / 10) * 10, tech: [2, 5, 10][fromTier] ?? Infinity };
 }
 
-/** Fleet slots: 5 to start, then 1000 EXP for the 6th, doubling each time, up to 10. */
-export const START_SLOTS = 5;
-export const MAX_SLOTS = 10;
-/** Price of owning `slots` slots, i.e. of the slot that takes you there (6th = 1000). */
-export const slotCost = (slots: number): number => 1000 * 2 ** (slots - START_SLOTS - 1);
-
+/**
+ * Wingmen: each spot beside the player is bought, once, for good. The pilot may
+ * own every ship type (one of each) but only takes this many along.
+ */
+export const WING_PRICES = [3000, 5000, 7000, 10_000] as const;
+export const MAX_WINGS = WING_PRICES.length;
 /** Refunds, as a share of what was spent on the ship (price + upgrades' EXP). */
 export const SELL_REFUND = 0.75;
-export const SCRAP_REFUND = 0.5;
 
-/** Repairing a wrecked ship. */
-export const repairCost = (ship: ShipId): number => Math.max(30, Math.round(SHIPS[ship].price * 0.08 / 5) * 5);
+/**
+ * Repairs in the pause before a boss, where the deck crew isn't there to help:
+ * by the share of the hull that is missing. A wreck costs half as much again.
+ */
+export function refitCost(ship: ShipId, tier: number, missing: number, wrecked = false): number {
+  const full = 40 + SHIPS[ship].price * 0.08 + tier * 20;
+  return Math.max(5, Math.ceil((full * (wrecked ? 1.5 : missing)) / 5) * 5);
+}
 
 /** Store consumables: a pack holds up to SUPPLY_SLOTS power-ups per level. */
 export const SUPPLY_SLOTS = 3;

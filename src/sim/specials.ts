@@ -12,7 +12,7 @@ import { BIG_SHARE, BOSS_CAP, BOSS_SHARE, type SpecialDef, type SpecialStep, typ
 import { COMMAND_MAX } from '../config/squad';
 import { dist, distToSegment } from '../core/math';
 import { damageAlien } from './combat';
-import type { Alien, Projectile, Ship, Zone } from './types';
+import type { Alien, EntityId, Projectile, Ship, Zone } from './types';
 import type { StepContext, System, World } from './World';
 
 const DASH_SPEED = 2100;
@@ -29,11 +29,17 @@ interface Cast {
   todo: { at: number; run: () => void }[];
 }
 
+/** Who is behind a hit: the cast, and the ship that gets the credit. */
+interface Source {
+  cast: number;
+  ship: EntityId;
+}
+
 const alive = (a: Alien): boolean => a.alive && a.phase === 'active';
 const isBig = (a: Alien): boolean => a.def.big || a.def.mass >= 2;
 
 /** Takes `power` of the alien's full hull, less for big ones and bosses. */
-function hurt(world: World, cast: number, a: Alien, power: number, touch: Touch, fromX: number, fromY: number, leech = 0): void {
+function hurt(world: World, { cast, ship }: Source, a: Alien, power: number, touch: Touch, fromX: number, fromY: number, leech = 0): void {
   if (!alive(a)) return;
   const boss = !!a.def.boss || !!a.def.bossOnly;
   let share = power * (boss ? BOSS_SHARE : isBig(a) ? BIG_SHARE : 1);
@@ -45,21 +51,24 @@ function hurt(world: World, cast: number, a: Alien, power: number, touch: Touch,
   if (touch.stun && a.def.behaviour !== 'segment') a.frozen = Math.max(a.frozen, touch.stun * (boss ? 0.25 : 1));
   damageAlien(world, a, {
     damage: Math.max(0, share) * a.maxHull, knockback: touch.push ?? 40, spin: 3, stagger: 0.3, fromX, fromY, ignoresShield: true,
-    burn: touch.burn ? { dps: 10, seconds: touch.burn } : null, emp: touch.emp ?? 0, sourceId: world.player.id,
+    burn: touch.burn ? { dps: 10, seconds: touch.burn } : null, emp: touch.emp ?? 0, sourceId: ship,
   });
-  if (!a.alive && leech > 0) world.player.hull = Math.min(world.player.maxHull, world.player.hull + world.player.maxHull * leech);
+  if (a.alive || leech <= 0) return;
+  const s = world.ships.find((o) => o.id === ship);
+  if (s?.status === 'active') s.hull = Math.min(s.maxHull, s.hull + s.maxHull * leech);
 }
 
-function blast(world: World, cast: number, x: number, y: number, radius: number, power: number, touch: Touch, color: number, leech = 0): void {
+function blast(world: World, from: Source, x: number, y: number, radius: number, power: number, touch: Touch, color: number, leech = 0): void {
   world.bus.emit('explosion', { x, y, radius, color, friendly: true });
   // A copy: kills can add spawnlings, and those shouldn't be caught by the blast that made them.
-  for (const a of [...world.aliens]) if (dist(x, y, a.x, a.y) <= radius + a.def.radius) hurt(world, cast, a, power, touch, x, y, leech);
+  for (const a of [...world.aliens]) if (dist(x, y, a.x, a.y) <= radius + a.def.radius) hurt(world, from, a, power, touch, x, y, leech);
 }
 
 /** A special's projectile reached an alien (called by the collision system). */
 export function specialHit(world: World, p: Projectile, a: Alien): void {
-  if (p.splash > 0) blast(world, p.cast, p.x, p.y, p.splash, p.power, {}, p.tint ?? 0xffffff);
-  else hurt(world, p.cast, a, p.power, { push: p.knockback }, p.x - p.vx, p.y - p.vy);
+  const from = { cast: p.cast, ship: p.ownerId ?? world.player.id };
+  if (p.splash > 0) blast(world, from, p.x, p.y, p.splash, p.power, {}, p.tint ?? 0xffffff);
+  else hurt(world, from, a, p.power, { push: p.knockback }, p.x - p.vx, p.y - p.vy);
 }
 
 /** Middle of the thickest group of aliens within `reach`, or a point ahead of the ship. */
@@ -85,7 +94,8 @@ type Picked = Set<number>;
 function perform(world: World, cast: Cast, step: SpecialStep, picked: Picked): void {
   const { ship: s, def } = cast;
   const color = s.def.color;
-  const base = { cast: cast.id, color, follow: null, x: s.x, y: s.y, angle: 0, turn: 0, width: 0, blades: 0, pull: 0, touch: {}, leech: def.leech ?? 0 };
+  const from = { cast: cast.id, ship: s.id };
+  const base = { cast: cast.id, by: s.id, color, follow: null, x: s.x, y: s.y, angle: 0, turn: 0, width: 0, blades: 0, pull: 0, touch: {}, leech: def.leech ?? 0 };
   const ring = (count: number, r: number, put: (x: number, y: number) => void) => {
     const a0 = world.rng.range(0, Math.PI * 2);
     for (let i = 0; i < count; i++) {
@@ -96,7 +106,7 @@ function perform(world: World, cast: Cast, step: SpecialStep, picked: Picked): v
   switch (step.do) {
     case 'blast': {
       const at = step.where === 'crowd' ? crowd(world, s, step.reach ?? 1000) : s;
-      blast(world, cast.id, at.x, at.y, step.radius, step.power, step, color, def.leech);
+      blast(world, from, at.x, at.y, step.radius, step.power, step, color, def.leech);
       world.bus.emit('hitStop', { ms: 80 });
       return;
     }
@@ -111,7 +121,7 @@ function perform(world: World, cast: Cast, step: SpecialStep, picked: Picked): v
       const t = pool[Math.floor(world.rng.next() * pool.length)]!;
       picked.add(t.id);
       world.bus.emit('strike', { look: step.look, x: t.x, y: t.y, radius: step.radius, color });
-      blast(world, cast.id, t.x, t.y, step.radius, step.power, step, color, def.leech);
+      blast(world, from, t.x, t.y, step.radius, step.power, step, color, def.leech);
       if (step.fire) addZone(world, { ...base, kind: 'fire', x: t.x, y: t.y, radius: step.radius, life: step.fire, power: 0.4 });
       return;
     }
@@ -193,7 +203,7 @@ export class SpecialSystem implements System {
   private casts: Cast[] = [];
   private nextCast = 1;
 
-  /** Starts a special from the ship's loadout. The World has already checked it is ready. */
+  /** Starts a special from a ship's loadout. The World has already checked it is ready. */
   start(world: World, ship: Ship, def: SpecialDef): void {
     const cast: Cast = { id: this.nextCast++, ship, def, t: 0, todo: [] };
     const picked: Picked = new Set();
@@ -252,7 +262,8 @@ export class SpecialSystem implements System {
       z.x = s.x;
       z.y = s.y;
     }
-    const hit = (a: Alien, power: number) => hurt(world, z.cast, a, power, z.touch, z.x, z.y, z.leech);
+    const from = { cast: z.cast, ship: z.by };
+    const hit = (a: Alien, power: number) => hurt(world, from, a, power, z.touch, z.x, z.y, z.leech);
     const within = (r: number) => world.aliens.filter((a) => alive(a) && dist(z.x, z.y, a.x, a.y) <= r + a.def.radius);
 
     if (z.kind === 'wave' || z.kind === 'ram') {
@@ -267,7 +278,7 @@ export class SpecialSystem implements System {
     if (z.kind === 'mine') {
       if (z.age < MINE_ARM || within(z.radius * 0.45).length === 0) return;
       z.age = z.life;
-      blast(world, z.cast, z.x, z.y, z.radius, z.power, { push: 250 }, z.color);
+      blast(world, from, z.x, z.y, z.radius, z.power, { push: 250 }, z.color);
       return;
     }
     if (z.kind === 'well') {

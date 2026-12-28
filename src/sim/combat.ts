@@ -13,9 +13,11 @@
  */
 import { ALIENS } from '../config/aliens';
 import { EXP_PER_KILL_COST } from '../config/levels';
-import { DROP_CHANCE, POWERUPS, type PowerUpKind } from '../config/powerups';
+import { pilotSkill } from '../config/pilots';
+import { DROP_CHANCE, DROP_LIFETIME, POWERUPS, REPAIR_DROP, type PowerUpKind } from '../config/powerups';
 import { COMMAND_MAX, COMMAND_PER_COST } from '../config/squad';
 import { angleDiff, clamp, dist } from '../core/math';
+import { breakUp, scatter } from './systems/wreckage';
 import type { Alien, EntityId, Ship } from './types';
 import type { World } from './World';
 
@@ -24,6 +26,9 @@ const JOINT_WINDOW = 3;
 
 /** Share of damage the Leviathan's head takes while body segments remain. */
 const SERPENT_ARMOUR = 0.2;
+
+/** Kills in quick succession that make a chain worth watching. */
+const CHAIN = 6;
 
 export interface HitProps {
   damage: number;
@@ -133,13 +138,13 @@ export function killAlien(world: World, a: Alien, sourceId: EntityId | null, opt
   });
 
   // Kill cam cues (the scene applies cooldown and settings).
-  if (isBoss) world.bus.emit('killCam', { x: a.x, y: a.y, reason: 'boss' });
-  else if (a.def.big && byPlayer) world.bus.emit('killCam', { x: a.x, y: a.y, reason: 'bigKill' });
+  if (isBoss) world.bus.emit('killCam', { x: a.x, y: a.y, reason: 'boss', note: a.def.name.toUpperCase() });
+  else if (a.def.big && byPlayer) world.bus.emit('killCam', { x: a.x, y: a.y, reason: 'bigKill', note: a.def.name.toUpperCase() });
   if (byPlayer) {
     world.multi.count = world.multi.timer > 0 ? world.multi.count + 1 : 1;
     world.multi.timer = 0.7;
     world.stats.bestMultiKill = Math.max(world.stats.bestMultiKill, world.multi.count);
-    if (world.multi.count === 4) world.bus.emit('killCam', { x: a.x, y: a.y, reason: 'multiKill' });
+    if (world.multi.count === CHAIN) world.bus.emit('killCam', { x: a.x, y: a.y, reason: 'multiKill', note: `${CHAIN} IN ONE GO` });
   }
   if (a.def.big) world.bus.emit('hitStop', { ms: isBoss ? 120 : 60 });
 
@@ -152,9 +157,13 @@ export function killAlien(world: World, a: Alien, sourceId: EntityId | null, opt
     if (o.owner === a.id) killAlien(world, o, sourceId);
   }
 
-  if (a.def.deathBlast && !opts.noBlast) {
-    explode(world, a.x, a.y, a.def.deathBlast, a.maxHull * 0.22 + 20, a.def.color, true, sourceId);
+  if (opts.noBlast) scatter(world, a, a, sourceId);
+  // What splits in two does it at once; everything else burns first (systems/wreckage.ts).
+  else if (a.def.splitsInto && !isBoss) {
+    if (a.def.deathBlast) explode(world, a.x, a.y, a.def.deathBlast, a.maxHull * 0.22 + 20, a.def.color, true, sourceId);
+    scatter(world, a, a, sourceId);
   }
+  else if (a.def.deathBlast || a.def.big || isBoss) breakUp(world, a, sourceId);
 
   // After the blast, so a splitter's own explosion doesn't kill its children.
   if (a.def.splitsInto) {
@@ -175,6 +184,7 @@ function spawnDrops(world: World, a: Alien): void {
     world.bus.emit('dropSpawned', { id: world.drops[world.drops.length - 1]!.id, kind: 'tech', x: a.x, y: a.y });
   }
   if (a.def.id === 'spawn') return;
+  if (repairDue(world, a)) dropPowerUp(world, 'repair', a.x - 20, a.y);
   const chance = DROP_CHANCE * (a.def.big ? 3 : 1);
   if (!world.rng.chance(chance)) return;
   const kinds = Object.values(POWERUPS);
@@ -188,9 +198,20 @@ function spawnDrops(world: World, a: Alien): void {
       break;
     }
   }
+  dropPowerUp(world, kind, a.x + 20, a.y);
+}
+
+function repairDue(world: World, a: Alien): boolean {
+  if (world.drops.filter((d) => d.kind === 'repair').length >= REPAIR_DROP.max) return false;
+  const hurt = world.player.hull < world.player.maxHull * REPAIR_DROP.hurt;
+  if (a.def.big && hurt) return true;
+  return world.rng.chance((a.def.big ? REPAIR_DROP.big : REPAIR_DROP.small) * (hurt ? REPAIR_DROP.hurtMul : 1));
+}
+
+function dropPowerUp(world: World, kind: PowerUpKind, x: number, y: number): void {
   const id = world.newId();
-  world.drops.push({ id, kind, x: a.x + 20, y: a.y, life: 14 });
-  world.bus.emit('dropSpawned', { id, kind, x: a.x, y: a.y });
+  world.drops.push({ id, kind, x, y, life: DROP_LIFETIME });
+  world.bus.emit('dropSpawned', { id, kind, x, y });
 }
 
 /** Area blast. `friendly` blasts (hero weapons, alien death explosions) hurt aliens only. */
@@ -230,7 +251,8 @@ export function blastHeroes(world: World, x: number, y: number, radius: number, 
 }
 
 export function damageShip(world: World, s: Ship, damage: number): void {
-  if (s.status !== 'active' || s.shield > 0 || s.guard > 0) return;
+  if (s.status !== 'active' || s.shield > 0 || s.guard > 0 || world.calm > 0) return;
+  if (s !== world.player) damage *= pilotSkill(s.def.tier).armour;
   s.hull -= damage;
   s.flash = 0.1;
   const isPlayer = s === world.player;

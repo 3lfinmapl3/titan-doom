@@ -79,7 +79,7 @@ export function fillResults(scene: Phaser.Scene, screen: ConsoleDisplay, world: 
 
   rules.lineStyle(2, lineColor, 0.35).lineBetween(left, 22, right, 22);
   if (o.story) storyMedal(scene, screen, o.story, left, accent);
-  else if (world.result && !world.endless) standing(scene, screen, world, left, right, accent);
+  else if (world.result) standing(scene, screen, world, left, right, accent);
 
   buttons(scene, screen, o.buttons, left, right);
 }

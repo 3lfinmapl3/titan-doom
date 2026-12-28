@@ -4,31 +4,38 @@
 |---|---|
 | `TitleScene` | The studio logo, which stays until the game has loaded and then fades out slowly. In a browser it ends on TAP TO CONTINUE, because sound needs a tap. |
 | `TitleRevealScene` | Once per start (and after a reset): the Alien Tech crystal lights up on black, tears over into TITAN DOOM, and the menu rises out of black with its music. Tap skips. |
-| `MenuScene` | The pilot's ship on the hangar floor and one big LAUNCH, which starts the campaign with the last lineup. Smaller: Fleet, Store, Endless, Story. Smallest: Settings, How to Play, Credits, Exit (Exit only inside the Android app). For a brand-new pilot LAUNCH starts the story, and the middle group is hidden. |
-| `FleetScene` | The lineup, whenever the player wants to change it: card carousel (swipe or arrows; tap to flip to upgrades), set lead / squad, repair, rename, sell, slots, supply pack, specials of the selected ship, advisor, LAUNCH. |
+| `MenuScene` | The pilot's ship on the hangar floor and one big LAUNCH, which starts the next level with the last lineup. Smaller: Fleet, Store, Story. Smallest: Settings, How to Play, Credits, Exit (Exit only inside the Android app). For a brand-new pilot LAUNCH starts the story, and the middle group is hidden. |
+| `FleetScene` | The lineup, whenever the player wants to change it: card carousel (swipe or arrows; tap to flip to upgrades), set lead / wingmen, upgrade, unlock a wing place, supply pack, specials of the selected ship, LAUNCH. Rename and sell are on the back of the card. |
 | `StoreScene` | Tabs: Ships, Power-ups. Each ship card opens that ship's specials hologram. |
-| `SettingsScene` | Three columns: gameplay (difficulty, emergency calls, kill cam, hit-stop, shake, battle view), audio (volumes, menu song), pilot (name, ID, service record, change name, replay tutorial, reset). |
+| `SettingsScene` | Three columns: gameplay (difficulty, emergency calls, kill cam, hit-stop, shake, battle view), audio (volumes) and story look, pilot (name, ID, service record, change name, replay tutorial, reset). |
 | `InfoScene` | How to Play and Credits (`ui/creditsRoll.ts`). |
 
 ## Getting into the next battle
 The menu is built so that playing is the easiest thing to do.
-- **LAUNCH always launches.** `readyToFly()` (`meta/fleet.ts`) picks another lead, or patches
-  a ship up for whatever EXP there is, when the lead can't fly.
-- **No doors.** The engines light, the ship flies out of the bay (`ui/HangarShip.ts`) and the
-  battle opens out of the same light (`flyIn`).
+- **LAUNCH always launches.** `readyToFly()` (`meta/fleet.ts`) makes sure there is a lead.
+- **No doors.** A heavy take-off (`ui/HangarShip.ts`), 3.6 s: the reactor catches while the
+  hangar goes dark (wake), the engines climb and press her down on her legs (spool), she hangs
+  over the floor (hold), then lets go (release). A tap skips to the release. The battle opens out
+  of the same light (`flyIn`).
 - **A reason to go.** Above LAUNCH: what waits in the next level, and the nearest ship or
   upgrade (`meta/goals.ts`). Both are always true.
 - **Orders.** Three small goals, one picked (`config/orders.ts`, `meta/orders.ts`,
   `ui/OrderPicker.ts`). A finished order pays EXP and new ones are dealt; an unfinished one
   stays. Nothing is ever taken away.
+- **The next step** (`meta/advice.ts`), when there is one the player can afford: a gold button
+  right above LAUNCH that says what it buys, and a "!" on FLEET or STORE. After a lost level, or
+  a won one with a much harder level ahead, the same step opens as a card over the results
+  (`ui/AdviceCard.ts`), with NOT NOW beside it.
+- **In a fight** the special buttons and a packed power-up pulse when the hull is below 45%.
 - **After a run** the results show its best moment, the order and the next goal. ADVANCE or
-  AGAIN is the big button, and REPAIR shows only when something is broken.
+  AGAIN is the big button.
 
 No timers, daily streaks or random rewards for sale, and no text that scolds.
 
 ## Shared pieces
 - `ui/MetalButton.ts`: the standard button, painted plate plus a coloured light
-  strip. 9-sliced and scaled by height, so any size keeps its corners.
+  strip. 9-sliced and scaled by height, so any size keeps its corners. `buy: true` makes it a
+  buying button: gold, with a slow shine, glowing only when it can be afforded.
 - `ui/holo.ts`: buttons and list tiles for hologram panels, drawn as light.
   Never put a MetalButton on a hologram. `holoOpen` and `holoCollapse` are how
   every hologram appears and goes away (flicker, collapse into a line, gone).
@@ -50,11 +57,11 @@ No timers, daily streaks or random rewards for sale, and no text that scolds.
   starts straight ahead however the phone is held, and drifts back there within seconds.
   In the app the sensor is read natively (`TiltReader.java`), by the
   best one the phone has. Browsers only share it on secure pages (https or localhost).
-- `ui/HangarBackdrop.ts`: the four painted menu layers, moved by `Gaze`,
+- `ui/HangarBackdrop.ts`: the four painted menu layers, moved by `Gaze`, where the runway is (`runway`),
   a slowly rocking station, ships flying past the bay door and blinking lamps.
   `calm` mode dims it behind panels.
 - `ui/StatsPanel.ts`: the hanging display with medal, rank, EXP and Alien Tech.
-  Menu, Fleet, Store and the pre-boss break only. Tapping it makes it glitch.
+  Menu, Fleet and Store only. Tapping it makes it glitch.
 - `ui/Medal.ts`, `ui/RankCeremony.ts`, `ui/RankOrdersPanel.ts`: rank art,
   promotion/demotion scenes, and the Fleet's list of standards and tasks.
 - `ui/ConsoleDisplay.ts` + `ui/LevelResults.ts`: the console behind the blast

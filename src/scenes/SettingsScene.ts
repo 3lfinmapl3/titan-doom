@@ -12,7 +12,6 @@ import { uiConfirm } from '../audio/sounds';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
 import { MetalButton } from '../ui/MetalButton';
 import { FIRST_STEP } from '../tutorial/steps';
-import { MENU_SONG_LABEL, MENU_SONGS, SOUNDTRACK_LABEL, SOUNDTRACKS } from '../config/music';
 import { callsign, cleanName, flightTime } from '../platform/pilot';
 import { defaultProfile } from '../platform/profile';
 import { rankInfo } from '../sim/director/rank';
@@ -106,20 +105,11 @@ export class SettingsScene extends Phaser.Scene {
       this.data_.store.save(p);
       goTo(this, 'menu', this.data_);
     }, { width: 520, height: 70, fontSize: 22 }));
-    btn(right, 545, `SOUNDTRACK: ${SOUNDTRACK_LABEL[s.soundtrack]}`, change(() => {
-      s.soundtrack = SOUNDTRACKS[(SOUNDTRACKS.indexOf(s.soundtrack) + 1) % SOUNDTRACKS.length]!;
-      music.setSoundtrack(s.soundtrack);
-    }), 0xffc21a);
-    if (s.soundtrack === 'classic') btn(right, 635, `MENU MUSIC: ${MENU_SONG_LABEL[s.menuSong]}`, change(() => {
-      s.menuSong = MENU_SONGS[(MENU_SONGS.indexOf(s.menuSong) + 1) % MENU_SONGS.length]!;
-      music.setMenuSong(s.menuSong);
-    }));
-    else items.push(text(this, right, 602, s.soundtrack === 'score' ? 'Music played by the game itself.' : 'Written for the story, the hangar and battle.', 17, COLORS.uiDim).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(520));
     const { story } = this.data_.profile;
-    btn(right, 725, `STORY SCENES: ${story.look === 'pixel' ? 'PIXEL' : 'PAINTED'}`, change(() => {
+    btn(right, 565, `STORY SCENES: ${story.look === 'pixel' ? 'PIXEL' : 'PAINTED'}`, change(() => {
       story.look = story.look === 'pixel' ? 'painted' : 'pixel';
     }), 0xffc21a);
-    items.push(text(this, right, 782, 'Replay them from STORY in the menu.', 17, COLORS.uiDim).setOrigin(0.5, 0));
+    items.push(text(this, right, 622, 'Replay them from STORY in the menu.', 17, COLORS.uiDim).setOrigin(0.5, 0));
     this.buildPilot(pilotX, items);
     this.ui = this.add.container(0, 0, items);
   }
@@ -134,7 +124,7 @@ export class SettingsScene extends Phaser.Scene {
     items.push(text(this, x, 312, `ID  ${p.pilot.id}`, 17, COLORS.uiDim).setOrigin(0.5));
     const lines: [string, string][] = [
       ['RANK', rankInfo(p.skill.rank.index).label.toUpperCase()],
-      ['CAMPAIGN LEVEL', `${p.level}`],
+      ['LEVEL', `${p.level}`],
       ['LEVELS CLEARED', r.cleared.toLocaleString('en-US')],
       ['ALIENS DESTROYED', r.kills.toLocaleString('en-US')],
       ['BEST CHAIN', `${r.bestChain}`],
@@ -168,8 +158,6 @@ export class SettingsScene extends Phaser.Scene {
     const profile = defaultProfile();
     store.save(profile);
     audio.setVolumes(profile.settings.sfxVolume, profile.settings.musicVolume);
-    music.setMenuSong(profile.settings.menuSong);
-    music.setSoundtrack(profile.settings.soundtrack);
     music.play(null);
     this.input.enabled = false;
     this.cameras.main.fadeOut(900, 0, 0, 0);

@@ -2,12 +2,12 @@
 
 The game saves by itself; the player never has to. Every purchase, setting,
 finished level and tutorial step is written at once, and going to the
-background mid-battle writes a checkpoint (supplies, wrecks, Alien Tech spent).
+background mid-battle writes a checkpoint (supplies, Alien Tech spent).
 
 ## Format
 Stored under `titandoom.profile`:
 ```json
-{ "v": 10, "n": 214, "data": { ... }, "sum": "a1b2c3d4" }
+{ "v": 11, "n": 214, "data": { ... }, "sum": "a1b2c3d4" }
 ```
 `v` is the schema version, `n` grows with every write, `sum` is an FNV-1a hash
 of a salt, the version and the JSON of `data`.
@@ -56,6 +56,12 @@ the device. When a real-money purchase exists, its entitlement must come from
 Google Play's purchase records, not from this save.
 
 ## Versions
+v11 (v0.19): one ship of each type, places for wingmen, one mode. Of several ships of a type the
+best stays; everything spent on the others comes back in full, EXP and Alien Tech. Bought slots
+are refunded in full too. Wingmen already in the lineup keep their places for free. The best
+Endless level counts as the best level. `slots`, `wrecked`, `endlessBest`, `soundtrack` and
+`menuSong` are gone.
+
 v10 (v0.15): the recordings are the soundtrack again; everything else is kept.
 
 v9 (v0.14): story scenes switch to the painted look; everything else is kept.
@@ -80,8 +86,7 @@ Tech are kept. Adds the `closeView` setting.
 ## Story progress
 
 `story = { completed, openingSeen, look }`: missions finished, whether the opening can be
-skipped, and how story scenes are drawn (`pixel` or `painted`). `settings.soundtrack` is
-`recordings` (default), `classic` or `score`. Older saves get the defaults.
+skipped, and how story scenes are drawn (`pixel` or `painted`). Older saves get the defaults.
 
 `orders = { offer, pick }` (v0.16): the three orders dealt and the one picked. A save without
 them, or with unknown ones, gets the first set.

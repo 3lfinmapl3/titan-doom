@@ -26,6 +26,8 @@ export interface HoloButtonOptions {
   enabled?: boolean;
   /** The main action on the panel burns a little brighter. */
   primary?: boolean;
+  /** Sells something the player can afford: burns gold and breathes. */
+  buy?: boolean;
   /** Sound for the press, in place of the normal click. */
   sound?: () => void;
 }
@@ -47,6 +49,11 @@ export class HoloButton extends Phaser.GameObjects.Container {
     this.label.setScale(Math.min(1, (this.width - 36) / Math.max(1, this.label.width)));
     this.add([this.frame, this.label]);
     this.draw(false);
+    if (opts.buy) {
+      this.label.setColor('#ffe9a8').setShadow(0, 0, '#ffae00', 18, false, true);
+      const breath = scene.tweens.add({ targets: this, scale: { from: 1, to: 1.025 }, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.once(Phaser.GameObjects.Events.DESTROY, () => breath.remove());
+    }
     scene.add.existing(this);
     if (!enabled) {
       this.setAlpha(0.38).setInteractive();
@@ -86,12 +93,13 @@ export class HoloButton extends Phaser.GameObjects.Container {
   private draw(pressed: boolean, boost = 1): void {
     const w = this.width;
     const h = this.height;
-    const b = (this.opts.primary ? 1.3 : 1) * boost;
+    const b = (this.opts.buy ? 1.9 : this.opts.primary ? 1.3 : 1) * boost;
     const g = this.frame;
+    const light = this.opts.buy ? 0xffc21a : HOLO.light;
     g.clear();
-    g.fillStyle(HOLO.light, Math.min(1, pressed ? 0.24 : 0.055 * b)).fillRect(-w / 2, -h / 2, w, h);
+    g.fillStyle(light, Math.min(1, pressed ? 0.24 : 0.055 * b)).fillRect(-w / 2, -h / 2, w, h);
     for (const [line, alpha] of [[14, 0.05], [8, 0.09], [4, 0.16], [1.5, 0.7]] as const) {
-      g.lineStyle(line, HOLO.light, Math.min(1, alpha * b * (pressed ? 1.4 : 1))).strokeRect(-w / 2, -h / 2, w, h);
+      g.lineStyle(line, light, Math.min(1, alpha * b * (pressed ? 1.4 : 1))).strokeRect(-w / 2, -h / 2, w, h);
     }
   }
 }

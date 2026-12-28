@@ -15,6 +15,8 @@ import { DEVICE_KINDS, ROCK_LOOKS, deviceTexture, rockTexture } from './hazardTe
 export const TEX = {
   glow: 'fx-glow',
   spark: 'fx-spark',
+  /** A ragged cloud, tinted into fire or smoke. */
+  puff: 'fx-puff',
   ring: 'fx-ring',
   streak: 'fx-streak',
   flame: 'fx-flame',
@@ -131,6 +133,22 @@ function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number, p
 }
 
 export function generateTextures(scene: Phaser.Scene): void {
+  canvasTexture(scene, TEX.puff, 128, 128, (ctx) => {
+    // Many small soft blobs, denser in the middle: no clean edge anywhere.
+    let s = 9;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 46; i++) {
+      const a = rnd() * Math.PI * 2;
+      const d = rnd() ** 0.8 * 40;
+      const r = 9 + rnd() * 15 * (1 - d / 60);
+      const [x, y] = [64 + Math.cos(a) * d, 64 + Math.sin(a) * d];
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(255,255,255,${0.2 + rnd() * 0.3})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    }
+  });
   canvasTexture(scene, TEX.glow, 64, 64, (ctx) => {
     const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,1)');

@@ -17,7 +17,7 @@ be replayed from Settings.
 2. **Training range** (`World` option `training`), only for pilots who have not flown the
    first mission: two small waves the Commander releases. Lessons: fly (900 units), shoot
    (3 kills), heavy shot, comms range, clear the range. Revives are unlimited and leaving
-   comms range tows the ship back instead of losing it. Campaign level is not advanced.
+   comms range tows the ship back instead of losing it. The level is not advanced.
 3. **Tips:** the first visit to the Store and to the Fleet each get one remark.
 4. **Squad lesson:** the first time the player flies a level with a wingman in the lineup:
    call it in with CMD, send it back, maydays and comms range.

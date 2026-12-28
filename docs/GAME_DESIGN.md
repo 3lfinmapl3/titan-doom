@@ -8,9 +8,9 @@ browser (PC/web) and can be built for iOS later via a cloud Mac.
 
 ## 1. Core loop
 
-Pick a mission → set up your lineup in **Fleet** → fly one ship, call in
-companions when needed → survive the waves → between waves, return to Fleet to
-repair and rearm → beat the level → earn EXP and Alien Tech → upgrade and expand.
+LAUNCH → fly one ship, call in companions when needed → survive the waves → repair and
+rearm at the boss pause → beat the level → earn EXP and Alien Tech → upgrade and expand →
+the next, harder level. There is one mode beside the story, and it has no last level.
 
 ## 2. Screen and arena (decided)
 
@@ -28,9 +28,7 @@ repair and rearm → beat the level → earn EXP and Alien Tech → upgrade and 
     couple of the mobs that chased it are gone too.
   - The strongest companion marked "in squad" flies in after 2–3 s and the player
     takes control of it.
-  - Lost ships drop out of the fleet until they are recovered.
-  - A ship needs **Repair / Recover** in only two cases: it was destroyed, or it
-    was lost out of range.
+  - No calls out there: COMMAND and SEND BACK read NO SIGNAL until the ship is back.
 - Fast, fragile mobs (Stingers, Spawnlings) chase a fleeing player, so running
   away is never free. Threatened mobs retreat to their boss or regroup with
   same-tier mobs and come back as a pack.
@@ -112,8 +110,7 @@ up and down; see [RANKS.md](modules/RANKS.md).
   - Shows squad arrivals and departures, incoming waves and bosses, and
     RECONNECTING while out of range. Nothing else.
   - Slides out of view after 5 s idle.
-- Between waves the player can open Fleet. The next wave waits for an **ADVANCE**
-  press.
+- Before a boss a small panel opens in the battle: repairs, power-ups, **ADVANCE**.
 
 ## 8. Squad command (decided)
 
@@ -140,17 +137,17 @@ up and down; see [RANKS.md](modules/RANKS.md).
 
 - **Store** (main menu): all ships with their specials, and power-ups. A new player starts
   with no ship and can afford only the Falcon (first tutorial step).
-- **Fleet** (inside Campaign and Endless):
+- **Fleet:**
   - A swipeable 3D carousel of ship cards. Each card shows current stats; tapping
     it flips the card to show upgrades.
   - Ships can be renamed.
-  - Slots and capacity are managed here: 5 slots to start; the 6th costs 1000 EXP,
-    and each later slot doubles, up to 10.
-  - Selling refunds 75%, scrapping refunds 50%.
+  - One ship of each type; any number may be owned. Up to 4 wingmen fly along, and each
+    place costs EXP: 3000, 5000, 7000, 10000.
+  - Selling refunds 75%.
 - **Lineup required:** you can't start a level without choosing the ship you fly
   and the "in squad" companions. At least 1 ship is needed.
-- **Advisor:** suggests buying, upgrading or adding ships based on how tough the
-  next level is and the fleet's power.
+- **The next step** is one gold button above LAUNCH, and a card after a lost level. See
+  [modules/MENUS.md](modules/MENUS.md).
 - **Power-ups:**
   - Armour-piercing, explosive rounds, overcharge, ricochet and rapid fire, each
     with its own sound.
@@ -165,16 +162,15 @@ up and down; see [RANKS.md](modules/RANKS.md).
 - A rank change plays its ceremony first. The doors then open on a console
   display that fills the frame: Combat, Survival, Squad and Rewards columns, the
   level score by skill, rank and stars.
-- Buttons: Exit to menu, Fleet, Quick repair, Continue/Retry.
+- Buttons: Exit to menu, Fleet, Advance/Again.
 - Failure uses the same sequence with its own sting.
-- Kill cam: slow-mo zoom on the killing shot for boss kills, the last kill of a
-  level, 4+ multi-kills and big-alien kills. At most once every 12 s; can be
-  turned off.
+- Kill cam: four named moments, at most three per level; can be turned off. See
+  [modules/EXPLOSIONS.md](modules/EXPLOSIONS.md).
 
 ## 11. Menus and presentation (decided)
 
 - Studio title card: "Elfinmaple Entertainment" (details still to discuss).
-- Main menu over an animated space-station hangar: Campaign, Endless, Store,
+- Main menu over an animated space-station hangar: Launch, Fleet, Store, Story,
   How to Play, Settings, Credits, and Exit (Exit is hidden on iOS).
 - Font: **Audiowide** (SIL Open Font License). Buttons are painted gunmetal plates
   with a coloured light strip (glowing text on holograms), with click and confirm sounds.
@@ -273,3 +269,22 @@ around one idea: playing is the easiest thing to do. See [modules/MENUS.md](modu
 - **Comms panel:** the display fills its frame.
 - **New soundtrack** for the hangar, battles, bosses and all of Act I. The first recordings stay
   as SOUNDTRACK: CLASSIC in Settings.
+
+## 19. v0.19 changes (after the third playtest)
+
+- **One mode.** The old campaign and Endless became one run of levels without end. The story
+  stands beside it.
+- **Levels 6 to 8 were a wall.** A bot with a starter Falcon won 1 in 20 at level 6 and never
+  at 7 or 8. The level curve is flatter there, waves grow more slowly, and failing the same
+  level helps more. The player is told, where they look anyway, what would help.
+- **Fleet:** one ship of each type and up to 4 wingmen, whose places are bought. Wingmen dodge,
+  protect the player and themselves, and use specials; upgrading a ship improves its pilot.
+  See [modules/SQUAD.md](modules/SQUAD.md).
+- **Boss pause:** a small panel in the battle, no longer the Fleet screen.
+- **Every level starts whole:** full hull for everyone, wrecks included. The ships arrive at
+  speed, from a random side.
+- **Deaths of big aliens** happen in stages and throw real wreckage; the kill cam shows named
+  moments. See [modules/EXPLOSIONS.md](modules/EXPLOSIONS.md).
+- **A heavy take-off** from between the yellow lines of the hangar floor.
+- **Starter ships slide less**, and repairs drop about three times as often.
+- **Music:** only the newer recordings are left, and no soundtrack setting.

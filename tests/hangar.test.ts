@@ -13,20 +13,16 @@ const facts = (over: Partial<RunFacts> = {}): RunFacts => ({ kills: 0, trapKills
 describe('LAUNCH', () => {
   it('always finds a ship to fly', () => {
     const p = defaultProfile();
-    expect(readyToFly(p)).toContain('FALCON');
+    readyToFly(p);
+    expect(p.fleet.map((s) => s.type)).toEqual(['falcon']);
     expect(canLaunch(p).ok).toBe(true);
-    expect(readyToFly(p)).toBeNull();
+    readyToFly(p);
+    expect(p.fleet).toHaveLength(1);
 
-    p.fleet[0]!.wrecked = true;
     const hammer = addShip(p, 'hammer');
+    p.lineup.lead = null;
     readyToFly(p);
     expect(p.lineup.lead).toBe(hammer.uid);
-
-    hammer.wrecked = true;
-    p.exp = 5;
-    readyToFly(p);
-    expect(canLaunch(p).ok).toBe(true);
-    expect(p.exp).toBe(0);
     expect(isProfile(p)).toBe(true);
   });
 });

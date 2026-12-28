@@ -1,7 +1,7 @@
 /**
  * The player's specials, on an arc around the FIRE button within reach of the
  * same thumb. Each shows its icon; while cooling down, the seconds left and a
- * ring that fills up. Keys 1-4 do the same on a keyboard.
+ * ring that fills up. When the hull runs low, the ready ones call for attention. Keys 1-4 do the same on a keyboard.
  */
 import Phaser from 'phaser';
 import { specialReady, uiDeny } from '../audio/sounds';
@@ -14,6 +14,17 @@ const R = 46;
 /** Distance from the middle of FIRE, and where on the arc each slot sits (radians). */
 const ARC = 182;
 const ANGLES = [Math.PI * 1.25, Math.PI * 1.5, Math.PI * 1.75, 0];
+
+/** Below this share of the hull, whatever could help is made hard to miss. */
+export const HURRY = 0.45;
+
+/** Rings running outwards from a button. */
+export function urge(g: Phaser.GameObjects.Graphics, r: number, t: number): void {
+  for (const shift of [0, 0.5]) {
+    const k = (t * 1.3 + shift) % 1;
+    g.lineStyle(5, 0xffc21a, 0.85 * (1 - k)).strokeCircle(0, 0, r + 4 + k * 24);
+  }
+}
 
 interface Slot {
   root: Phaser.GameObjects.Container;
@@ -52,6 +63,7 @@ export class SpecialButtons {
       this.rebuild();
     }
     const usable = p.status === 'active' && this.world.level.phase === 'combat';
+    const hurry = usable && p.hull < p.maxHull * HURRY;
     this.slots.forEach((slot, i) => {
       const left = p.specials[i]?.left ?? 0;
       if (left <= 0 && !slot.ready) {
@@ -60,6 +72,7 @@ export class SpecialButtons {
       }
       slot.ready = left <= 0;
       this.draw(slot, left, usable, t);
+      if (hurry && slot.ready) urge(slot.g, R, t);
     });
   }
 

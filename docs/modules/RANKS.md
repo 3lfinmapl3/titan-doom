@@ -32,7 +32,7 @@ badly hurt wingman home. Maydays, idle calls and lost wingmen cost score.
 - Each step needs **all** of: recent form over the last 10 levels, every
   standard in `standards(index)`, enough levels in the rank, no failure in the
   last 3 levels, and all three tasks from `tasksFor(index)`.
-- One step per level at most. Learner, Endless and training don't count.
+- One step per level at most. Learner and training don't count.
 
 ## Falling
 - 5 levels of protection after any rank change.

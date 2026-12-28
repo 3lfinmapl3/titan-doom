@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BossSighting, CriticalCue, shareInView } from '../src/audio/cues';
-import { menuPlaylist, Repeat, Rotation } from '../src/audio/playlist';
-import { BATTLE_SETS, RECORDINGS, SONGS, STORY_CUES } from '../src/config/music';
+import { Repeat, Rotation } from '../src/audio/playlist';
+import { BATTLE, RECORDINGS, STORY_CUES, THEMES } from '../src/config/music';
 import { ACT_TITLE_SECONDS } from '../src/story/acts';
 import { BOOM_AT } from '../src/story/film/EscapeFilm';
 
@@ -45,34 +45,16 @@ describe('boss sighting', () => {
 });
 
 describe('playlists', () => {
-  it('repeats a single song', () => {
-    const p = menuPlaylist('song2');
-    const whole = { song: 'song2', from: 0, to: RECORDINGS.song2.to };
-    expect([p.next(), p.next()]).toEqual([whole, whole]);
-  });
-
-  it('mixes all five, picking each up where it left off', () => {
-    const p = menuPlaylist('mix');
-    const turns = Array.from({ length: 25 }, () => p.next());
-    expect(new Set(turns.slice(0, 5).map((t) => t.song)).size).toBe(SONGS.length);
-    const second = turns.filter((t) => t.song === 'song2');
-    expect(second[1]!.from).toBe(second[0]!.to);
-    for (const t of turns) {
-      expect(t.to).toBeLessThanOrEqual(RECORDINGS[t.song].to);
-      expect(t.to - t.from).toBeGreaterThan(20);
-    }
+  it('takes the battle tracks in turn, and repeats a boss song', () => {
+    const r = new Rotation(BATTLE, () => 0.99);
+    expect([r.next().song, r.next().song, r.next().song, r.next().song]).toEqual([...BATTLE, BATTLE[0]]);
+    const boss = new Repeat('boss');
+    expect([boss.next().song, boss.next().song]).toEqual(['boss', 'boss']);
   });
 
   it('opens with a different song from one start to the next', () => {
-    const first = new Set(Array.from({ length: 200 }, () => menuPlaylist('mix').next().song));
-    expect(first.size).toBe(SONGS.length);
-  });
-
-  it('takes the battle tracks in turn, and repeats a boss song', () => {
-    const r = new Rotation(BATTLE_SETS.classic.battle, () => 0.99);
-    expect([r.next().song, r.next().song, r.next().song]).toEqual(['evilVsGood', 'titanHullBreak', 'evilVsGood']);
-    const boss = new Repeat('boss');
-    expect([boss.next().song, boss.next().song]).toEqual(['boss', 'boss']);
+    const first = new Set(Array.from({ length: 200 }, () => new Rotation(THEMES).next().song));
+    expect(first.size).toBe(THEMES.length);
   });
 });
 

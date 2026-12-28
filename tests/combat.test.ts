@@ -55,7 +55,8 @@ describe('juggernaut shield', () => {
     world.player.x = 520;
     run(world, 0.1);
     expect(j.alive).toBe(false);
-    expect(world.player.hull).toBeLessThan(world.player.maxHull);
+    // The hull itself may be whole again: a big alien leaves repairs behind for a hurt pilot.
+    expect(world.stats.damageTaken).toBeGreaterThan(0);
   });
 });
 
@@ -75,6 +76,9 @@ describe('explosions and status', () => {
     j.hull = 1;
     damageAlien(world, j, hit(-100, 0, 50));
     expect(j.alive).toBe(false);
+    // It burns for a moment before it goes up.
+    expect(near.alive).toBe(true);
+    run(world, 0.6);
     expect(near.alive).toBe(false);
   });
 

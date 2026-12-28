@@ -20,9 +20,9 @@ const CITATIONS: readonly string[] = [
   'Your conduct under fire meets the standard of a commissioned officer. Command is pleased to confirm it.',
   'You fly with judgement as well as nerve. Wingmen are safer beside you, and Command has taken note.',
   'You no longer just survive a battle; you shape it. The wing is yours to lead.',
-  'Squadrons will plan around your flying from today. Few pilots reach this rank. Fewer keep it.',
+  'Squadrons will plan around your flying from now on. Few pilots reach this rank. Fewer keep it.',
   'Your record is now taught to recruits. Lead with the discipline that earned you this.',
-  'The fleet moves on your word, Admiral. The colonies sleep tonight because of pilots like you.',
+  'The fleet moves on your word, Admiral. The colonies rest easy because of pilots like you.',
   'There is no higher honour. What the swarm sends to end worlds, you send back in pieces.',
 ];
 const STEP_CITATION = 'Steady, disciplined flying over many engagements. Command recognises the improvement. Expect harder opposition.';

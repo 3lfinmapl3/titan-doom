@@ -1,10 +1,10 @@
-# ACT I, mission 2: "Three Blinks" (draft for approval)
+# ACT I, mission 2: "Three Blinks"
 
 **Nothing here is built yet.** Every line is a draft: change, cut or rewrite any of them. About
 9 minutes: 2 in the hangar, 6 flying, 1 back home.
 
-**Assumed until decided:** three days have passed; the friend is **Lark**; Voss recognises the
-signal and never admits it.
+**Decided:** the friend is **Lark**; Voss recognises the signal and never admits it. Nobody counts
+days out here: time is only ever "a while", "not long", "again".
 
 ## How it is shown
 
@@ -20,16 +20,16 @@ signal and never admits it.
 ## Scene 1: The hangar
 *Black. Metal tapping on metal. The visor flickers on. The hangar, the battered Falcon on her
 clamps, and sparks from underneath her. Beside her: empty pads with dark lamps.*
-**Music:** `a1_home`, very quiet.
+**Music:** `a1_hangar`, very quiet.
 
 *The player looks around. Four things can be tapped, in any order. Barrow moves the story on.*
 
 **The empty pads**
 > **{PILOT}:** ...
-> **{PILOT}:** They still sweep them every morning.
+> **{PILOT}:** Someone still sweeps them.
 
 **The window** *(stars, the station's ring turning)*
-> **{PILOT}:** Three days... it feels like I never landed.
+> **{PILOT}:** I keep waiting for the landing. As if I never came down.
 
 **A drinking cup on a crate, with a bird scratched into it**
 > **{PILOT}:** Lark's cup. Nobody has the heart to move it.
@@ -54,7 +54,7 @@ clamps, and sparks from underneath her. Beside her: empty pads with dark lamps.*
 > **{PILOT}:** I told you everything I know, Commander.
 > **VOSS:** ...Very well.
 > *(the panel lifts away)*
-> **BARROW:** Three days, and that's the first thing you get asked? Hm. Come on. Let's see if she still remembers how to fly.
+> **BARROW:** You're the only one who came home, and THAT'S what you get asked? Hm. Come on. Let's see if she still remembers how to fly.
 
 **On screen: a big START ENGINES. The player presses it.**
 
@@ -128,7 +128,7 @@ closer makes it brighter. Whatever the player does, it never quite comes within 
 *The light goes out.*
 
 ## Scene 5: Alone in the yard
-**Music:** `a1_hunted`. **Player:** everything.
+**Music:** `a1_alone`. **Player:** everything.
 
 > **BARROW:** Scavengers! They've come for the scrap. And you're parked in it!
 > **{PILOT}:** Can you get out here?
@@ -159,7 +159,7 @@ closer makes it brighter. Whatever the player does, it never quite comes within 
 
 > **BARROW:** You fly like someone who's angry at the sky.
 > **{PILOT}:** Is that bad?
-> **BARROW:** Not today.
+> **BARROW:** Not out there.
 > *(the comms panel)*
 > **VOSS:** ...You disobeyed a direct order, Cadet. *(only if the player flew towards the light)*
 > **VOSS:** You came back when I called, Cadet. *(only if the player turned home)*
@@ -170,7 +170,7 @@ closer makes it brighter. Whatever the player does, it never quite comes within 
 > **BARROW:** ...I saw it too, kid.
 
 ## Last picture
-*The hangar at night. Everyone is gone. The player can look around one last time. Lark's cup is
+*The hangar, lights low. Everyone is gone. The player can look around one last time. Lark's cup is
 still on its crate.*
 
 *In the window, far away: three blinks.*
@@ -194,4 +194,4 @@ still on its crate.*
 - **Reused:** the hangar, the 3D Falcon, the scrapyard and its traps, Barrow's portrait, all aliens
 - **New art:** Barrow working under the ship, the cup, the empty pads, one practice drone
 - **New code:** looking around and tapping in the hangar, the course of rings, the bill, the light
-- **New music:** `a1_yard`
+- **New music:** `a1_yard`, `a1_hangar`, `a1_alone`

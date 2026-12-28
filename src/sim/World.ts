@@ -9,13 +9,14 @@
  * See docs/modules/SIMULATION.md for the step order and the reasoning behind it.
  */
 import { ALIENS, type AlienDef } from '../config/aliens';
+import { COMMS_RANGE } from '../config/arena';
 import { SERPENT_SEGMENTS, SERPENT_SPACING } from '../config/bosses';
 import type { DifficultyMode } from '../config/difficulty';
 import { TRAINING_WAVES, wavesInLevel } from '../config/levels';
-import { POWERUPS, type PowerUpKind } from '../config/powerups';
+import { POWERUPS, REPAIR_AMOUNT, WING_REPAIR, type PowerUpKind } from '../config/powerups';
 import { SHIPS, shipPower, type ShipDef, type ShipId } from '../config/ships';
 import { specialById } from '../config/specials';
-import { COMMAND_START, FREE_REVIVES, PROTECT_SECONDS, REVIVE_HULL, REVIVE_SECONDS, reviveCost } from '../config/squad';
+import { COMMAND_START, CRUISE_SECONDS, FREE_REVIVES, PROTECT_SECONDS, REVIVE_HULL, REVIVE_SECONDS, reviveCost } from '../config/squad';
 import { EventBus } from '../core/EventBus';
 import { Rng } from '../core/rng';
 import type { RankVerdict } from './director/rank';
@@ -41,8 +42,9 @@ import { LevelSystem } from './systems/levelSystem';
 import { MotionSystem } from './systems/motion';
 import { PlayerControlSystem } from './systems/playerControl';
 import { ProjectileSystem } from './systems/projectiles';
-import { deployPlayer, SquadSystem } from './systems/squad';
+import { deployPlayer, flyOut, SquadSystem } from './systems/squad';
 import { StatusSystem } from './systems/status';
+import { WreckageSystem, type Hulk, type Wreck } from './systems/wreckage';
 import { TeamworkSystem } from './systems/teamwork';
 import { WeaponSystem } from './systems/weapons';
 import type {
@@ -80,14 +82,14 @@ export interface WorldOptions {
   bus?: EventBus<SimEvents>;
   /** Power-ups packed for this battle, used from the HUD. */
   supply?: readonly PowerUpKind[];
-  /** Endless mode: levels run back to back; the HUD skips the results between them. */
-  endless?: boolean;
   /** Tutorial training range (see config/levels.ts TRAINING_WAVES). */
   training?: boolean;
   /** Story mission: src/story places everything. No waves, ranking, comms range or lost ships. */
   scripted?: boolean;
-  /** Fill space with drifting rocks and devices (campaign and Endless). Story missions fill it themselves. */
+  /** Fill space with drifting rocks and devices (Endless). Story missions fill it themselves. */
   hazards?: boolean;
+  /** Levels open at a new place, already at full speed. */
+  arrival?: boolean;
 }
 
 const emptyStats = (startTime = 0): BattleStats => ({
@@ -112,6 +114,9 @@ export class World {
   /** What specials leave in the world: rings, beams, wells, mines. */
   readonly zones: Zone[] = [];
   readonly drops: Drop[] = [];
+  /** Big aliens going down, and the pieces they throw. */
+  readonly hulks: Hulk[] = [];
+  readonly wrecks: Wreck[] = [];
   /** Rocks, comets and devices drifting around the player. */
   readonly hazards: HazardField;
 
@@ -125,9 +130,12 @@ export class World {
   readonly buffs = new Map<PowerUpKind, number>();
   /** Packed power-ups not used yet. */
   readonly supply: PowerUpKind[];
-  readonly endless: boolean;
   readonly training: boolean;
   readonly scripted: boolean;
+  /** Seconds nothing can hurt a hero ship: the camera is busy with a kill. */
+  calm = 0;
+  /** Seconds the ship still flies itself after entering a level at speed. */
+  cruise = 0;
   /** Training: the next wave waits while this is true (the Commander releases it). */
   trainingHold = true;
   /** Training: the Commander is guiding (false once the player skips the tutorial). */
@@ -150,6 +158,9 @@ export class World {
   readonly multi = { count: 0, timer: 0 };
 
   private nextId: EntityId = 1;
+  private readonly arrival: boolean;
+  /** The ship the player chose to lead with; it leads again in every new level. */
+  private readonly lead: Ship;
   private readonly systems: System[];
   private readonly teamwork = new TeamworkSystem();
   private readonly specials = new SpecialSystem();
@@ -164,7 +175,6 @@ export class World {
     this.director = new ThreatDirector(opts.skill, opts.mode, opts.now);
 
     this.supply = [...(opts.supply ?? [])];
-    this.endless = opts.endless ?? false;
     this.scripted = opts.scripted ?? false;
     // A story mission forgives like the training range: nothing counts, and the ship always comes back.
     this.training = this.scripted || (opts.training ?? false);
@@ -174,6 +184,8 @@ export class World {
     this.player.status = 'active';
     this.player.alive = true;
     this.ships.push(this.player);
+    this.lead = this.player;
+    this.arrival = (opts.arrival ?? false) && !this.training;
     opts.squad
       .filter((e) => e !== opts.leadShip)
       .map(entry)
@@ -194,6 +206,8 @@ export class World {
       this.revive.freeLeft = 99;
     }
 
+    if (this.arrival) this.arrive();
+
     // Order matters: squad orders -> intent -> AI -> weapons -> projectiles -> scenery -> hits
     // -> status effects -> physics -> pickups -> pacing -> rules -> director -> cleanup.
     this.systems = [
@@ -207,6 +221,7 @@ export class World {
       new ProjectileSystem(),
       new HazardSystem(),
       new CollisionSystem(),
+      new WreckageSystem(),
       new StatusSystem(),
       new MotionSystem(),
       new DropSystem(),
@@ -228,6 +243,7 @@ export class World {
     if (this.outcome !== 'running' || this.revive.decision) return;
     if (this.level.phase === 'complete' || this.level.phase === 'failed') return;
     this.time += ctx.dt;
+    this.calm = Math.max(0, this.calm - ctx.dt);
     for (const system of this.systems) system.update(this, ctx);
   }
 
@@ -277,6 +293,11 @@ export class World {
   /** Companions that can be called right now. */
   callable(): Ship[] {
     return this.ships.filter((s) => s !== this.player && s.status === 'docked');
+  }
+
+  /** Out of comms range nobody hears an order. */
+  get noSignal(): boolean {
+    return this.signal.secondsLeft !== null;
   }
 
   hasBuff(kind: PowerUpKind): boolean {
@@ -345,8 +366,7 @@ export class World {
     if (this.outcome !== 'running' || this.result || this.training) return;
     this.outcome = 'lost';
     this.level.phase = 'failed';
-    // Walking out is the normal way to end an Endless run.
-    if (!this.endless) this.director.onFailure(Date.now());
+    this.director.onFailure(Date.now());
     this.closeLevel('forfeit');
   }
 
@@ -382,6 +402,13 @@ export class World {
     return pick(this.ships.filter((s) => s !== this.player && s.status === 'active')) ?? pick(this.callable());
   }
 
+  /** A badly hit wingman heads home by itself; it can be called again. */
+  breakOff(ship: Ship): void {
+    if (ship.emergency) this.squad.sendBackLocked = false;
+    flyOut(this, ship);
+    this.bus.emit('comm', { text: `${ship.def.name.toUpperCase()} IS HIT. HEADING HOME`, priority: 'info' });
+  }
+
   takeOver(ship: Ship): void {
     const old = this.player;
     this.revive.deathX = old.x;
@@ -412,7 +439,7 @@ export class World {
     this.result = this.director.finishLevel({
       level: this.level.number,
       outcome,
-      ranked: !this.endless && this.director.countsForRank(outcome === 'cleared'),
+      ranked: this.director.countsForRank(outcome === 'cleared'),
       weapon: p.def.weapon.kind,
       shotsFired: s.shotsFired,
       shotsHit: Math.min(s.shotsHit, s.shotsFired),
@@ -464,20 +491,62 @@ export class World {
     this.result = null;
     this.squad.emergenciesThisLevel = 0;
     this.squad.emergencyArmed = true;
+    this.squad.sendBackLocked = false;
+    this.refit();
+    if (this.arrival) this.arrive();
     this.buffs.clear();
-    this.zones.length = 0;
+    this.zones.length = this.hulks.length = this.wrecks.length = 0;
     for (const s of this.ships) for (const sp of s.specials) sp.left = 0;
     // Results are per level.
     Object.assign(this.stats, emptyStats(this.time));
   }
 
+  /** Between levels the deck crew has time for everything: every ship is as good as new, wrecks included. */
+  private refit(): void {
+    const old = this.player;
+    if (old !== this.lead && this.lead.status !== 'scrapped') {
+      this.player = this.lead;
+      this.lead.status = 'active';
+      Object.assign(this.lead, { x: old.x, y: old.y, alive: true, travel: null, depart: null });
+      old.status = 'docked';
+      old.alive = false;
+    }
+    for (const s of this.ships) {
+      if (s.status === 'scrapped') continue;
+      s.hull = s.maxHull;
+      if (s.status === 'wrecked') s.status = 'docked';
+    }
+  }
+
+  /** Enters a level at full speed, somewhere new, heading roughly for the middle. */
+  private arrive(): void {
+    const p = this.player;
+    const from = this.rng.range(0, Math.PI * 2);
+    const far = COMMS_RANGE * this.rng.range(0.12, 0.42);
+    const heading = from + Math.PI + this.rng.range(-1.1, 1.1);
+    const [dx, dy] = [Math.cos(from) * far - p.x, Math.sin(from) * far - p.y];
+    this.projectiles.length = this.pools.length = this.drops.length = 0;
+    for (const s of this.ships) {
+      if (s.status !== 'active') continue;
+      s.x += dx;
+      s.y += dy;
+      s.angle = s.aim = heading;
+      s.vx = Math.cos(heading) * p.def.speed;
+      s.vy = Math.sin(heading) * p.def.speed;
+    }
+    this.cruise = CRUISE_SECONDS;
+  }
+
   /** Fires a special from the player's loadout (HUD button). Returns false if it isn't ready. */
   useSpecial(slot: number): boolean {
-    const s = this.player;
+    return this.castSpecial(this.player, slot);
+  }
+
+  castSpecial(s: Ship, slot: number, recharge = 1): boolean {
     const sp = s.specials[slot];
     const def = sp && specialById(sp.id);
     if (!sp || !def || sp.left > 0 || s.status !== 'active' || this.level.phase !== 'combat') return false;
-    sp.left = def.cooldown;
+    sp.left = def.cooldown * recharge;
     this.bus.emit('specialUsed', { shipId: s.id, id: def.id, x: s.x, y: s.y, color: s.def.color });
     this.specials.start(this, s, def);
     return true;
@@ -497,7 +566,8 @@ export class World {
   grantPowerUp(kind: PowerUpKind): void {
     if (kind === 'repair') {
       const p = this.player;
-      p.hull = Math.min(p.maxHull, p.hull + p.maxHull * 0.35);
+      p.hull = Math.min(p.maxHull, p.hull + p.maxHull * REPAIR_AMOUNT);
+      for (const s of this.ships) if (s !== p && s.status === 'active') s.hull = Math.min(s.maxHull, s.hull + s.maxHull * WING_REPAIR);
       return;
     }
     // Keep at most two timed effects: the newest replaces the one closest to expiring.

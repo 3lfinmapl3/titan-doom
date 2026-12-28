@@ -44,6 +44,9 @@ export const DIRECTOR = {
   uncertaintyPerDay: 25,
   /** Pressure per 1000 rating points above the start rating. */
   pressurePerRating: 1.3,
+  /** Pressure taken off for every level lost in a row, and the most it can be. */
+  failRelief: 0.08,
+  failReliefMax: 0.28,
   /** Breaks this long (days) get a rust grace. */
   rustDays: 3,
   rustWaves: 2,

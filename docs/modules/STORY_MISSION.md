@@ -96,7 +96,7 @@ shortens it. After the last fight the autopilot turns her towards it for a few s
 ## Framing
 
 `CAMERA` in `MissionScene` sets how close the camera sits. Story missions are closer than the
-campaign, for small phones. In flight it leans ahead of the ship to show what is coming; in a
+rest of the game, for small phones. In flight it leans ahead of the ship to show what is coming; in a
 fight it hardly leans, because the enemy is behind. During play the call panel sits at the
 bottom, clear of incoming debris.
 

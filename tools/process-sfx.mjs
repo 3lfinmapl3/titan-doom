@@ -42,13 +42,6 @@ const MP3S = {
   door_open_1: 'Hangar_Door_Open.mp3',
   door_open_2: 'Hangar_Door_Open_2.mp3',
   wave_incoming: 'Wave_incoming.mp3',
-  menu_song_1: 'Menu_Song_1.mp3',
-  menu_song_2: 'Menu_Song_2.mp3',
-  menu_song_3: 'Menu_Song_3.mp3',
-  menu_song_4: 'Menu_Song_4.mp3',
-  menu_song_5: 'Menu_Song_5.mp3',
-  battle_evil_vs_good: 'Game_Play_SOUND_TRACK_EVIL_VS_GOOD.mp3',
-  battle_titan_hull_break: 'Game_Play_Titan_Hull_Break.mp3',
 };
 /** The soundtrack, from ClaudeAssets/music_v2. Copied as it is; the game does the cutting (src/config/music.ts). */
 const MUSIC_SOURCE = join(root, '..', 'music_v2');

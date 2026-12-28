@@ -210,3 +210,10 @@ the mode ceilings are Learner +30%, Adaptive +120%, Lieutenant +130% and
 Commander +160% (floor +25%). Pressure also shortens alien attack cooldowns
 (down to 45%). Alien hull and damage scale by level on top of this
 (`alienHullScale`, `alienDamageScale` in config/levels.ts).
+
+## v0.19 retune
+Players got stuck at levels 6 to 8, and a bot confirmed it: with a Mk I Falcon it won 1 of 20
+runs at level 6 and none at 7 and 8. Now `effectiveLevel` flattens after level 3 (never above
+13), waves grow by one every 6 levels up to 11, and every failure at the same level lowers
+pressure by 8%, up to 28%. The bot wins 13 of 20 at level 6, 3 of 20 at 7 and 8 with Mk I, and
+9 and 6 of 20 with Mk II: an upgrade is worth it, but not required.

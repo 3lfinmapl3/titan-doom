@@ -1,13 +1,4 @@
-/** The soundtracks, every recording, where it should start and hand over, and what plays where. */
-
-/**
- * `recordings`: the game's own music, story included. `classic`: the first
- * recordings, with a choice of menu song. `score`: the synthesized score
- * (src/audio/score), which also plays the story for `classic`.
- */
-export type Soundtrack = 'recordings' | 'classic' | 'score';
-export const SOUNDTRACKS: readonly Soundtrack[] = ['recordings', 'classic', 'score'];
-export const SOUNDTRACK_LABEL: Readonly<Record<Soundtrack, string>> = { recordings: 'NEW', classic: 'CLASSIC', score: 'SYNTH' };
+/** The soundtrack: every recording, where it should start and hand over, and what plays where. */
 
 interface Recording {
   /** Below public/assets. */
@@ -34,41 +25,17 @@ export const RECORDINGS = {
   signal: { file: 'v2/music/a1_signal.mp3', from: 0, to: 171 },
   hunted: { file: 'v2/music/a1_hunted.mp3', from: 0, to: 172 },
   home: { file: 'v2/music/a1_home.mp3', from: 0, to: 98 },
-
-  song1: { file: 'v1/sfx/menu_song_1.mp3', from: 0, to: 51 },
-  song2: { file: 'v1/sfx/menu_song_2.mp3', from: 0, to: 137 },
-  song3: { file: 'v1/sfx/menu_song_3.mp3', from: 0, to: 145 },
-  song4: { file: 'v1/sfx/menu_song_4.mp3', from: 0, to: 175 },
-  song5: { file: 'v1/sfx/menu_song_5.mp3', from: 0, to: 153 },
-  evilVsGood: { file: 'v1/sfx/battle_evil_vs_good.mp3', from: 18, to: 150 },
-  titanHullBreak: { file: 'v1/sfx/battle_titan_hull_break.mp3', from: 12, to: 160 },
 } as const satisfies Record<string, Recording>;
 
 export type Song = keyof typeof RECORDINGS;
 
-/** The classic menu songs. */
-export const SONGS = ['song1', 'song2', 'song3', 'song4', 'song5'] as const satisfies readonly Song[];
-export type MenuSong = (typeof SONGS)[number] | 'mix';
-export const MENU_SONGS: readonly MenuSong[] = [...SONGS, 'mix'];
-export const MENU_SONG_LABEL: Record<MenuSong, string> = {
-  song1: 'SONG 1', song2: 'SONG 2', song3: 'SONG 3', song4: 'SONG 4', song5: 'SONG 5', mix: 'RANDOM MIX',
-};
-
-/** The new menu themes, in turn. */
+/** The menu themes, in turn. */
 export const THEMES = ['theme1', 'theme2'] as const satisfies readonly Song[];
 
-interface BattleSet {
-  /** In turn, starting with a random one. */
-  battle: readonly Song[];
-  /** Take over when a boss arrives, and when it is the TITAN. */
-  boss: Song;
-  titan: Song;
-}
-export const BATTLE_SETS: Readonly<Record<'recordings' | 'classic', BattleSet>> = {
-  // The TITAN keeps its first song until it has a new one.
-  recordings: { battle: ['battle1', 'battle2', 'battle1b'], boss: 'boss', titan: 'titanHullBreak' },
-  classic: { battle: ['evilVsGood', 'titanHullBreak'], boss: 'titanHullBreak', titan: 'titanHullBreak' },
-};
+/** In turn, starting with a random one. */
+export const BATTLE = ['battle1', 'battle2', 'battle1b'] as const satisfies readonly Song[];
+/** Take over when a boss arrives, and when it is the TITAN (which has none of its own yet). */
+export const BOSS_SONGS = { boss: 'boss', titan: 'boss' } as const satisfies Record<string, Song>;
 
 interface StoryCue {
   song: Song;
@@ -95,9 +62,6 @@ export const STORY_FADE = 2.5;
 
 /** Length of the blend between songs (and of a song into its own beginning). */
 export const BLEND_SECONDS = 5;
-/** In the mix, each song plays this long before handing over; it carries on from there next time round. */
-export const MIX_TURN_SECONDS = 45;
-
 /**
  * Loudness of each part of the game. All recordings are mastered alike (about
  * -14 dB), so one number per part is enough (the story has its own, above). Battle music runs hotter because

@@ -39,7 +39,7 @@ export function showRankOrders(scene: Phaser.Scene, r: RankRecord): void {
     ? { s: `UNDER REVIEW: ${r.review} level${r.review === 1 ? '' : 's'} to recover, or this rank is lost.`, c: COLORS.warn }
     : r.protect > 0 && r.index > 0
       ? { s: `New rank: safe from demotion for ${r.protect} more level${r.protect === 1 ? '' : 's'}.`, c: COLORS.comm }
-      : { s: `Only your last ${FORM_WINDOW} campaign levels count. Learner and Endless do not.`, c: COLORS.uiDim };
+      : { s: `Only your last ${FORM_WINDOW} levels count. Learner levels do not.`, c: COLORS.uiDim };
   t(LEFT, 192, state.s, 17, state.c).setOrigin(0.5).setAlign('center').setWordWrapWidth(330);
 
   // Right: what the next step takes.

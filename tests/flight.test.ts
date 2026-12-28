@@ -24,8 +24,9 @@ describe('thrusters and drift', () => {
   it('slides on after stopping or turning, less with every thruster level', () => {
     for (const [x, y] of [[0, 0], [0, 1], [-1, 0]] as const) {
       const d = [0, 1, 2, 3].map((tier) => slide(tier, x, y));
-      expect(d[0]).toBeGreaterThan(150);
-      expect(d[3]).toBeLessThan(d[0]! / 3);
+      expect(d[0]).toBeGreaterThan(100);
+      expect(d[0]).toBeLessThan(170); // beginners got stuck when it was more
+      expect(d[3]).toBeLessThan(d[0]! / 2.5);
       for (let i = 1; i < 4; i++) expect(d[i]).toBeLessThan(d[i - 1]!);
     }
   });

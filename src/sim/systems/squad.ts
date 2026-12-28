@@ -6,6 +6,7 @@
  * - Calls come from the radial menu and cost Command meter; emergency calls are free.
  * - Called ships fly in over ARRIVAL_SECONDS; sent-back ships fly out and dock.
  * - Docked ships repair slowly; wrecked ships don't.
+ * - Out of comms range nobody hears a call, an order or a mayday.
  * - Emergency: at 15% hull one companion is called, at 5% all of them.
  *   Availability depends on difficulty mode and the player's setting.
  * - After an emergency call, Send back stays locked until the player is above 50% hull.
@@ -98,7 +99,7 @@ export function flyIn(world: World, ship: Ship, emergency: boolean): void {
 }
 
 /** Order a companion home: it burns away from its current heading toward base. */
-function flyOut(world: World, ship: Ship): void {
+export function flyOut(world: World, ship: Ship): void {
   ship.status = 'returning';
   ship.firing = false;
   ship.travel = null;
@@ -120,6 +121,11 @@ export class SquadSystem implements System {
     this.depart(world, dt, ctx.view);
     this.repairDocked(world, dt);
     this.handleRevive(world, dt);
+    if (world.noSignal) {
+      sq.callRequests.length = sq.sendBackRequests.length = 0;
+      sq.sendBackAll = false;
+      return;
+    }
 
     // Player orders.
     for (const id of sq.callRequests) {
@@ -273,6 +279,8 @@ export class SquadSystem implements System {
   }
 
   private repairDocked(world: World, dt: number): void {
+    // The pause before a boss is no free repair shop.
+    if (world.level.phase === 'break') return;
     for (const s of world.ships) {
       if (s.status === 'docked' && s !== world.player) s.hull = Math.min(s.maxHull, s.hull + s.maxHull * DOCK_REPAIR_PER_SECOND * dt);
     }

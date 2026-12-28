@@ -51,7 +51,11 @@ export interface SimEvents {
   strike: { look: Look; x: number; y: number; radius: number; color: number };
   supplyUsed: { kind: PowerUpKind };
   /** Kill cam cue: the scene decides whether to play it (cooldown, settings). */
-  killCam: { x: number; y: number; reason: KillCamReason };
+  killCam: { x: number; y: number; reason: KillCamReason; note?: string };
+  /** The camera has taken a cue: its name on screen, and how long it lasts in real seconds. */
+  moment: { title: string; note: string; seconds: number };
+  /** A small burst on a dying hull, or where wreckage hits something. */
+  hullBurst: { x: number; y: number; size: number };
   /** Tiny freeze for heavy impacts, in real milliseconds. */
   hitStop: { ms: number };
   /**

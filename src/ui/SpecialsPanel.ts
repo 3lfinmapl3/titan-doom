@@ -140,7 +140,7 @@ export function showSpecials(scene: Phaser.Scene, o: SpecialsOptions): void {
       note = r.ok ? { text: owned ? (inSlot ? 'TAKEN OUT' : 'READY FOR BATTLE') : 'IT IS YOURS', good: true } : { text: r.reason, good: false };
       o.act(r, !owned);
       draw();
-    }, { width: RIGHT - INFO, height: 72, fontSize: 24, enabled: can, primary: true, sound: () => undefined }));
+    }, { width: RIGHT - INFO, height: owned ? 72 : 88, fontSize: owned ? 24 : 28, enabled: can, primary: true, buy: !owned && can && d.tech <= o.profile.tech, sound: () => undefined }));
   };
 
   draw();

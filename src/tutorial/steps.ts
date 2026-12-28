@@ -30,7 +30,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
 
 export const TIPS: readonly TutorialStep[] = [
   { id: 'tip-store', scene: 'store', text: 'Take your time, {pilot}. Everything you shoot down pays EXP, and EXP buys ships. Alien Tech is rarer; it buys the specials. I have seen pilots grin at the Hammer for ten minutes.' },
-  { id: 'tip-fleet', scene: 'fleet', text: 'Your ships. Tap one to see what it can become. Put a second one in the squad and it will come when you call.' },
+  { id: 'tip-fleet', scene: 'fleet', text: 'Your ships. Tap one to see what it can become. Buy a place at your side and a second one will come when you call.' },
 ];
 
 export const FIRST_STEP = 'm1';

@@ -44,7 +44,13 @@ export class PlayerControlSystem implements System {
     }
 
     // Joystick length already 0..1; full deflection = top speed.
-    fly(s, intent.moveX, intent.moveY, dt);
+    let { moveX, moveY } = intent;
+    if (world.cruise > 0) {
+      world.cruise -= dt;
+      if (Math.hypot(moveX, moveY) > 0.05) world.cruise = 0;
+      else [moveX, moveY] = [Math.cos(s.angle), Math.sin(s.angle)];
+    }
+    fly(s, moveX, moveY, dt);
     s.firing = intent.fire;
     if (s.shield > 0) {
       s.shield -= dt;

@@ -1,17 +1,19 @@
 /**
- * Campaign level structure and rewards.
+ * Level structure and rewards in Endless.
  */
 import type { AlienId } from './aliens';
 
 /**
- * Difficulty level behind a campaign level. Ships stop improving at Mk IV, so
- * from level 10 on the campaign flattens out (never past 15) and the pilot's
- * rank and the Threat Director take over as what makes the fight harder.
+ * Difficulty level behind a level's number. Three levels to learn in, then a
+ * climb that keeps getting gentler (never past 13): a pilot flies alone until
+ * they can pay for a wingman, and used to hit a wall at levels 6 and 7. The
+ * pilot's rank and the Threat Director make the fight harder for those who
+ * can take it.
  */
-export const effectiveLevel = (level: number): number => (level <= 10 ? level : 10 + 5 * (1 - Math.exp(-(level - 10) / 12)));
+export const effectiveLevel = (level: number): number => (level <= 3 ? level : 3 + 10 * (1 - Math.exp(-(level - 3) / 14)));
 
 /** Waves in a regular level (about 40 s each, so a level runs 5+ minutes). */
-export const wavesInLevel = (level: number): number => Math.min(11, 7 + Math.floor((level - 1) / 4));
+export const wavesInLevel = (level: number): number => Math.min(11, 7 + Math.floor((level - 1) / 6));
 
 /** Base threat budget of a wave (before the Threat Director's pressure). */
 export const waveBudget = (level: number, wave: number): number => 6 + effectiveLevel(level) * 2.4 + wave * 1.5;

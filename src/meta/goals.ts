@@ -9,11 +9,11 @@ import { SHIPS } from '../config/ships';
 import type { Profile } from '../platform/profile';
 import { bossFor } from '../sim/director/ThreatDirector';
 import type { BattleStats } from '../sim/types';
-import { findShip } from './fleet';
+import { findShip, reserveShips, wingPrice } from './fleet';
 
 const num = (n: number): string => Math.ceil(n).toLocaleString('en-US');
 
-/** What waits in the next campaign level. */
+/** What waits in the next level. */
 export function ahead(p: Profile): string {
   const boss = bossFor(p.skill, p.level);
   return boss ? `${BOSSES[boss.id].name.toUpperCase()} AHEAD` : `LEVEL ${p.level}`;
@@ -24,7 +24,9 @@ export function closestGoal(p: Profile): string | null {
   const goals: { gap: number; ready: string; name: string }[] = [];
   const owned = new Set(p.fleet.map((s) => s.type));
   const ship = Object.values(SHIPS).filter((d) => d.price > 0 && !owned.has(d.id)).sort((a, b) => a.price - b.price)[0];
-  if (ship && p.fleet.length < p.slots) goals.push({ gap: ship.price - p.exp, name: `THE ${ship.name.toUpperCase()}`, ready: `YOU CAN FLY THE ${ship.name.toUpperCase()} NOW` });
+  if (ship) goals.push({ gap: ship.price - p.exp, name: `THE ${ship.name.toUpperCase()}`, ready: `YOU CAN FLY THE ${ship.name.toUpperCase()} NOW` });
+  const spot = wingPrice(p);
+  if (spot !== null && reserveShips(p).length > 0) goals.push({ gap: spot - p.exp, name: p.wings === 0 ? 'YOUR FIRST WINGMAN' : 'ANOTHER WINGMAN', ready: 'A WING SPOT IS WITHIN REACH' });
   const lead = findShip(p, p.lineup.lead);
   if (lead && lead.tier < MAX_TIER) {
     const cost = upgradeCost(lead.type, lead.tier);

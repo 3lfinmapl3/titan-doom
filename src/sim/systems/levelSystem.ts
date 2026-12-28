@@ -5,8 +5,8 @@
  *   Director scheduled a boss.
  * - Within a level the next wave is queued once 75% of the current one is
  *   dead (no dead time).
- * - Before a boss wave there's a break with supply drops; the player presses
- *   ADVANCE when ready.
+ * - Before a boss wave there's a break: the player pays for repairs and power-ups
+ *   (ui/RefitPanel.ts) and presses ADVANCE when ready.
  * - When the final wave is wiped out: slow-motion victory beat, then the
  *   results (phase 'complete'). ADVANCE starts the next level.
  * - The Threat Director judges each wave segment when the next one starts.
@@ -151,15 +151,6 @@ export class LevelSystem implements System {
     this.judge(world);
     world.level.phase = 'break';
     world.level.breakReason = 'boss';
-    // Supply drop: two repair capsules near the player.
-    for (let i = 0; i < 2; i++) {
-      const a = world.rng.range(0, Math.PI * 2);
-      const id = world.newId();
-      const x = world.player.x + Math.cos(a) * 200;
-      const y = world.player.y + Math.sin(a) * 200;
-      world.drops.push({ id, kind: 'repair', x, y, life: 60 });
-      world.bus.emit('dropSpawned', { id, kind: 'repair', x, y });
-    }
     world.bus.emit('breakStarted', { reason: 'boss' });
     world.bus.emit('comm', { text: 'BOSS WAVE NEXT. ADVANCE WHEN READY.', priority: 'alert' });
   }

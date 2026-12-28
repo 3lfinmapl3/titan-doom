@@ -19,6 +19,7 @@ import { CameraDirector } from '../render/CameraDirector';
 import { HazardRenderer } from '../render/HazardRenderer';
 import { EffectsRenderer } from '../render/EffectsRenderer';
 import { SpaceDust } from '../render/SpaceDust';
+import { WreckRenderer } from '../render/WreckRenderer';
 import { WorldRenderer } from '../render/WorldRenderer';
 import { TitanBelow } from '../render/film/TitanBelow';
 import { newSkillRecord } from '../sim/director/SkillRecord';
@@ -65,6 +66,7 @@ export class MissionScene extends Phaser.Scene {
   private hazards!: HazardRenderer;
   private titan!: TitanBelow;
   private effects!: EffectsRenderer;
+  private wrecks!: WreckRenderer;
   private backdrop!: Backdrop;
   private dust!: SpaceDust;
   private feel!: CameraDirector;
@@ -95,6 +97,7 @@ export class MissionScene extends Phaser.Scene {
     this.hazards = new HazardRenderer(this, world);
     this.titan = new TitanBelow(this);
     this.effects = new EffectsRenderer(this, world, profile.settings);
+    this.wrecks = new WreckRenderer(this, world, (x, y, size) => this.effects.burn(x, y, size));
     const cam = this.cameras.main;
     cam.setBackgroundColor('#05060f');
     this.feel = new CameraDirector(cam, world, profile.settings);
@@ -144,7 +147,8 @@ export class MissionScene extends Phaser.Scene {
     this.worldRenderer.render();
     this.hazards.render(paused ? 0 : realDt * this.feel.timeScale);
     this.titan.update(cam, paused ? 0 : realDt);
-    this.effects.update(realDt);
+    this.wrecks.render(paused ? 0 : realDt * this.feel.timeScale);
+    this.effects.update(realDt, paused ? 0 : this.feel.timeScale);
     this.backdrop.update(cam);
     this.dust.update(cam, realDt);
     this.sound_.update(realDt, paused);
