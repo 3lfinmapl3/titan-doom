@@ -7,7 +7,6 @@ in when the fight turns, and survive.
 ## Status
 
 v0.18: ACT I of the story from the escape over the Titan to the landing at home, with a 7 to 8 minute mission that adapts to the player. See `docs/` for the design and module notes.
-The v0.4 portrait prototype is in [`legacy/`](legacy/).
 
 ## Running it
 
@@ -24,6 +23,7 @@ npm run android    # web build + debug APK in platform/android/
 powershell -ExecutionPolicy Bypass -File tools/process-art.ps1
 powershell -ExecutionPolicy Bypass -File tools/process-art-v2.ps1
 powershell -ExecutionPolicy Bypass -File tools/process-art-v3.ps1
+powershell -ExecutionPolicy Bypass -File tools/process-art-v4.ps1
 
 # after a ship painting changes (../ship_<name>_t<tier>.png): its picture and outline for the 3D hangar ship
 powershell -ExecutionPolicy Bypass -File tools/process-ships-3d.ps1
@@ -36,7 +36,6 @@ powershell -ExecutionPolicy Bypass -File tools/process-ships-3d.ps1
 - [Game design](docs/GAME_DESIGN.md)
 - [Story](docs/STORY.md), [the script with every line](docs/story/SCRIPT.md), [story missions](docs/modules/STORY_MISSION.md) and [story art](docs/modules/STORY_ART.md)
 - [Threat Director (adaptive difficulty and ranking)](docs/THREAT_DIRECTOR.md)
-- [Art requests](docs/ART_REQUESTS.md)
 
 ## Stack
 

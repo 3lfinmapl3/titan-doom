@@ -94,4 +94,3 @@ tampered or corrupted data.
 | `tests` | Vitest unit tests (run headless, no Phaser) |
 | `platform/android` | WebView wrapper and APK build script |
 | `docs` | Design and technical docs |
-| `legacy` | v0.4 prototype, reference only |

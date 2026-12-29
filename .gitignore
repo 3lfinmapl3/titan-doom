@@ -7,7 +7,6 @@ coverage/
 # android / capacitor build output
 android/app/build/
 android/.gradle/
-legacy/android/build/
 platform/android/build/
 *.apk
 *.aab

@@ -1,5 +1,5 @@
 <#
-  Turns the paintings in ClaudeAssets/art_v4 (see IMAGE_AGENT_2.md) into
+  Turns the paintings in ClaudeAssets/art_v4 into
   game-ready files in public/assets/v4: the Wreckers, their weapons, the
   commander's visit, Barrow on the wing and the hollow wreck.
 
