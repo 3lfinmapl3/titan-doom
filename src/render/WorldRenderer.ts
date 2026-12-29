@@ -13,6 +13,7 @@ import type { World } from '../sim/World';
 import { ShipMotion } from './ShipMotion';
 import { SpritePool } from './SpritePool';
 import { alienTexture, TEX } from './textures';
+import { WreckerRenderer } from './WreckerRenderer';
 import { ZoneRenderer } from './ZoneRenderer';
 
 const UP_OFFSET = Math.PI / 2; // sprites are drawn nose-up; sim angle 0 = right
@@ -34,6 +35,9 @@ const PROJECTILE_LOOK: Record<ProjectileKind, ProjectileLook> = {
   arc: { tex: TEX.glow, color: 0xc89bff, stretch: 1, scale: 1.2 },
   spore: { tex: TEX.glow, color: 0xff4a5e, stretch: 1, scale: 1 },
   laser: { tex: TEX.streak, color: 0xff5ce1, stretch: 2.2, scale: 1.2 },
+  // The Wreckers' tools are painted (WreckerRenderer).
+  saw: { tex: TEX.glow, color: 0, stretch: 1, scale: 0 },
+  hook: { tex: TEX.glow, color: 0, stretch: 1, scale: 0 },
   hellfire: { tex: TEX.streak, color: 0xff7a3c, stretch: 1, scale: 1.6 },
   breaker: { tex: TEX.glow, color: 0xffa040, stretch: 1, scale: 1.6 },
   napalm: { tex: TEX.glow, color: 0x9dff5a, stretch: 1, scale: 1.6 },
@@ -56,6 +60,7 @@ export class WorldRenderer {
   private readonly pools: SpritePool;
   private readonly drops: SpritePool;
   private readonly zones: ZoneRenderer;
+  private readonly wreckers: WreckerRenderer;
   private readonly motion = new ShipMotion();
   private readonly vapour: Phaser.GameObjects.Graphics;
   private readonly overlay: Phaser.GameObjects.Graphics;
@@ -75,6 +80,7 @@ export class WorldRenderer {
     this.zones = new ZoneRenderer(scene, world);
     this.vapour = scene.add.graphics().setDepth(DEPTH.ships - 1).setBlendMode(ADD);
     this.overlay = scene.add.graphics().setDepth(DEPTH.effects - 1);
+    this.wreckers = new WreckerRenderer(scene, world, this.overlay);
     this.boundary = scene.add.graphics().setDepth(DEPTH.portals - 1);
   }
 
@@ -93,6 +99,7 @@ export class WorldRenderer {
     this.drawProjectiles(t);
     this.drawPortals(t);
     this.zones.render(t);
+    this.wreckers.render(t);
     this.drawBoundary(t);
   }
 
@@ -274,7 +281,7 @@ export class WorldRenderer {
     for (const p of this.world.projectiles) {
       if (p.life <= 0) continue;
       const look = PROJECTILE_LOOK[p.kind];
-      if (look.scale === 0) continue; // carpet bombs are invisible fuses
+      if (look.scale === 0) continue; // invisible fuses, or drawn elsewhere
       const color = p.tint ?? look.color;
       const img = this.shots.get(p.id, look.tex).img;
       const d = p.radius * 2 * look.scale;

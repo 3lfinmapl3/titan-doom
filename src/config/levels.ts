@@ -27,8 +27,8 @@ export const alienDamageScale = (level: number): number => 1 + 0.035 * (effectiv
 
 /** Tutorial training range: two small waves, released by the Commander. */
 export const TRAINING_WAVES: readonly (readonly AlienId[])[] = [
-  ['stinger', 'stinger', 'stinger', 'stinger'],
-  ['stinger', 'stinger', 'stinger', 'drone', 'drone'],
+  ['ripper', 'ripper', 'ripper', 'ripper'],
+  ['ripper', 'ripper', 'ripper', 'slinger', 'slinger'],
 ];
 
 /** Rewards. */

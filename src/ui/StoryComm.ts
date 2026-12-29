@@ -24,9 +24,10 @@ export class StoryComm {
   private typed = 0;
   private visible = true;
   private held = false;
+  private glitch = false;
   private height = 0;
 
-  constructor(scene: Phaser.Scene, private readonly dialogue: Dialogue, private readonly pilotName: () => string, depth: number) {
+  constructor(scene: Phaser.Scene, private readonly dialogue: Dialogue, private readonly pilotName: () => string, depth: number, private readonly faceToFace = false) {
     const make = (layout: CommLayout): CallPanel => {
       const panel = new CallPanel(scene, layout);
       const { width, height } = CALL_SIZE[layout];
@@ -53,6 +54,12 @@ export class StoryComm {
     this.held = on;
   }
 
+  /** The signal breaks up, with a crackle. */
+  setGlitch(on: boolean): void {
+    if (on && !this.glitch) this.redraw = 0;
+    this.glitch = on;
+  }
+
   /** Middle of a panel that is `k` (0..1) of the way in. */
   private y(layout: CommLayout, k: number): number {
     const { height: h } = CALL_SIZE[layout];
@@ -69,7 +76,8 @@ export class StoryComm {
       this.layoutNow = line.layout;
       this.typed = 0;
       this.redraw = 0;
-      radio();
+      // Nobody crackles who stands in the same room.
+      if (!this.faceToFace || line.layout === 'call') radio();
     }
     if (line) this.shownLine = line;
     const last = this.shownLine;
@@ -83,6 +91,7 @@ export class StoryComm {
       if (on) root.setY(this.y(key, this.openness));
     }
     if (!last || !up) return;
+    if (this.glitch) radio();
     const shown = line ? this.dialogue.shown : last.text.length;
     if (line && shown > this.typed) {
       for (let i = this.typed; i < shown; i++) speak(CAST[line.speaker.who].voice, line.text, i);
@@ -93,7 +102,7 @@ export class StoryComm {
     this.redraw = REDRAW;
     this.panels[last.layout].draw({
       speaker: last.speaker, name: last.speaker.who === 'pilot' ? this.pilotName() : CAST[last.speaker.who].name,
-      text: last.text, shown, age: line ? this.dialogue.age : 9, clock: this.clock,
+      text: last.text, shown, age: line ? this.dialogue.age : 9, clock: this.clock, glitch: this.glitch,
     });
   }
 }

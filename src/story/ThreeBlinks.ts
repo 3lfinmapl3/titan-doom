@@ -1,13 +1,12 @@
 /**
  * Mission 2 of ACT I: "Three Blinks", the part that is flown. Barrow checks the
  * repaired Falcon in the scrapyard: a course of rings, three tricks on old
- * drones, then a light that shouldn't be there, and scavengers. About six
+ * drones, then a light that shouldn't be there, and the Wreckers. About six
  * minutes. What comes before and after it, in the hangar, is HangarVisit.ts.
  *
- * The lines are from docs/story/ACT1_MISSION2.md.
+ * The lines are from docs/story/SCRIPT.md: change both.
  */
-import { ALIENS, type AlienDef } from '../config/aliens';
-import { lerp } from '../core/math';
+import type { AlienDef } from '../config/aliens';
 import type { Device } from '../sim/hazards/HazardField';
 import type { Alien } from '../sim/types';
 import type { World } from '../sim/World';
@@ -17,7 +16,7 @@ import { Course } from './Course';
 import { practiceDrone } from './practice';
 import { until, wait, type Script, type Wait } from './script';
 import { Signal } from './Signal';
-import { breather, squadron } from './squadrons';
+import { breather, crusher, squadron } from './squadrons';
 import { StoryMission } from './StoryMission';
 
 const RINGS = 14;
@@ -39,12 +38,6 @@ const ORBIT = 105;
 const PODS = { count: 5, every: 1.6, near: 420, far: 760 } as const;
 const PAUSE = 1.5;
 const LONG_PAUSE = 4;
-
-/** The big one: as fast as it has to be, and no bomb, because the pods are the way to end it. */
-function juggernaut(toughness: number): AlienDef {
-  const { proximityBomb: _bomb, ...def } = ALIENS.juggernaut;
-  return { ...def, hull: Math.round(lerp(420, 820, toughness)), speed: 230, damage: lerp(9, 20, toughness), drawScale: 4.2, radius: 44, flees: false, techChance: 0 };
-}
 
 export class ThreeBlinks extends StoryMission {
   override readonly bill = new Bill();
@@ -70,7 +63,8 @@ export class ThreeBlinks extends StoryMission {
     this.field.territory = 'yard';
     this.field.harm = 0.4;
     this.field.setCount(24);
-    this.field.scatter(12, 420, 1500);
+    // Outside the picture the flight out ends on, so nothing pops into it.
+    this.field.scatter(12, 1020, 1800);
     this.score = 'yard';
     this.pulling = false;
     this.repairing = true;
@@ -238,7 +232,7 @@ export class ThreeBlinks extends StoryMission {
     controls.fire = true;
     field.harm = 1;
     field.setCount(11);
-    yield this.barrow('alert', "Scavengers! They've come for the scrap. And you're parked in it!");
+    yield this.barrow('alert', "Wreckers! They've come for the scrap. And you're parked in it!");
     yield this.pilot('Can you get out here?', 'field', 'alert');
     yield this.barrow('alert', "In what? You're WEARING my ship!");
     yield wait(PAUSE / 2);
@@ -247,22 +241,22 @@ export class ThreeBlinks extends StoryMission {
     for (let i = 0; i < 4; i++) field.add('fuel', field.ahead(560 + i * 90, 0.6));
     this.mortal = true;
     this.barrow('calm', 'Listen. Everything I just showed you... it works on them too.');
-    yield* this.wave(squadron(0, monitor.toughness, false, world.rng), [0]);
+    yield* this.wave(squadron(0, monitor.toughness, false, world.rng, 'wreckers'), [0]);
     yield wait(2.5);
 
     // Then faster ones, from everywhere.
     for (let n = 0; n < 2 || this.clock - began < SCAVENGE; n++) {
       for (const i of [n, n + 1]) field.add(TRICKS[i % TRICKS.length]!, field.ahead(800, 0.6));
-      yield* this.wave(squadron(n + 2, monitor.toughness, false, world.rng), SIDES[n % SIDES.length]!);
+      yield* this.wave(squadron(n + 2, monitor.toughness, false, world.rng, 'wreckers'), SIDES[n % SIDES.length]!);
       yield wait(breather(monitor.toughness));
     }
 
     // It comes through the wreckage, and the way out closes behind it.
     field.setCount(18);
     this.podTimer = 0;
-    this.spawn([juggernaut(monitor.toughness)], 0);
-    this.barrow('alert', "Oh, that's a big one. Kid... the pods. ALL the pods!");
-    yield* this.wave(squadron(0, monitor.toughness, false, world.rng), [-1.2, 1.2]);
+    this.spawn([crusher(monitor.toughness)], 0);
+    this.barrow('alert', "Oh, that's a big one. It eats anything, kid... so feed it the pods. ALL the pods!");
+    yield* this.wave(squadron(0, monitor.toughness, false, world.rng, 'wreckers'), [-1.2, 1.2]);
     this.podTimer = null;
     yield until(() => world.player.status === 'active' && world.hulks.length === 0);
   }
@@ -340,13 +334,13 @@ export class ThreeBlinks extends StoryMission {
     } else this.mark = null;
   }
 
-  /** Between the player and the big one, so there is always one to shoot. */
+  /** Around the big one, so there is always one to lead it to. */
   private dropPod(): void {
     const { world, field } = this;
     const big = world.aliens.find((a) => a.alive && a.def.big);
     const at = big ?? world.player;
     const a = world.rng.range(0, Math.PI * 2);
-    const d = big ? world.rng.range(130, 260) : world.rng.range(PODS.near, PODS.far);
+    const d = big ? world.rng.range(300, 540) : world.rng.range(PODS.near, PODS.far);
     field.add('fuel', { x: at.x + Math.cos(a) * d, y: at.y + Math.sin(a) * d });
   }
 }

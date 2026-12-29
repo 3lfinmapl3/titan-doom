@@ -15,6 +15,7 @@ import { specialHit } from '../specials';
 import type { Alien, Projectile } from '../types';
 import type { StepContext, System, World } from '../World';
 import { onExpire } from './projectiles';
+import { hookOn } from './wreckers';
 
 /** Extra chain jumps for arc bolts that hit early (i.e. close to the Tempest). */
 const ARC_CLOSE_BONUS = 3;
@@ -115,8 +116,15 @@ export class CollisionSystem implements System {
       const r = p.radius + s.def.radius * 0.8;
       const d2 = dist2(p.x, p.y, s.x, s.y);
       if (d2 < r * r) {
+        if (p.hitIds.includes(s.id)) continue;
         damageShip(world, s, p.damage);
+        if (p.kind === 'saw') {
+          p.hitIds.push(s.id);
+          continue;
+        }
         p.life = 0;
+        const owner = p.kind === 'hook' ? world.aliens.find((a) => a.id === p.ownerId && a.alive) : undefined;
+        if (owner) hookOn(world, owner, s);
         return;
       }
       // Near miss on the player: tracked once per shot for the evasion score.

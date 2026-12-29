@@ -99,10 +99,16 @@ export class OpeningMission extends StoryMission {
     yield wait(1.9);
     this.radio = null;
     yield wait(0.5);
-    yield this.voss('calm', '...I think I got a line.', 'call');
-    yield this.voss('alert', 'Team... is anyone there on the line? Anyone...?', 'call');
+    yield this.voss('panicky', '...I think I got a line, |0.5|I am connected to someone on the team!', 'call');
+    // The signal breaks up in the middle of the word.
+    const said = this.voss('alert', 'This is Commander Voss on the line, pl-', 'call');
+    yield until(() => this.dialogue.spoken || said(0));
+    this.dialogue.cut();
+    this.glitch = true;
+    yield wait(1);
+    this.glitch = false;
     yield wait(PAUSE);
-    yield this.voss('alert', 'Check in, team? Anyone on the line..... please...', 'call');
+    yield this.voss('alert', 'Please come in, I repeat please come in.', 'call');
     yield this.pilot('Falcon reporting on the line, Commander!', 'call', 'alert');
     yield this.voss('alert', 'Falcon...? Good gracious....', 'call');
     yield wait(PAUSE);
@@ -113,7 +119,7 @@ export class OpeningMission extends StoryMission {
       yield wait(0.5);
     }
     yield this.pilot(`Commander Voss... it's me, ${this.pilotName}...`, 'call');
-    yield this.voss('alert', `${this.pilotName}, are you okay?`, 'call');
+    yield this.voss('alert', `${this.pilotName}, what's your status?`, 'call');
     this.calling = false;
   }
 
@@ -132,7 +138,7 @@ export class OpeningMission extends StoryMission {
     yield wait(3.4);
     this.radio = null;
     yield wait(0.4);
-    yield this.pilot('I am okay, Commander... Falcon has taken quite the damage.', 'field', 'alert');
+    yield this.pilot('I am okay, Commander... Falcon has taken quite the damage however.', 'field', 'alert');
   }
 
   private *steerLesson(): Script {
@@ -224,6 +230,11 @@ export class OpeningMission extends StoryMission {
     yield this.voss('grief', `${this.pilotName}....`);
     yield wait(LONG_PAUSE);
     yield this.pilot('Understood.', 'field', 'grief');
+    yield wait(2);
+    yield this.pilot('Lark. Sable. Dace. Corin... All of them... gone?', 'field', 'grief');
+    // Nobody answers.
+    yield wait(3);
+    yield this.pilot("I- I cannot- this can't be....", 'field', 'grief');
     yield wait(PAUSE);
     // Its wreckage gives way to rocks and comets, and hits begin to cost hull.
     field.harm = 1;

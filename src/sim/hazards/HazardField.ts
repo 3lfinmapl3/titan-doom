@@ -30,6 +30,8 @@ export interface Rock {
   /** Seconds it still counts as thrown, and who threw it. */
   thrown: number;
   thrownBy: EntityId | null;
+  /** Thrown by a Slinger: damage it does to the first ship it hits. */
+  punch: number;
   age: number;
   flash: number;
 }
@@ -136,7 +138,7 @@ export class HazardField {
     const hull = rockHull(radius);
     const rock: Rock = {
       id: this.world.newId(), x: 0, y: 0, vx: rng.range(-22, 22), vy: rng.range(-22, 22), radius, angle: rng.range(0, 6.28), spin: rng.range(-0.4, 0.4),
-      look: looks[rng.int(0, looks.length - 1)]!, piece: rng.int(0, PIECES - 1), hull, maxHull: hull, comet: false, thrown: 0, thrownBy: null, age: 0, flash: 0, ...over,
+      look: looks[rng.int(0, looks.length - 1)]!, piece: rng.int(0, PIECES - 1), hull, maxHull: hull, comet: false, thrown: 0, thrownBy: null, punch: 0, age: 0, flash: 0, ...over,
     };
     this.rocks.push(rock);
     return rock;

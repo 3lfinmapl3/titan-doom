@@ -30,6 +30,13 @@ no cut in either place. The debrief shows the mission's numbers, what it paid, a
 | `scenes/LandingScene.ts` | Lays the landing over the mission, on the mission's clock (`mission.landing`) |
 | `scenes/MissionHudScene.ts` | Controls, hints, comms panel, name entry, pause, ending |
 
+## The script file
+
+[SCRIPT.md](../story/SCRIPT.md) shows every line, pause and scene, and the story's author edits it.
+**Before any story change, read it and bring its edits into the game; afterwards, write what is new
+into it.** `tests/script.test.ts` compares its lines with the code, word for word, and fails when
+they differ. In code, `|` in a line is a pause of 1.4 s and `|0.5|` one of half a second.
+
 Everything in `src/story` is engine-free. `tests/storyMission.test.ts` flies the whole
 mission with simulated players.
 
@@ -110,7 +117,7 @@ The first time Act I is finished it pays the Falcon, 300 EXP and the first medal
 
 ## Mission 2: "Three Blinks"
 
-The script with every line is [ACT1_MISSION2.md](../story/ACT1_MISSION2.md).
+Every line and scene is in [SCRIPT.md](../story/SCRIPT.md).
 
 | File | Job |
 |---|---|
@@ -124,8 +131,8 @@ The script with every line is [ACT1_MISSION2.md](../story/ACT1_MISSION2.md).
 | `scenes/HangarStoryScene.ts` | Shows both scripts; `after` in its data means the return |
 | `ui/debrief.ts` | Rewards and the closing line of each mission |
 
-The STORY button opens a picker once the first mission is done. The path is hangar visit, flight
-(`MissionScene` with `index: 1`), hangar again with the bill, then the debrief. Following the light or
+The STORY button opens a picker once the first mission is done. The path is hangar visit, the way
+out (`CutsceneScene` with `index: 1`), flight (`MissionScene`), hangar again with the bill, then the debrief. Following the light or
 turning back both work: only Voss's words change. The first finish pays 300 EXP.
 
 To add a mission: extend `StoryMission`, list it in `MISSIONS`, and give it rewards in

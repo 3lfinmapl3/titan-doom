@@ -83,4 +83,9 @@ export const WITS: Readonly<Partial<Record<AlienBehaviour, Wits>>> = {
   swarmer: { dodge: 0.25 },
   healer: { dodge: 1, wary: true, cover: true },
   stalker: { dodge: 1, wary: true },
+  // The Wreckers live among scrap. The two that work with rocks don't avoid them.
+  ripper: { dodge: 0.6 },
+  hookjaw: { dodge: 0.7 },
+  magpie: { dodge: 1, wary: true },
+  welder: { dodge: 0.8, wary: true },
 };

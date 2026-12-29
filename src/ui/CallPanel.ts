@@ -23,7 +23,12 @@ export interface CallView {
   /** Seconds since this line opened, and the animation clock. */
   age: number;
   clock: number;
+  /** The signal is breaking up. */
+  glitch?: boolean;
 }
+
+/** What letters turn into while the signal breaks up. */
+const NOISE = '#/%=+-_:;|<>';
 
 export class CallPanel {
   /** Centred on its position. */
@@ -33,6 +38,8 @@ export class CallPanel {
   private readonly line: Phaser.GameObjects.Text;
   private readonly sheen: Phaser.GameObjects.Rectangle;
   private readonly side: number;
+  private readonly faceX: number;
+  private readonly lineX: number;
 
   constructor(scene: Phaser.Scene, layout: CommLayout) {
     const { width: w, height: h } = CALL_SIZE[layout];
@@ -45,10 +52,12 @@ export class CallPanel {
     const px = -w / 2 + pad + this.side / 2;
     g.fillGradientStyle(0x16405c, 0x0c2238, 0x081828, 0x081828, 1).fillRect(px - this.side / 2, -this.side / 2, this.side, this.side);
     g.lineStyle(2, EDGE, 0.35).strokeRect(px - this.side / 2, -this.side / 2, this.side, this.side);
+    this.faceX = px;
     this.portrait = new SuitPortrait(scene, this.side);
     this.portrait.root.setPosition(px, 0);
     this.sheen = scene.add.rectangle(px, 0, this.side, 26, EDGE, 0.07);
     const x = px + this.side / 2 + pad * 1.6;
+    this.lineX = x;
     const size = layout === 'call' ? 36 : 30;
     const top = -h / 2 + pad + (layout === 'call' ? 16 : 6);
     this.name = scene.add.text(x, top, '', { fontFamily: FONT, fontSize: `${size * 0.8}px`, color: '#ffffff' });
@@ -61,6 +70,10 @@ export class CallPanel {
     this.portrait.draw(who, mood, v.clock, v.shown < v.text.length);
     // The picture settles as the line opens.
     this.portrait.root.setAlpha(v.age < 0.3 ? 0.35 + 0.65 * Math.abs(Math.sin(v.age * 34)) : 1);
+    const jump = (by: number): number => (v.glitch ? (Math.random() * 2 - 1) * by : 0);
+    this.root.setAlpha(v.glitch ? 0.35 + Math.random() * 0.65 : 1).setScale(1 + jump(0.02), 1 + jump(0.08));
+    this.portrait.root.setPosition(this.faceX + jump(46), jump(8));
+    this.line.setX(this.lineX + jump(30));
     this.sheen.y = ((v.clock * 70) % (this.side - 26)) - this.side / 2 + 13;
     this.name.setText(v.name).setColor(`#${CAST[who].color.toString(16).padStart(6, '0')}`);
     // Wrap the whole line first, so words don't jump rows while it is typed.
@@ -69,7 +82,7 @@ export class CallPanel {
     this.line.setText(rows.map((row) => {
       const part = row.slice(0, Math.max(0, left));
       left -= row.length + 1;
-      return part;
+      return v.glitch ? part.replace(/\S/g, (ch) => (Math.random() < 0.45 ? NOISE[Math.floor(Math.random() * NOISE.length)]! : ch)) : part;
     }).join('\n'));
   }
 }

@@ -44,6 +44,7 @@ import { PlayerControlSystem } from './systems/playerControl';
 import { ProjectileSystem } from './systems/projectiles';
 import { deployPlayer, flyOut, SquadSystem } from './systems/squad';
 import { StatusSystem } from './systems/status';
+import { WreckerSystem } from './systems/wreckers';
 import { WreckageSystem, type Hulk, type Wreck } from './systems/wreckage';
 import { TeamworkSystem } from './systems/teamwork';
 import { WeaponSystem } from './systems/weapons';
@@ -94,7 +95,7 @@ export interface WorldOptions {
 
 const emptyStats = (startTime = 0): BattleStats => ({
   kills: 0, shotsFired: 0, shotsHit: 0, damageTaken: 0, bestMultiKill: 0, revivesUsed: 0, shipsLost: 0,
-  expEarned: 0, techEarned: 0, techSpent: 0, dodges: 0, hitsTaken: 0, medicsEarly: 0, trapKills: 0, startTime,
+  expEarned: 0, techEarned: 0, techSpent: 0, dodges: 0, hitsTaken: 0, supportKills: 0, trapKills: 0, startTime,
 });
 
 const entry = (e: LineupEntry): { def: ShipDef; fleetUid: number | null } =>
@@ -219,6 +220,7 @@ export class World {
       new WeaponSystem(),
       this.specials,
       new ProjectileSystem(),
+      new WreckerSystem(),
       new HazardSystem(),
       new CollisionSystem(),
       new WreckageSystem(),
@@ -448,7 +450,7 @@ export class World {
       maydays: this.squad.emergenciesThisLevel,
       kills: s.kills,
       bestMultiKill: s.bestMultiKill,
-      medicsEarly: s.medicsEarly,
+      supportKills: s.supportKills,
       bossBeaten: outcome === 'cleared' && this.level.boss !== null,
       team: this.team,
     });

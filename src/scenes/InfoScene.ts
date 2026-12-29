@@ -41,7 +41,13 @@ const HOW_TO: [string, string][] = [
     'Alien Tech is rare: bosses and big kills drop it. Upgrades need both, and specials need Tech alone: open them from any ship card in the Store, eight per ship, four in battle.',
     'A wingman who is shot down is back for the next level, or sooner if you pay for the repair before a boss. Pack up to three power-ups before a level and trigger them from the buttons above FIRE. The zoom button (Z on a keyboard) switches to a close view of your ship. The Threat Director adjusts the swarm to how well you fly: the better you are, the harder it pushes.',
   ].join('\n\n')],
-  ['KNOW YOUR ENEMY', [
+  ['THE WRECKERS', [
+    'Raiders in ships welded together from stolen wreckage. Rippers throw a saw that comes back. Slingers hurl rocks: shoot the rock while the magnet still holds it, or put something in between.',
+    'A Hookjaw drags you along on a cable: shoot the cable, or its owner. A Magpie steals power-ups and turrets. Shoot it down and everything is yours again.',
+    'A Welder keeps a beam on a friend. Hits on that friend hardly count, and the beam burns, so take the Welder first. The Crusher shrugs off your guns until its jaws open and pull you in. Shoot into them, or let them swallow a fuel pod.',
+  ].join('\n\n')],
+  ['THE SWARM', [
+    'Older than the Wreckers, and worse. The swarm comes with a boss: when you see it, one is near.',
     'Stingers wind up, then dash through you. Lancer Drones paint a red line before they fire. Splitters burst into Spawnlings. Cloakers are invisible until close.',
     'Juggernauts carry a frontal shield that cracks as they bleed; flank them. Near death they arm, and anything that drifts too close goes with them.',
     'Medic Carriers heal everything nearby. Burning aliens cannot be healed, and an EMP shuts the beams off. Bosses (Mothership, Mother Medic, Hive Queen, Juggernaut Alpha, Leviathan, TITAN) each break a different rule. Learn which.',

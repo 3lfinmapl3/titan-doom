@@ -30,12 +30,12 @@ export class Pyro {
   }
 
   /** A ball of burning gas that swells, cools to smoke and thins out. `age` 0..1; `rise` is how far it climbs. */
-  blast(p: V3, radius: number, age: number, seed: number, rise = 0): void {
+  blast(p: V3, radius: number, age: number, seed: number, rise = 0, thick = false): void {
     if (age <= 0 || age >= 1) return;
     const grow = 1 - (1 - age) ** 3;
     const n = radius > 90 ? 38 : radius > 30 ? 20 : 9;
     // Many flames over each other would burn out to plain white.
-    const density = radius > 90 ? 0.36 : 0.6;
+    const density = thick ? 0.17 : radius > 90 ? 0.36 : 0.6;
     for (let i = 0; i < n; i++) {
       const r = new Rng(seed * 100 + i);
       const out = Math.cbrt(r.next());
@@ -45,7 +45,7 @@ export class Pyro {
       const size = radius * r.range(0.6, 1.15) * (0.45 + grow * 0.8);
       const heat = clamp(age * 1.2 + out * 0.3 - 0.1, 0, 1);
       const at = { x: p.x + Math.cos(a) * flat, y: p.y + Math.sin(a) * flat, z: p.z + up * out * radius * grow * 0.7 + rise * grow * (0.35 + out * 0.65) };
-      this.puff(at, size, r.range(0, TAU) + age * r.range(-0.8, 0.8), blend(FIRE, heat), Math.min(1, (1 - age) * 1.8) * (heat < 0.5 ? density : 0.5), heat < 0.5);
+      this.puff(at, size, r.range(0, TAU) + age * r.range(-0.8, 0.8), blend(FIRE, heat), Math.min(1, (1 - age) * 1.8) * (heat < 0.5 ? density : 0.5), heat < 0.5, false, thick ? 0.5 : 3);
     }
     this.light({ ...p, z: p.z + rise * 0.3 * grow }, radius * 3.4 * grow, 0xff9a40, (1 - age) ** 2 * 0.7);
     this.light(p, radius * 1.5 * grow, 0xfff2c8, Math.max(0, 1 - age * 3));
@@ -69,9 +69,9 @@ export class Pyro {
     }
   }
 
-  /** `below`: under whatever is at the same place. */
-  puff(p: V3, size: number, angle: number, tint: number, alpha: number, glow: boolean, below = false): void {
-    this.stage.billboard(PUFF, p, size, size, { angle, tint, alpha, glow, fade: size * 3, lift: below ? -60 : 0 });
+  /** `below`: under whatever is at the same place. `veil`: how far ahead of the lens it thins out, in sizes. */
+  puff(p: V3, size: number, angle: number, tint: number, alpha: number, glow: boolean, below = false, veil = 3): void {
+    this.stage.billboard(PUFF, p, size, size, { angle, tint, alpha, glow, fade: size * veil, lift: below ? -60 : 0 });
   }
 
   /** What a burning ship leaves behind it. */

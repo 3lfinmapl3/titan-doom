@@ -43,7 +43,8 @@ export function createAlien(
     visibility: def.behaviour === 'stalker' ? 0 : 1,
     burn: 0, burnDps: 0, emp: 0,
     targetId: null, retarget: 0, hunter: false, fleeing: 0, armed: false, age: 0,
-    link: null, owner: null, berserk: 0, hitByPlayer: -99, hitByWing: -99, frozen: 0, toll: 0, tollCast: 0, healed: false,
+    link: null, owner: null, berserk: 0, hitByPlayer: -99, hitByWing: -99, frozen: 0, toll: 0, tollCast: 0,
+    grip: null, cargo: [], ward: 0,
   };
 }
 

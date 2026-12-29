@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { keyed } from '../src/core/ease';
-import { BOOM_AT, CAUGHT_AT, CHASE_AT, ESCAPE_SECONDS, EscapeFilm, HANDOVER, WOUND } from '../src/story/film/EscapeFilm';
+import { EDGE_AT, DIVE_AT, LAUNCH_HANDOVER, LAUNCH_SECONDS, LaunchFilm, OUT_AT, SQUEEZE_AT, WRECK } from '../src/story/film/LaunchFilm';
+import { BOOM_AT, CAUGHT_AT, CHASE_AT, ESCAPE_SECONDS, EscapeFilm, HANDOVER, HIT_AT, SALVO_AT, WOUND } from '../src/story/film/EscapeFilm';
 import { LANDING_SECONDS, LandingFilm, TOUCHDOWN_AT, type Approach } from '../src/story/film/LandingFilm';
 import { FOCAL, along, axes, horizon, project, type Lens } from '../src/story/film/Lens';
 
@@ -106,6 +107,24 @@ describe('the escape', () => {
     expect(Math.sin(ship.heading)).toBeCloseTo(-1, 1);
   });
 
+  it('ends the last hunter with her salvo, in slow motion, in the middle of the picture', () => {
+    const [last] = film.hunters(HIT_AT - 0.02);
+    expect(film.hunters(HIT_AT - 0.02)).toHaveLength(1);
+    expect(film.hunters(HIT_AT + 0.02)).toHaveLength(0);
+    const s = project(film.lens(HIT_AT), film.lastStand, W, H);
+    expect(Math.abs(s.x - W / 2)).toBeLessThan(W * 0.2);
+    expect(Math.abs(s.y - H / 2)).toBeLessThan(H * 0.2);
+    for (const r of film.rockets) {
+      expect(r.from).toBeGreaterThanOrEqual(SALVO_AT);
+      const hit = film.rocketAt(r, HIT_AT);
+      if (r.until <= HIT_AT) expect(Math.hypot(hit.x - last!.x, hit.y - last!.y, hit.z - last!.z)).toBeLessThan(60);
+    }
+    // One second of the film takes more than three on screen there; nowhere before it.
+    expect(film.shownAt(HIT_AT) - film.shownAt(HIT_AT - 0.2)).toBeGreaterThan(0.6);
+    expect(film.clock(BOOM_AT)).toBeCloseTo(BOOM_AT);
+    expect(film.clock(film.seconds)).toBeCloseTo(ESCAPE_SECONDS);
+  });
+
   it('runs slower than life during the tumble, and can say when a story second was', () => {
     expect(film.story(BOOM_AT)).toBe(0);
     expect(film.story(BOOM_AT + 2.9)).toBeLessThan(1.6);
@@ -166,5 +185,50 @@ describe('the landing', () => {
       const ship = film.ship(t);
       for (const c of film.craft(t)) if (c.kind !== 3 && c.kind !== 2) expect(Math.hypot(c.x - ship.x, c.y - ship.y), `${c.kind} at ${t}`).toBeGreaterThan(c.size * 0.5 + 100);
     }
+  });
+});
+
+describe('the way out', () => {
+  const film = new LaunchFilm();
+
+  it('ends on the mission\'s first picture: from straight above, in the middle, at its speed', () => {
+    const lens = film.lens(LAUNCH_SECONDS);
+    const ship = film.ship(LAUNCH_SECONDS);
+    const s = project(lens, ship, W, H);
+    expect(lens.pitch).toBeCloseTo(0, 2);
+    expect(lens.roll).toBeCloseTo(0, 2);
+    expect(Math.abs(s.x - W / 2)).toBeLessThan(2);
+    expect(Math.abs(s.y - H / 2)).toBeLessThan(2);
+    expect(s.scale).toBeCloseTo(LAUNCH_HANDOVER.zoom, 1);
+    expect((film.ship(LAUNCH_SECONDS - 0.2).y - ship.y) / 0.2).toBeCloseTo(LAUNCH_HANDOVER.speed, -1);
+    expect(ship.heading).toBeCloseTo(-Math.PI / 2, 2);
+  });
+
+  it('never jumps, and keeps her in the picture', () => {
+    for (let t = 0; t < LAUNCH_SECONDS; t += 1 / 60) {
+      const [a, b] = [film.lens(t), film.lens(t + 1 / 60)];
+      expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), `${t}`).toBeLessThan(30);
+      const s = project(a, film.ship(t), W, H);
+      expect(Math.abs(s.x - W / 2), `${t}`).toBeLessThan(W * 0.32);
+      expect(Math.abs(s.y - H / 2), `${t}`).toBeLessThan(H * 0.42);
+    }
+  });
+
+  it('flies through the open middle of the wreck, on her edge where it is narrow', () => {
+    for (let t = DIVE_AT; t < OUT_AT; t += 0.05) {
+      const p = film.ship(t);
+      expect(Math.hypot(p.x, p.z - WRECK.middle), `${t}`).toBeLessThan(WRECK.ring * 0.3 - 86 * 0.35);
+      const lens = film.lens(t);
+      expect(lens.z, `${t}`).toBeGreaterThan(40);
+    }
+    const narrow = film.ship(SQUEEZE_AT);
+    expect(Math.abs(narrow.roll)).toBeGreaterThan(1.2);
+    expect(Math.abs(narrow.x)).toBeLessThan(30);
+    expect(film.ship(EDGE_AT).y).toBeCloseTo(film.edge);
+  });
+
+  it('leaves the wreck behind before the mission begins', () => {
+    const lens = film.lens(LAUNCH_SECONDS);
+    expect(project(lens, { x: 0, y: film.exit, z: WRECK.middle }, W, H).y).toBeGreaterThan(H * 1.5);
   });
 });

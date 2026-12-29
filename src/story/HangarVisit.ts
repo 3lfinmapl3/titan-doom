@@ -3,7 +3,7 @@
  * the bill after it. Each is a script that says where the pilot stands, what
  * can be looked at and who speaks; HangarStoryScene shows it. Engine-free.
  *
- * The lines are from docs/story/ACT1_MISSION2.md.
+ * The lines and pauses are written down in docs/story/SCRIPT.md: change both.
  */
 import { BLINKS_SECONDS, blinking, threeBlinks } from './blinks';
 import type { CastId, Mood } from './cast';
@@ -11,14 +11,16 @@ import { Dialogue, type CommLayout } from './Dialogue';
 import { ScriptRunner, until, wait, type Script, type Wait } from './script';
 
 /** Where the pilot stands: in the middle of the hangar, or up close to something. */
-export type Place = 'hall' | 'pads' | 'window' | 'cup' | 'working' | 'bill';
+export type Place = 'hall' | 'pads' | 'window' | 'cup' | 'working' | 'bill' | 'voss' | 'beads' | 'wing';
 /** What glows, and can be walked up to. */
 export type Spot = 'pads' | 'window' | 'cup' | 'ship';
-export type HangarSound = 'visor' | 'tap' | 'cough' | 'blink' | 'paper';
+export type HangarSound = 'visor' | 'tap' | 'cough' | 'blink' | 'paper' | 'step' | 'salute' | 'beads';
 
 const PAUSE = 1.5;
 /** Seconds to walk up to something, and back. */
 const WALK = 0.9;
+/** The commander's stride, seconds between two steps. */
+const STRIDE = 0.78;
 
 export abstract class HangarScript {
   readonly dialogue = new Dialogue();
@@ -41,7 +43,8 @@ export abstract class HangarScript {
   busy = false;
   score: 'hangar' | 'bill' | null = null;
   done = false;
-  onSound: (s: HangarSound) => void = () => undefined;
+  /** `level`: how near it is, 0..1. */
+  onSound: (s: HangarSound, level?: number) => void = () => undefined;
 
   protected chosen: Spot | null = null;
   protected pressed = false;
@@ -82,6 +85,14 @@ export abstract class HangarScript {
 
   protected voss(text: string, mood: Mood = 'stern'): Wait {
     return this.say('voss', mood, text, 'call');
+  }
+
+  /** Slow, heavy steps that come nearer or go away. */
+  protected *steps(from: number, to: number, count: number): Script {
+    for (let i = 0; i < count; i++) {
+      this.onSound('step', from + ((to - from) * i) / (count - 1));
+      yield wait(STRIDE);
+    }
   }
 
   /** Her lamps, by themselves: once, twice, three times. */
@@ -159,17 +170,73 @@ export class HangarVisit extends HangarScript {
     yield this.barrow("The soup is free. Eat. You look like you haven't.");
     yield wait(PAUSE);
     yield this.pilot('...Thanks, Barrow.', 'grief');
-    yield wait(0.8);
-    yield this.voss('Cadet. You are grounded until that ship passes a test flight.');
-    yield this.pilot('Yes, Commander.');
-    yield this.voss('And Cadet... you still owe me a report. About the artifact.');
-    yield this.pilot('I told you everything I know, Commander.');
-    yield this.voss('...Very well.');
     yield wait(1);
-    yield this.barrow("You're the only one who came home, and THAT'S what you get asked?");
+    yield* this.commander();
+    yield this.barrow('The Commander never comes down here. Must think a lot of you, kid.');
+    yield wait(1.2);
     yield this.barrow("Hm. Come on. Let's see if she still remembers how to fly.");
     this.place = 'hall';
     yield wait(WALK);
+  }
+
+  /** Voss, in person. The only one in the station Barrow stands up for. */
+  private *commander(): Script {
+    const { dialogue } = this;
+    this.score = null;
+    yield* this.steps(0.15, 0.4, 3);
+    this.barrow("Don't mention it. Really, don't. I have a reputation to ke-");
+    let near = 0.45;
+    while (!dialogue.spoken && !dialogue.idle) {
+      this.onSound('step', Math.min(0.85, (near += 0.06)));
+      yield until(() => dialogue.spoken || dialogue.idle, STRIDE);
+    }
+    dialogue.cut();
+    this.busy = false;
+    this.onSound('tap');
+    this.place = 'voss';
+    yield* this.steps(0.95, 1, 2);
+    yield wait(1.6);
+    yield this.barrow('Commander.', 'stern');
+    this.onSound('salute');
+    yield wait(0.4);
+    yield this.pilot('Commander.', 'stern');
+    yield wait(2.2);
+    yield this.inPerson('At ease.');
+    yield wait(1);
+    yield this.inPerson('Cadet. You are grounded until that ship passes a test flight.');
+    yield this.pilot('Yes, Commander.');
+    yield this.inPerson('And Cadet... you still owe me a report. About the artifact.');
+    yield this.pilot('I told you everything I know, Commander.');
+    yield this.inPerson('...Very well.');
+    yield wait(2);
+    yield this.pilot('Are we going to ignore the obvious.... Commander...?', 'grief');
+    yield wait(1);
+    yield this.inPerson('....', 'grief');
+    yield wait(PAUSE);
+    yield this.pilot('Lark. Sable. Dace. Corin...', 'grief');
+    yield wait(PAUSE);
+    this.place = 'beads';
+    yield wait(WALK);
+    this.onSound('beads');
+    yield wait(2);
+    yield this.inPerson('They... served us well, Cadet. They will always be on the wall of fame... |and right here.', 'grief');
+    yield wait(3.5);
+    yield this.pilot('Lark would have hated being a bead.', 'grief');
+    yield wait(1.2);
+    yield this.inPerson('...Yes. Loudly.', 'grief');
+    yield wait(2.5);
+    this.place = 'voss';
+    yield wait(WALK + 0.6);
+    yield this.inPerson('Carry on. Both of you.');
+    this.place = 'bill';
+    yield* this.steps(0.9, 0.1, 6);
+    yield wait(0.8);
+    this.score = 'hangar';
+  }
+
+  /** Voss without a radio in between. */
+  private inPerson(text: string, mood: Mood = 'stern'): Wait {
+    return this.say('voss', mood, text);
   }
 
   private *start(): Script {
@@ -208,7 +275,7 @@ export class HangarBill extends HangarScript {
   protected *script(): Script {
     yield wait(1.2);
     this.score = 'bill';
-    this.place = 'bill';
+    this.place = 'wing';
     yield wait(1.6);
     this.onSound('paper');
     this.sheet = true;

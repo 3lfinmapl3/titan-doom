@@ -76,6 +76,8 @@ export interface StoryProgress {
   completed: number;
   /** The opening cutscene has been watched once, so it can be skipped. */
   openingSeen: boolean;
+  /** The flight out to mission 2 has been seen. Added later, so it may be missing. */
+  launchSeen?: boolean;
   /** How story scenes are drawn. */
   look: StoryLook;
 }
@@ -394,7 +396,7 @@ export function repairProfile(raw: unknown): Profile {
   const step = typeof t.step === 'string' && STEP_IDS.includes(t.step) ? t.step : p.fleet.length > 0 ? DONE : FIRST_STEP;
   p.tutorial = { step, squadLesson: t.squadLesson === true, tips: list(t.tips).filter((x): x is string => typeof x === 'string').slice(0, 20) };
   if (isOrders(data.orders)) p.orders = { offer: [...data.orders.offer], pick: data.orders.pick };
-  if (isObject(data.story)) p.story = { completed: int(data.story.completed, 0, MAX_MISSIONS, 0), openingSeen: data.story.openingSeen === true, look: data.story.look === 'pixel' ? 'pixel' : 'painted' };
+  if (isObject(data.story)) p.story = { completed: int(data.story.completed, 0, MAX_MISSIONS, 0), openingSeen: data.story.openingSeen === true, ...(data.story.launchSeen === true && { launchSeen: true }), look: data.story.look === 'pixel' ? 'pixel' : 'painted' };
   return p;
 }
 

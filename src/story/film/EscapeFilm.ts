@@ -2,7 +2,8 @@
  * The opening of ACT I as one unbroken shot. The camera drops out of the dark
  * and skims the Titan's hull towards its head. The hull bursts, the Falcon is
  * thrown out, the pilot catches her, and the camera falls in behind for the
- * chase. Then it climbs until it looks straight down, which is the view the
+ * chase. Her salvo turns round and takes the last hunter apart in slow motion,
+ * right in front of the lens, which goes through the fire. Then it climbs until it looks straight down, which is the view the
  * mission is played in: the mission starts on the film's last frame.
  *
  * Everything is simulated once, in small steps, and then only looked up, so the
@@ -63,6 +64,20 @@ export interface FalconPose extends V3, Attitude {
   age: number;
 }
 
+/** The end of the last hunter, in the film's own seconds: the salvo leaves her, turns round and hits. */
+export const SALVO_AT = 21.1;
+export const HIT_AT = 21.9;
+const ROCKETS = 9;
+/** Slow motion around it, over seconds on screen. */
+const SLOWED: Keys = [[21.25, 1], [21.65, 0.27], [24.7, 0.27], [25.5, 1]];
+
+export interface Rocket {
+  from: number;
+  until: number;
+  side: number;
+  spread: number;
+}
+
 export interface Hunter extends V3, Attitude {
   id: number;
 }
@@ -82,6 +97,10 @@ export interface Burst {
   at: V3;
   radius: number;
   rise: number;
+  /** Carried along to the north, units a second. */
+  drift?: number;
+  /** Burns thick even right in front of the lens. */
+  thick?: boolean;
 }
 
 export interface Chunk extends V3 {
@@ -113,9 +132,18 @@ export class EscapeFilm {
   private readonly frames: Frame[] = [];
   private readonly chunks_: { v: V3; spin: V3; size: number; look: number; from: V3 }[];
   /** When each hunter goes down. */
-  private readonly ends = [18.9, 21.3, 21.9] as const;
+  private readonly ends = [18.9, 20.4, HIT_AT] as const;
+  readonly rockets: readonly Rocket[] = Array.from({ length: ROCKETS }, (_, i) => ({
+    from: SALVO_AT + i * 0.028, until: HIT_AT + (i % 3) * 0.03 - 0.02, side: i % 2 ? 1 : -1, spread: Math.floor(i / 2) / 4,
+  }));
+  /** The film's own second at every hundredth of a second on screen. */
+  private readonly clock_: number[] = [];
 
   constructor() {
+    for (let t = 0, own = 0; own <= ESCAPE_SECONDS; t += STEP) {
+      this.clock_.push(own);
+      own += keyed(t, SLOWED) * STEP;
+    }
     this.simulate();
     const rng = new Rng(21);
     this.towers = Array.from({ length: 96 }, (_, i) => {
@@ -133,6 +161,44 @@ export class EscapeFilm {
     });
     this.bolts = this.aim(rng);
     this.bursts = this.fires(rng);
+  }
+
+  /** How long it takes on screen, with the slow motion around the last hunter. */
+  get seconds(): number {
+    return (this.clock_.length - 1) * STEP;
+  }
+
+  /** The film's own time at a second on screen. Everything else here is asked in the film's own time. */
+  clock(shown: number): number {
+    const x = clamp(shown / STEP, 0, this.clock_.length - 1);
+    const i = Math.min(this.clock_.length - 2, Math.floor(x));
+    return x >= this.clock_.length - 1 ? ESCAPE_SECONDS : lerp(this.clock_[i]!, this.clock_[i + 1]!, x - i);
+  }
+
+  /** When a moment of the film is on screen. */
+  shownAt(own: number): number {
+    const i = this.clock_.findIndex((c) => c >= own);
+    return (i < 0 ? this.clock_.length - 1 : i) * STEP;
+  }
+
+  /** Where the last hunter is hit. */
+  get lastStand(): V3 {
+    return this.hunterAt(2, HIT_AT);
+  }
+
+  /** Rockets leave her sides, swing out and come back over her. */
+  rocketAt(r: Rocket, t: number): V3 {
+    const k = clamp((t - r.from) / (r.until - r.from), 0, 1);
+    const ship = this.at(t, (f) => f.falcon, blendAll);
+    const now = this.at(HIT_AT, (f) => f.falcon, blendAll);
+    const prey = this.hunterAt(2, HIT_AT);
+    const from = { x: r.side * 16, y: 0, z: 0 };
+    const out = { x: r.side * (150 + r.spread * 170), y: -230 - r.spread * 90, z: 30 + r.spread * 70 };
+    const over = { x: r.side * (190 + r.spread * 120), y: 60, z: 150 + r.spread * 110 };
+    const to = { x: prey.x - now.x, y: prey.y - now.y, z: prey.z - now.z };
+    const q = 1 - k;
+    const curve = (key: 'x' | 'y' | 'z'): number => q ** 3 * from[key] + 3 * q * q * k * out[key] + 3 * q * k * k * over[key] + k ** 3 * to[key];
+    return { x: ship.x + curve('x'), y: ship.y + curve('y'), z: ship.z + curve('z') };
   }
 
   /** The state at a moment, between two simulated steps. */
@@ -285,7 +351,12 @@ export class EscapeFilm {
     const back = keyed(t, [[CHASE_AT - 0.4, 1150 + id * 160], [17.2, 170 + id * 45], [20.6, 130 + id * 40]]);
     // They swing in from both sides and past the lens, never through it.
     const side = [-165, 185, 60][id]! * keyed(t, [[16, 2.6], [18, 1]]);
-    return { x: lead.x + side + Math.sin(t * 1.9 + id * 2) * 26, y: now.y + back, z: lead.z + [30, 5, 95][id]! + Math.sin(t * 2.6 + id) * 14 };
+    const p = { x: lead.x + side + Math.sin(t * 1.9 + id * 2) * 26, y: now.y + back, z: lead.z + [30, 5, 95][id]! + Math.sin(t * 2.6 + id) * 14 };
+    if (id < 2) return p;
+    // The last one closes in for the kill, right in front of the lens.
+    const lens = this.at(t, (f) => f.lens, blendAll);
+    const near = { x: lens.x + 62, y: lens.y - Math.sin(lens.pitch) * 270, z: lens.z - Math.cos(lens.pitch) * 270 + 12 };
+    return blendAll(p, near, keyed(t, [[20.5, 0], [HIT_AT - 0.1, 1]]));
   }
 
   private aim(rng: Rng): Bolt[] {
@@ -322,13 +393,14 @@ export class EscapeFilm {
       out.push({ from: BOOM_AT - FAILING + 0.15 + i * 0.19, seconds: 0.9, at: { x: WOUND.x + Math.cos(a) * d, y: WOUND.y + Math.sin(a) * d, z: 10 }, radius: 45 + i * 12, rise: 70 });
     }
     for (const b of this.bolts) if (!b.flak && b.until - b.from < 0.84) out.push({ from: b.until, seconds: 0.7, at: end(b), radius: 34, rise: 30 });
-    this.ends.forEach((t, id) => out.push({ from: t, seconds: 1.5, at: this.hunterAt(id, t), radius: 105, rise: 0 }));
-    // The hull goes off in a chain behind her and takes the last two along.
-    for (let i = 0; i < 9; i++) {
-      const t = 20.6 + i * 0.2;
-      const ship = this.at(t, (f) => f.falcon, blendAll);
-      out.push({ from: t, seconds: 1.7, at: { x: WOUND.x + rng.range(-150, 150), y: ship.y + 420 - i * 20, z: 0 }, radius: 125 + (i % 3) * 30, rise: 190 });
-    }
+    this.ends.forEach((t, id) => {
+      const at = this.hunterAt(id, t);
+      if (id < 2) out.push({ from: t, seconds: 1.5, at, radius: 105, rise: 0 });
+      // Nothing is left of the last one, and the camera goes straight through the fire.
+      else for (const [late, x, z, radius] of [[0, 0, 0, 250], [0.05, -120, 40, 150], [0.09, 130, 20, 160]] as const) {
+        out.push({ from: t + late, seconds: 1.15, at: { x: at.x + x, y: at.y, z: at.z + z }, radius, rise: 60, drift: 420, thick: true });
+      }
+    });
     return out;
   }
 }

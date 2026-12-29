@@ -9,6 +9,7 @@ import { RANK_TIERS } from '../config/ranks';
 import type { ShipId } from '../config/ships';
 import { PIECES } from '../sim/hazards/HazardField';
 import { shieldStrength } from '../sim/combat';
+import { jawsOpen } from '../sim/systems/wreckers';
 import type { Alien } from '../sim/types';
 import { PRACTICE_DRONES, practiceLook } from '../story/practice';
 import { DEVICE_KINDS, ROCK_LOOKS, deviceTexture, rockTexture } from './hazardTextures';
@@ -66,6 +67,15 @@ export const TEX = {
   signalWreck: 'story-signal-wreck',
   juggernautCracked: 'alien-juggernaut-cracked',
   juggernautBare: 'alien-juggernaut-bare',
+  /** The Wreckers, their weapons, and the pictures that came with them (assets/v4). */
+  crusherOpen: 'wrecker-crusher-open',
+  saw: 'wrecker-saw',
+  hook: 'wrecker-hook',
+  vossHangar: 'story-voss-hangar',
+  vossBeads: 'story-voss-beads',
+  barrowWing: 'story-barrow-wing',
+  wreckRib: (i: 1 | 2) => `film-wreck-rib-${i}`,
+  wreckMouth: 'film-wreck-mouth',
   hiveQueen: 'boss-hive-queen',
   leviathan: (part: 'head' | 'body' | 'tail') => `boss-leviathan-${part}`,
   ship: (id: ShipId, tier = 0) => `ship-${id}-${tier}`,
@@ -77,17 +87,24 @@ export const BATTLE_BACKGROUNDS = 4;
 
 const ALIEN_FILE: Partial<Record<AlienId, string>> = { spawn: 'spawnling' };
 
-/** Aliens drawn with v1 boss art instead of an assets/alien_*.png file. */
+/** Everyone who isn't in an assets/alien_*.png file: boss parts, and the Wreckers. */
 const ALIEN_ART: Partial<Record<AlienId, string>> = {
   leviathanHead: TEX.leviathan('head'),
   leviathanBody: TEX.leviathan('body'),
   leviathanTail: TEX.leviathan('tail'),
+  ripper: 'wrecker-ripper',
+  hookjaw: 'wrecker-hookjaw',
+  magpie: 'wrecker-magpie',
+  slinger: 'wrecker-slinger',
+  welder: 'wrecker-welder',
+  crusher: 'wrecker-crusher',
 };
 
 /** Texture for an alien in its current state (damage stages, boss art). */
 export function alienTexture(a: Alien): string {
   if (a.def.look) return a.def.look;
   if (a.def.boss?.id === 'hiveQueen') return TEX.hiveQueen;
+  if (jawsOpen(a)) return TEX.crusherOpen;
   const art = ALIEN_ART[a.def.id];
   if (art) return art;
   if (a.def.shield && a.def.id === 'juggernaut') {
@@ -110,6 +127,7 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   scene.load.image(TEX.commander, 'assets/v2/suit_voss.png');
   preloadV2(scene);
   preloadV3(scene);
+  preloadV4(scene);
   for (let t = 0; t < RANK_TIERS.length; t++) scene.load.image(TEX.medal(t), `assets/v1/medal_${t + 1}.png`);
   scene.load.image(TEX.revive, 'assets/v1/revive.png');
   scene.load.image(TEX.statsPanel, 'assets/v1/stats_panel.png');
@@ -151,6 +169,20 @@ function preloadV3(scene: Phaser.Scene): void {
   for (let i = 0; i < PRACTICE_DRONES; i++) load(practiceLook(i), `practice_${i}.png`);
   load(TEX.gate, 'yard_gate.png');
   load(TEX.signalWreck, 'signal_wreck.png');
+}
+
+/** Made by tools/process-art-v4.ps1, which puts stand-ins in for paintings that aren't there yet. */
+function preloadV4(scene: Phaser.Scene): void {
+  const load = (key: string, file: string): void => void scene.load.image(key, `assets/v4/${file}`);
+  for (const id of ['ripper', 'hookjaw', 'magpie', 'slinger', 'welder', 'crusher'] as const) load(ALIEN_ART[id]!, `wrecker_${id}.png`);
+  load(TEX.crusherOpen, 'wrecker_crusher_open.png');
+  load(TEX.saw, 'wrecker_saw.png');
+  load(TEX.hook, 'wrecker_hook.png');
+  load(TEX.vossHangar, 'voss_hangar.jpg');
+  load(TEX.vossBeads, 'voss_beads.jpg');
+  load(TEX.barrowWing, 'barrow_wing.jpg');
+  for (const i of [1, 2] as const) load(TEX.wreckRib(i), `wreck_rib_${i}.png`);
+  load(TEX.wreckMouth, 'wreck_mouth.png');
 }
 
 /** Ships seen around the station. */

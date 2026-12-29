@@ -13,7 +13,7 @@ const squad = (over: Partial<TeamStats> = {}): TeamStats => ({ ...emptyTeam(3), 
 function report(score: number, over: Partial<LevelReport> = {}): LevelReport {
   return {
     level: 5, outcome: 'cleared', ranked: true, weapon: 'pulse', shotsFired: 100, shotsHit: 90, hullLeft: 0.9, revives: 0, maydays: 0,
-    kills: 100, bestMultiKill: 40, medicsEarly: 30, bossBeaten: true, team: squad(), score, cleanWaves: 60, dodges: 5000,
+    kills: 100, bestMultiKill: 40, supportKills: 30, bossBeaten: true, team: squad(), score, cleanWaves: 60, dodges: 5000,
     parts: { survival: score, accuracy: 0.95, evasion: score, tempo: score, threat: score, composure: score, discipline: 1, teamwork: score },
     ...over,
   };
@@ -39,7 +39,7 @@ describe('rank ladder', () => {
   it('needs the tasks as well as the form, and moves one step at a time', () => {
     const r = newRankRecord();
     fly(r, 5, () => report(0.95));
-    const lazy = () => report(0.95, { cleanWaves: 0, dodges: 0, bossBeaten: false, bestMultiKill: 0, medicsEarly: 0, revives: 1 });
+    const lazy = () => report(0.95, { cleanWaves: 0, dodges: 0, bossBeaten: false, bestMultiKill: 0, supportKills: 0, revives: 1 });
     fly(r, 20, lazy);
     expect(r.index).toBe(0);
     const verdict = judgeLevel(r, report(0.95));
@@ -82,7 +82,7 @@ describe('rank ladder', () => {
     const before = hardnessSteps(r);
     Object.assign(r, { index: 5, review: 0, levels: 0 });
     expect(hardnessSteps(r)).toBe(before);
-    const idle = () => report(0.95, { cleanWaves: 0, dodges: 0, bossBeaten: false, bestMultiKill: 0, medicsEarly: 0 });
+    const idle = () => report(0.95, { cleanWaves: 0, dodges: 0, bossBeaten: false, bestMultiKill: 0, supportKills: 0 });
     fly(r, 12, idle);
     expect(r.index).toBe(6);
   });

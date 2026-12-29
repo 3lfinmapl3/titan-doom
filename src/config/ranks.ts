@@ -108,7 +108,7 @@ const TASKS: Readonly<Record<TaskKind, { target: (tier: number) => number; text:
   dodge: { target: (t) => 250 + t * 150, text: (n) => `DODGE ${n} ENEMY SHOTS AT CLOSE RANGE` },
   sharp: { target: (t) => 3 + Math.floor(t / 2), text: (n) => `CLEAR ${n} LEVEL${s(n)} WITH A GUNNERY SCORE OF 85%` },
   chain: { target: (t) => 2 + t, text: (n) => `CHAIN ${TASK_CHAIN} KILLS IN ${n} DIFFERENT LEVELS` },
-  medics: { target: (t) => 2 + Math.floor(t / 2), text: (n) => `KILL ${n} MEDICS BEFORE THEY HEAL ANYTHING` },
+  medics: { target: (t) => 6 + t * 2, text: (n) => `SHOOT DOWN ${n} WELDERS OR MEDICS` },
   noRevive: { target: (t) => 3 + Math.floor(t / 2), text: (n) => `CLEAR ${n} LEVEL${s(n)} WITHOUT A REVIVE` },
   bossHealthy: { target: (t) => 1 + Math.floor(t / 3), text: (n) => `BEAT ${n} BOSS${n === 1 ? '' : 'ES'} WITH OVER HALF YOUR HULL` },
   noMayday: { target: (t) => 4 + Math.floor(t / 2), text: (n) => `CLEAR ${n} LEVELS WITHOUT A MAYDAY` },

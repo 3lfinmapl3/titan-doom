@@ -9,7 +9,7 @@
 export type CastId = 'pilot' | 'voss' | 'barrow';
 
 /** What the light in a visor shows. */
-export type Mood = 'calm' | 'stern' | 'alert' | 'grief';
+export type Mood = 'calm' | 'stern' | 'alert' | 'panicky' | 'disappointed' | 'grief';
 
 export interface Speaker {
   who: CastId;

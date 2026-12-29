@@ -17,7 +17,7 @@ retries, and finally opens on the station side of the view. A unit test checks
 5000 random views and asserts no portal ever lands inside the view.
 
 ## Roster
-`buildWave(n)` spends a threat budget (`3 + 2.2n`) on unlocked alien types,
-favouring cheaper ones. Every 10th wave adds a Titan with a reduced escort.
+`buildWave(level, budget, rng, mob)` spends a threat budget on unlocked types of one mob,
+favouring cheaper ones: the [Wreckers](WRECKERS.md) on ordinary levels, the swarm on levels with a boss. Every 10th wave adds a Titan with a reduced escort.
 In Milestone 2 the budget comes from the Threat Director instead of the
 formula; the roster builder stays.

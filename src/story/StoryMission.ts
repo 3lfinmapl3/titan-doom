@@ -60,6 +60,8 @@ export abstract class StoryMission {
   radio: RadioNote | null = null;
   /** A call before there is anything to fly: the big call panel is in use. */
   calling = false;
+  /** The signal breaks up: the panel jumps and tears. */
+  glitch = false;
   /** The name screen should be open. */
   naming = false;
   /** The GPS shows the way to the base. */

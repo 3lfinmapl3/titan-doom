@@ -1,6 +1,7 @@
 # ACT I, mission 2: "Three Blinks"
 
-**Built from this draft on 2026-12-29.** Every line can still be changed, cut or rewritten. About
+**This is the first draft, kept for its notes. The lines in the game are in [SCRIPT.md](SCRIPT.md);
+make changes there.** About
 9 minutes: 2 in the hangar, 6 flying, 1 back home.
 
 **Decided:** the friend is **Lark**; Voss recognises the signal and never admits it. Nobody counts

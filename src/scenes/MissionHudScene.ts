@@ -19,7 +19,6 @@ import { RenameOverlay } from '../ui/RenameOverlay';
 import { CommPanel } from '../ui/CommPanel';
 import { BillTicker } from '../ui/BillTicker';
 import { showDebrief } from '../ui/debrief';
-import { LAUNCH_LIGHT } from '../ui/HangarShip';
 import { PlaceMark } from '../ui/PlaceMark';
 import { StoryComm } from '../ui/StoryComm';
 import { StoryHint } from '../ui/StoryHint';
@@ -98,10 +97,6 @@ export class MissionHudScene extends Phaser.Scene {
     });
     this.layout();
 
-    if (session.entry === 'light') {
-      this.cameras.main.setAlpha(1).fadeIn(520, ...LAUNCH_LIGHT);
-      return;
-    }
     if (session.entry === 'seamless') {
       // The controls come up gently over the picture the opening left.
       this.cameras.main.setAlpha(0);
@@ -130,6 +125,7 @@ export class MissionHudScene extends Phaser.Scene {
     this.ticker?.update();
     this.comm.setVisible(!this.naming && !this.over);
     this.comm.setHeld(mission.calling);
+    this.comm.setGlitch(mission.glitch);
     this.comm.update(deltaMs / 1000);
     this.showNote(this.over ? null : mission.radio);
     this.radio.update(deltaMs / 1000);

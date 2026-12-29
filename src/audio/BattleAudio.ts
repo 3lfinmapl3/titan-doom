@@ -41,7 +41,7 @@ export class BattleAudio {
           if (!ship || near(e.x, e.y) <= 0) return;
           if (e.load) sfx.thunderCannon(e.load, ship === world.player);
           else sfx.heroShot(ship.def.weapon.kind, ship === world.player);
-        } else if (near(e.x, e.y) > 0 && (e.kind === 'spore' || e.kind === 'laser')) {
+        } else if (near(e.x, e.y) > 0 && (e.kind === 'spore' || e.kind === 'laser' || e.kind === 'saw' || e.kind === 'hook')) {
           sfx.alienShot(e.kind);
         }
       }),
@@ -55,6 +55,11 @@ export class BattleAudio {
       bus.on('rockHit', (e) => near(e.x, e.y) > 0 && sfx.rockChip()),
       bus.on('rockBroken', (e) => near(e.x, e.y) > 0 && sfx.rockBreak(e.radius)),
       bus.on('turretWoken', (e) => near(e.x, e.y) > 0 && sfx.turretWoken(e.side === 'hero')),
+      bus.on('hooked', (e) => near(e.x, e.y) > 0 && sfx.hooked()),
+      bus.on('cableCut', (e) => near(e.x, e.y) > 0 && sfx.cableCut()),
+      bus.on('looted', (e) => near(e.x, e.y) > 0 && sfx.looted()),
+      bus.on('rockThrown', (e) => near(e.x, e.y) > 0 && sfx.rockThrown()),
+      bus.on('swallowed', (e) => near(e.x, e.y) > 0 && sfx.swallowed()),
       bus.on('alienBerserk', () => sfx.berserk()),
       bus.on('shipHit', (e) => sfx.shipHit(e.id === world.player.id)),
       bus.on('shipDestroyed', () => sfx.shipDestroyed()),

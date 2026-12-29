@@ -40,6 +40,7 @@ const DEPTH = { close: 10, spots: 20, helmet: 40, comm: 60, over: 100 } as const
 
 const PICTURES: Readonly<Record<Exclude<Place, 'hall'>, string>> = {
   pads: TEX.hangarPads, window: TEX.hangarWindow, cup: TEX.hangarCup, working: TEX.barrowWorking, bill: TEX.barrowBill,
+  voss: TEX.vossHangar, beads: TEX.vossBeads, wing: TEX.barrowWing,
 };
 /** A picture is this much bigger than the screen, and moves this far as the player looks around (share of the screen). */
 const COVER = 1.12;
@@ -103,7 +104,7 @@ export class HangarStoryScene extends Phaser.Scene {
     this.ambience = new Ambience();
 
     this.script = after ? new HangarBill(after.obeyed, billRows(after.bill)) : new HangarVisit();
-    this.script.onSound = (s) => this.play(s);
+    this.script.onSound = (s, level) => this.play(s, level);
 
     this.backdrop = new HangarBackdrop(this);
     this.ship = new HangarShip(this, this.backdrop.runway, SHIP_ROOM, 'falcon', 0);
@@ -118,7 +119,7 @@ export class HangarStoryScene extends Phaser.Scene {
 
     const world = [...this.children.list];
     this.helmet = new HelmetView(this, DEPTH.helmet);
-    this.comm = new StoryComm(this, this.script.dialogue, () => callsign(profile.pilot), DEPTH.comm);
+    this.comm = new StoryComm(this, this.script.dialogue, () => callsign(profile.pilot), DEPTH.comm, true);
     this.comm.layout(width, height);
     if (profile.story.completed > INDEX && !after) {
       this.skip = text(this, width - 70, height - 60, 'SKIP  »', 26, COLORS.uiDim).setOrigin(1, 0.5).setPadding(24).setDepth(DEPTH.comm).setInteractive({ useHandCursor: true });
@@ -272,8 +273,9 @@ export class HangarStoryScene extends Phaser.Scene {
     }
   }
 
-  private play(s: HangarSound): void {
-    ({ visor: sfx.visorOn, tap: sfx.tapMetal, cough: sfx.engineCough, blink: sfx.blink, paper: sfx.rockChip })[s]();
+  private play(s: HangarSound, level = 1): void {
+    if (s === 'step') sfx.footstep(level);
+    else ({ visor: sfx.visorOn, tap: sfx.tapMetal, cough: sfx.engineCough, blink: sfx.blink, paper: sfx.rockChip, salute: sfx.salute, beads: sfx.beads })[s]();
   }
 
   // ---------------------------------------------------------------- out
@@ -329,7 +331,7 @@ export class HangarStoryScene extends Phaser.Scene {
     }
     if (passed(COCKPIT.light)) {
       const { store, profile } = this.data_;
-      flyOut(this, () => this.scene.start('mission', { store, profile, index: INDEX, entry: 'light' }), this.glass);
+      flyOut(this, () => this.scene.start('cutscene', { store, profile, index: INDEX }), this.glass);
     }
   }
 

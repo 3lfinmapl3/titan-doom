@@ -152,7 +152,7 @@ const TASK_GAIN: Readonly<Record<TaskKind, (r: LevelReport) => number>> = {
   dodge: (r) => r.dodges,
   sharp: (r) => (r.outcome === 'cleared' && (r.parts.accuracy ?? 0) >= TASK_ACCURACY ? 1 : 0),
   chain: (r) => (r.bestMultiKill >= TASK_CHAIN ? 1 : 0),
-  medics: (r) => r.medicsEarly,
+  medics: (r) => r.supportKills,
   noRevive: (r) => (r.outcome === 'cleared' && r.revives === 0 ? 1 : 0),
   bossHealthy: (r) => (r.bossBeaten && r.hullLeft > 0.5 ? 1 : 0),
   noMayday: (r) => (r.outcome === 'cleared' && r.maydays === 0 ? 1 : 0),

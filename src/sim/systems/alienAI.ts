@@ -21,50 +21,13 @@ import { approach, dist, turnToward } from '../../core/math';
 import { blastHeroes, damageAlien, explode, killAlien } from '../combat';
 import type { Alien, Ship } from '../types';
 import type { StepContext, System, World } from '../World';
+import { canAttack, cooldown, fire, holdRange, steer, type AIContext, type Routine } from './alienMoves';
+import { WRECKER_ROUTINES } from './wreckerAI';
 
-interface AIContext {
-  world: World;
-  dt: number;
-  target: Ship;
-  /** Distance to target. */
-  d: number;
-  /** Angle from alien to target. */
-  toTarget: number;
-}
-
-type Routine = (a: Alien, c: AIContext) => void;
-
-const STEER = 2.6;
 const CATCH_UP_DISTANCE = 1150;
 const MAX_HUNTERS = 4;
 const FLEE_HULL = 0.35;
 const FLEE_CHANCE = 0.4;
-
-function steer(a: Alien, angle: number, speed: number, dt: number, rate = STEER): void {
-  a.vx = approach(a.vx, Math.cos(angle) * speed, rate, dt);
-  a.vy = approach(a.vy, Math.sin(angle) * speed, rate, dt);
-}
-
-/** Approach to `keep` distance, strafe sideways once there. */
-function holdRange(a: Alien, c: AIContext, keep: number, speed: number): void {
-  if (c.d > keep + 60) steer(a, c.toTarget, speed, c.dt);
-  else if (c.d < keep - 80) steer(a, c.toTarget + Math.PI, speed * 0.8, c.dt);
-  else steer(a, c.toTarget + (Math.PI / 2) * (a.id % 2 === 0 ? 1 : -1), speed * 0.45, c.dt);
-}
-
-function fire(c: AIContext, a: Alien, angle: number, kind: 'spore' | 'laser', damage: number, speed: number, radius: number): void {
-  c.world.spawnProjectile({
-    team: 'alien', kind,
-    x: a.x + Math.cos(angle) * a.def.radius, y: a.y + Math.sin(angle) * a.def.radius,
-    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-    life: 2.6, radius, damage, pierceLeft: 0, homing: 0, targetId: null,
-    splash: 0, chain: 0, chainRange: 0, knockback: 0, spin: 0, stagger: 0,
-  });
-  c.world.bus.emit('shotFired', { team: 'alien', kind, x: a.x, y: a.y, angle, shipId: null });
-}
-
-const canAttack = (a: Alien): boolean => a.attackTimer <= 0 && a.stagger <= 0;
-const cooldown = (a: Alien, c: AIContext): number => a.def.attackCooldown * c.world.director.cooldownMultiplier;
 
 /** Heals allies within `radius`. Burning (scorched) aliens can't be healed; EMP stops the beams. */
 function healAround(a: Alien, c: AIContext, perSecond: number, radius: number): void {
@@ -76,7 +39,6 @@ function healAround(a: Alien, c: AIContext, perSecond: number, radius: number): 
     if (o === a || !o.alive || o.phase !== 'active' || o.hull >= o.maxHull || o.burn > 0) continue;
     if (dist(a.x, a.y, o.x, o.y) > radius) continue;
     o.hull = Math.min(o.maxHull, o.hull + perSecond * c.dt);
-    a.healed = true;
     if (pulse) c.world.bus.emit('heal', { fromX: a.x, fromY: a.y, toX: o.x, toY: o.y });
   }
 }
@@ -102,6 +64,8 @@ function followLeader(a: Alien, c: AIContext): void {
 }
 
 const ROUTINES: Record<AlienBehaviour, Routine> = {
+  ...WRECKER_ROUTINES,
+
   // Stinger: closes in, flashes (windup), then dashes through the target.
   dasher: (a, c) => {
     if (a.actionState === 'windup') {
@@ -299,7 +263,7 @@ const ROUTINES: Record<AlienBehaviour, Routine> = {
 };
 
 /** Turn rate (rad/s) per behaviour; tanks turn slowly so you can flank them. */
-const TURN_RATE: Partial<Record<AlienBehaviour, number>> = { tank: 0.9, warlord: 0.8, boss: 1.2, dasher: 6, swarmer: 8, serpent: 2.4 };
+const TURN_RATE: Partial<Record<AlienBehaviour, number>> = { tank: 0.9, warlord: 0.8, boss: 1.2, dasher: 6, swarmer: 8, serpent: 2.4, ripper: 6, crusher: 0.85 };
 
 export class AlienAISystem implements System {
   update(world: World, { dt }: StepContext): void {

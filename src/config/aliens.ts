@@ -7,10 +7,13 @@
 
 export type AlienId =
   | 'stinger' | 'drone' | 'splitter' | 'spawn' | 'juggernaut' | 'cloaker' | 'medic' | 'titan'
-  | 'leviathanHead' | 'leviathanBody' | 'leviathanTail';
+  | 'leviathanHead' | 'leviathanBody' | 'leviathanTail'
+  | 'ripper' | 'hookjaw' | 'magpie' | 'slinger' | 'welder' | 'crusher';
 export type AlienBehaviour =
   | 'dasher' | 'sniper' | 'gunner' | 'swarmer' | 'tank' | 'stalker' | 'healer' | 'boss'
-  | 'mothership' | 'mender' | 'warlord' | 'broodmother' | 'serpent' | 'segment';
+  | 'mothership' | 'mender' | 'warlord' | 'broodmother' | 'serpent' | 'segment'
+  // The Wreckers.
+  | 'ripper' | 'hookjaw' | 'magpie' | 'slinger' | 'welder' | 'crusher';
 
 export interface AlienDef {
   id: AlienId;
@@ -55,6 +58,10 @@ export interface AlienDef {
   techChance: number;
   /** Counts as a big kill for kill cam and Threat Director "threat handling". */
   big?: boolean;
+  /** One of the Wreckers (config/wreckers.ts), who fill the ordinary waves. The rest come with the Titans' bosses. */
+  wrecker?: boolean;
+  /** At most this many in one wave. */
+  most?: number;
   /** Only appears as part of a boss fight, never in regular waves. */
   bossOnly?: boolean;
   /** Set on bosses built by the Boss Forge. */
@@ -124,5 +131,36 @@ export const ALIENS: Readonly<Record<AlienId, AlienDef>> = {
     id: 'leviathanTail', name: 'Leviathan Tail', behaviour: 'segment', color: 0xff3030,
     hull: 220, speed: 190, radius: 30, drawScale: 3.8, mass: 10,
     damage: 22, attackCooldown: 2.2, projectileSpeed: 620, cost: 1.5, unlockLevel: 99, deathBlast: 160, techChance: 0.5, bossOnly: true,
+  },
+  // The Wreckers. Rust, and a sickly green light.
+  ripper: {
+    id: 'ripper', name: 'Ripper', behaviour: 'ripper', color: 0xd9a13c,
+    hull: 42, speed: 215, radius: 18, drawScale: 3.9, mass: 0.7, wrecker: true,
+    damage: 10, attackCooldown: 2.9, cost: 1, unlockLevel: 1, chaser: true, flees: true, techChance: 0.05,
+  },
+  slinger: {
+    id: 'slinger', name: 'Slinger', behaviour: 'slinger', color: 0xc87a3c,
+    hull: 80, speed: 100, radius: 24, drawScale: 3.5, mass: 1.4, wrecker: true,
+    damage: 17, attackCooldown: 3.4, keepDistance: 460, cost: 2, unlockLevel: 1, flees: true, techChance: 0.07,
+  },
+  hookjaw: {
+    id: 'hookjaw', name: 'Hookjaw', behaviour: 'hookjaw', color: 0xb8c04a,
+    hull: 95, speed: 140, radius: 22, drawScale: 3.6, mass: 1.5, wrecker: true, most: 4,
+    damage: 8, attackCooldown: 4.2, keepDistance: 400, cost: 2, unlockLevel: 2, techChance: 0.08,
+  },
+  magpie: {
+    id: 'magpie', name: 'Magpie', behaviour: 'magpie', color: 0xe0d060,
+    hull: 70, speed: 205, radius: 20, drawScale: 3.8, mass: 0.8, wrecker: true, most: 2,
+    damage: 8, attackCooldown: 1.7, keepDistance: 440, projectileSpeed: 560, cost: 2, unlockLevel: 3, techChance: 0.3,
+  },
+  welder: {
+    id: 'welder', name: 'Welder', behaviour: 'welder', color: 0xc8f03c,
+    hull: 170, speed: 85, radius: 27, drawScale: 3.3, mass: 2, wrecker: true, most: 3,
+    damage: 7, attackCooldown: 2.2, keepDistance: 470, cost: 4, unlockLevel: 4, deathBlast: 150, big: true, techChance: 0.2,
+  },
+  crusher: {
+    id: 'crusher', name: 'Crusher', behaviour: 'crusher', color: 0xc8f03c,
+    hull: 430, speed: 62, radius: 42, drawScale: 3.5, mass: 6, wrecker: true, most: 3,
+    damage: 26, attackCooldown: 3.2, cost: 5, unlockLevel: 3, deathBlast: 230, big: true, techChance: 0.25,
   },
 };

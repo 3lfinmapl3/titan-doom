@@ -103,6 +103,14 @@ export class EffectsRenderer {
       bus.on('shotFired', (e) => {
         if (e.load) this.cannonBlast(e.x, e.y, e.angle, e.load === 'shell', e.shipId === world.player.id);
       }),
+      bus.on('hooked', (e) => {
+        this.burst(e.x, e.y, 0xc8f03c, 14, 1);
+        if (e.player) this.shake(180, 0.008);
+      }),
+      bus.on('cableCut', (e) => this.burst(e.x, e.y, 0xffb050, 18, 1.2)),
+      bus.on('looted', (e) => this.ring(e.x, e.y, 80, 20, 0xe0d060, 260)),
+      bus.on('rockThrown', (e) => this.ring(e.x, e.y, 30, 130, 0xc8f03c, 240)),
+      bus.on('swallowed', () => this.shake(320, 0.012)),
       bus.on('strike', (e) => this.strike(e)),
       bus.on('specialUsed', (e) => {
         this.ring(e.x, e.y, 60, 420, e.color, 420);

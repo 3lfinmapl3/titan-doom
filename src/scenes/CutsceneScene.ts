@@ -1,7 +1,8 @@
 /**
- * Plays the opening cutscene in the look the player chose, with its music and
- * sounds. The painted one is a single shot whose last picture is the mission's
- * first one, so playing begins without a cut.
+ * Plays the film before a mission, with its music and sounds: the opening (in
+ * the look the player chose), or the flight out to mission 2. The painted ones
+ * are single shots whose last picture is the mission's first one, so playing
+ * begins without a cut.
  */
 import Phaser from 'phaser';
 import { music } from '../audio/Music';
@@ -9,10 +10,13 @@ import { COLORS } from '../config/display';
 import { ACT_TITLE_SECONDS, ACTS, actTitle } from '../story/acts';
 import { ActTitle } from '../ui/ActTitle';
 import { goTo, text, type MenuData } from '../ui/screen';
-import { escapeReel, pixelReel, type Reel } from './reels';
+import { escapeReel, launchReel, pixelReel, type Reel } from './reels';
+
+/** `index`: the mission it leads to (story/missions.ts). */
+export type CutsceneData = MenuData & { index?: number };
 
 export class CutsceneScene extends Phaser.Scene {
-  private data_!: MenuData;
+  private data_!: CutsceneData;
   private reel!: Reel;
   private t = 0;
   private cue = 0;
@@ -24,21 +28,25 @@ export class CutsceneScene extends Phaser.Scene {
     super('cutscene');
   }
 
-  create(data: MenuData): void {
+  create(data: CutsceneData): void {
+    const { story } = data.profile;
+    const opening = !data.index;
     this.data_ = data;
     this.t = 0;
     this.cue = 0;
     this.over = false;
-    this.lead = ACT_TITLE_SECONDS;
+    this.lead = opening ? ACT_TITLE_SECONDS : 0;
     this.cameras.main.setBackgroundColor('#000000');
     this.input.enabled = true;
     this.build();
-    music.play('void');
-    // Over the darkness the film opens on, so the name melts into the scene.
-    new ActTitle(this, actTitle(ACTS[0]!), 20, () => undefined);
+    if (opening) {
+      music.play('void');
+      // Over the darkness the film opens on, so the name melts into the scene.
+      new ActTitle(this, actTitle(ACTS[0]!), 20, () => undefined);
+    }
 
     // Skippable once it has been seen.
-    if (data.profile.story.openingSeen) {
+    if (opening ? story.openingSeen : story.launchSeen) {
       const { width, height } = this.scale;
       const skip = text(this, width - 60, height - 50, 'SKIP  »', 26, COLORS.uiDim).setOrigin(1, 0.5).setPadding(24).setDepth(10).setInteractive({ useHandCursor: true });
       skip.on('pointerup', () => this.finish(false));
@@ -74,14 +82,16 @@ export class CutsceneScene extends Phaser.Scene {
   private finish(seamless: boolean): void {
     if (this.over) return;
     this.over = true;
-    const { store, profile } = this.data_;
-    profile.story.openingSeen = true;
+    const { store, profile, index = 0 } = this.data_;
+    if (index === 0) profile.story.openingSeen = true;
+    else profile.story.launchSeen = true;
     store.save(profile);
-    this.scene.start('mission', { store, profile, index: 0, entry: seamless ? 'seamless' : 'dark' });
+    this.scene.start('mission', { store, profile, index, entry: seamless ? 'seamless' : 'dark' });
   }
 
   private build(): void {
-    this.reel = this.data_.profile.story.look === 'painted' ? escapeReel(this) : pixelReel(this);
+    if (this.data_.index) this.reel = launchReel(this);
+    else this.reel = this.data_.profile.story.look === 'painted' ? escapeReel(this) : pixelReel(this);
   }
 
   private onResize(): void {

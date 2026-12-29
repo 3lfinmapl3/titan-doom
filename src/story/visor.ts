@@ -19,6 +19,10 @@ const MOODS: Readonly<Record<Mood, MoodLight>> = {
   calm: { lamp: 0.82, spill: 0.5, breath: 0.08, period: 4, shimmer: 0 },
   stern: { lamp: 1, spill: 0.42, breath: 0, period: 1, shimmer: 0 },
   alert: { lamp: 0.95, spill: 0.8, breath: 0, period: 1, shimmer: 0.22 },
+  // Too bright, and never steady.
+  panicky: { lamp: 1, spill: 1, breath: 0.25, period: 0.55, shimmer: 0.4 },
+  // Turned down, with one slow sigh after another.
+  disappointed: { lamp: 0.62, spill: 0.26, breath: 0.28, period: 2.6, shimmer: 0 },
   // Burnt down to embers, and close to going out at the bottom of each breath.
   grief: { lamp: 0.36, spill: 0.2, breath: 0.65, period: 3.4, shimmer: 0 },
 };

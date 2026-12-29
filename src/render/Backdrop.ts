@@ -23,12 +23,23 @@ const STAR_LAYERS = [
   { key: TEX.stars, rate: 0.6, alpha: 0.85 },
 ] as const;
 
+/** What of a camera the sky needs to know. */
+export type SkyView = Pick<Phaser.Cameras.Scene2D.Camera, 'scrollX' | 'scrollY'> & { readonly midPoint: { readonly x: number; readonly y: number } };
+
+/** How a sky's painting lies behind the battle, for films that end on it. */
+export function skyCover(scene: Phaser.Scene, index: number): { width: number; height: number; scale: number; tint: number; rate: number; drift: number } {
+  const { width, height } = scene.textures.getFrame(TEX.battleBg(index));
+  const drift = COMMS_RANGE * PAINTING_RATE;
+  return { width, height, scale: Math.max((scene.scale.width + drift * 2) / width, (scene.scale.height + drift * 2) / height) * (1 + 2 * SPARE), tint: SKY_TINT[index] ?? 0xffffff, rate: PAINTING_RATE, drift };
+}
+
 export class Backdrop {
   private readonly painting: Phaser.GameObjects.Image;
   private readonly stars: { sprite: Phaser.GameObjects.TileSprite; rate: number }[] = [];
   private readonly drift = COMMS_RANGE * PAINTING_RATE;
 
-  constructor(private readonly scene: Phaser.Scene, backgroundIndex: number) {
+  constructor(private readonly scene: Phaser.Scene, private index: number) {
+    const backgroundIndex = index;
     this.painting = scene.add.image(0, 0, TEX.battleBg(backgroundIndex)).setScrollFactor(0).setDepth(DEPTH.background);
     for (const l of STAR_LAYERS) {
       const sprite = scene.add
@@ -44,18 +55,22 @@ export class Backdrop {
 
   /** Swap the painting (a new level gets a new sky). */
   setBackground(index: number): void {
+    this.index = index;
     this.painting.setTexture(TEX.battleBg(index)).setTint(SKY_TINT[index] ?? 0xffffff);
     this.resize(this.scene.scale.width, this.scene.scale.height);
   }
 
   resize(width: number, height: number): void {
     for (const l of this.stars) l.sprite.setPosition(-width * SPARE, -height * SPARE).setSize(width * (1 + 2 * SPARE), height * (1 + 2 * SPARE));
-    const src = this.painting;
-    const cover = Math.max((width + this.drift * 2) / src.width, (height + this.drift * 2) / src.height);
-    src.setScale(cover * (1 + 2 * SPARE));
+    this.painting.setScale(skyCover(this.scene, this.index).scale);
   }
 
-  update(camera: Phaser.Cameras.Scene2D.Camera): void {
+  destroy(): void {
+    this.painting.destroy();
+    this.stars.forEach((s) => s.sprite.destroy());
+  }
+
+  update(camera: SkyView): void {
     const { width, height } = this.scene.scale;
     const cx = camera.midPoint.x;
     const cy = camera.midPoint.y;

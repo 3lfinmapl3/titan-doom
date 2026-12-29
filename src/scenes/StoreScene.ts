@@ -28,7 +28,7 @@ export interface StoreData extends MenuData {
 }
 
 const POWERUP_INFO: Record<PowerUpKind, string> = {
-  armourPiercing: 'Shots ignore Juggernaut shields for 9 s.',
+  armourPiercing: 'Shots go through shields and thick shells for 9 s.',
   explosive: 'Every shot bursts on impact for 8 s.',
   overcharge: '+60% damage and bigger shots for 7 s.',
   ricochet: 'Shots bounce to a second target for 9 s.',

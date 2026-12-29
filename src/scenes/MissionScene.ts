@@ -30,6 +30,7 @@ import type { Score, Shot, StoryMission } from '../story/StoryMission';
 import { ThreeBlinks } from '../story/ThreeBlinks';
 import * as sfx from '../audio/sounds';
 import { HANDOVER } from '../story/film/EscapeFilm';
+import { LAUNCH_HANDOVER } from '../story/film/LaunchFilm';
 import type { MenuData } from '../ui/screen';
 import type { LandingData } from './LandingScene';
 import { FixedStep, unzoomedView } from './FixedStep';
@@ -48,8 +49,8 @@ const CAMERA: Readonly<Record<Shot, { view: number; lean: number }>> = {
   flight: { view: 1.32, lean: 1.7 }, fight: { view: 1.15, lean: 0.4 }, arrival: { view: 0.85, lean: 1 },
 };
 
-/** How the picture opens: on from the film before it, out of the dark, or out of the light of a take-off. */
-export type Entry = 'seamless' | 'dark' | 'light';
+/** How the picture opens: on from the film before it, or out of the dark. */
+export type Entry = 'seamless' | 'dark';
 /** `index`: which mission (story/missions.ts). */
 export type MissionData = MenuData & { index?: number; entry?: Entry };
 
@@ -127,10 +128,8 @@ export class MissionScene extends Phaser.Scene {
     cam.setBackgroundColor('#05060f');
     this.feel = new CameraDirector(cam, world, profile.settings);
     this.feel.view = CAMERA.flight.view;
-    if (index === 0) {
-      this.feel.lift = CALL_LIFT;
-      this.feel.startFrom(HANDOVER.zoom);
-    }
+    if (index === 0) this.feel.lift = CALL_LIFT;
+    this.feel.startFrom(index === 0 ? HANDOVER.zoom : LAUNCH_HANDOVER.zoom);
     this.sound_ = new BattleAudio(world, () => cam.worldView, false);
     this.ambience = new Ambience();
 

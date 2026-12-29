@@ -35,7 +35,7 @@ everything around them looks like an enemy.
 | Character | Role | Status |
 |---|---|---|
 | **The player** | Cadet, Falcon pilot. Named by the player during the first call. | Decided |
-| **Cmdr. Halcyon Voss** | High commander of the station. Stern, tired, carries every loss. Secretly sent the first squad after the Alien Tech. | Decided |
+| **Cmdr. Halcyon Voss** | High commander of the station. Stern, tired, carries every loss, one bead each on the chest armour. Comes to the hangar in person in mission 2. Secretly sent the first squad after the Alien Tech. | Decided |
 | **Zephyr Rook** | The most experienced pilot, and a mentor. Flies beside the player, and faces them at the end. | Decided (ship: Tempest, proposed) |
 | **The lifeform** | Hides aboard the Titan mothership. Came to kill the Titan and destroy the tech. Has lost all its companions. | Decided (name open) |
 | **Onyx Barrow** | Hammer pilot. Big laugh, steady hands, cooks for the squad. | Proposed |
@@ -76,7 +76,8 @@ can be skipped once it has been seen.
 
 ### Dialogue
 
-The spoken text lives in `src/story/OpeningMission.ts`.
+**The current text of every mission is in [story/SCRIPT.md](story/SCRIPT.md).** What follows is the first
+draft of the opening, kept for its notes.
 
 > **COMMS:** Reconnecting... / Connected
 > **VOSS:** ...I think I got a line. / Team... is anyone there on the line? Anyone...? *(pause)*
@@ -128,6 +129,10 @@ few people from start to end before ACT II is built.
 - **Nobody leads the squad** but Voss until the player is appointed in ACT II.
 - **Missions never depend on rank**, nor on which ships or upgrades the player owns.
 - **Story and Endless are the game.** The story replaces the campaign.
+- **Two mobs.** The Wreckers, scavengers in welded ships, are the everyday enemy. The insects belong to
+  the Titans and appear with them, from the search for the Alien Tech onward, and in the opening.
+- **The lost team is Lark, Sable, Dace and Corin.** The pilot names them; Voss never explains, and the
+  player must not grow suspicious this early.
 - **Alien Tech stays the currency** of the Store and Endless. The story doesn't explain it
   before ACT IV.
 - **A ship can be bought once the player has flown it in the story.** Barrow's Hammer unlocks

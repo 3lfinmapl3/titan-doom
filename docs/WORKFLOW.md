@@ -15,7 +15,8 @@
    which slams the blast doors; the new screen opens them.
 
 ```
-Title → Menu ─┬─ Story → Cutscene → Mission + MissionHud → Menu
+Title → Menu ─┬─ Story 1 → Cutscene → Mission + MissionHud → Menu
+              ├─ Story 2 → HangarStory → Cutscene → Mission → HangarStory → Menu
               ├─ LAUNCH → Battle + HUD
               ├─ Fleet ── LAUNCH → Battle + HUD
               ├─ Store ◄──────────────── (from Fleet too)

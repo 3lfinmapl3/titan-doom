@@ -203,7 +203,22 @@ const DEATH: Record<AlienId, Recipe> = {
     audio.tone(t, { type: 'sawtooth', freq: 120, to: 40, dur: 0.4, gain: 0.15 * k, lowpass: 500 });
   },
   leviathanTail: (t, k) => audio.noise(t, { filter: 'lowpass', freq: 1100, to: 150, dur: 0.5, gain: 0.35 * k }),
+  // The Wreckers fall apart: clanging plates, no creature in them.
+  ripper: (t, k) => clatter(t, k, 620, 0.22),
+  slinger: (t, k) => clatter(t, k, 340, 0.36),
+  hookjaw: (t, k) => clatter(t, k, 420, 0.34),
+  magpie: (t, k) => clatter(t, k, 760, 0.28),
+  welder: (t, k) => clatter(t, k, 250, 0.5),
+  crusher: (t, k) => {
+    clatter(t, k, 130, 0.9);
+    audio.tone(t, { type: 'sine', freq: 75, to: 24, dur: 0.9, gain: 0.5 * k });
+  },
 };
+
+function clatter(t: number, k: number, freq: number, dur: number): void {
+  audio.noise(t, { filter: 'lowpass', freq: freq * 5, to: freq, dur, gain: 0.26 * k });
+  [1, 1.41, 2.27].forEach((f, i) => audio.tone(t, { type: 'triangle', freq: freq * f, to: freq * f * 0.82, at: i * dur * 0.16, dur: dur * 0.6, gain: 0.09 * k }));
+}
 
 function bossDeath(t: number, k: number): void {
   audio.tone(t, { type: 'sine', freq: 60, to: 20, dur: 2.2, gain: 0.7 * k });
@@ -216,10 +231,41 @@ export function alienDeath(type: AlienId, boss: boolean, k: number): void {
   else play(`d-${type}`, type === 'spawn' ? 0.05 : 0.07, 0.9, DEATH[type], k);
 }
 
-export const alienShot = (kind: 'spore' | 'laser'): void =>
-  kind === 'laser'
+export const alienShot = (kind: 'spore' | 'laser' | 'saw' | 'hook'): void =>
+  kind === 'saw'
+    ? play('a-saw', 0.14, 0.4, (t) => {
+      audio.tone(t, { type: 'sawtooth', freq: 300, to: 620, dur: 0.34, gain: 0.05, lowpass: 2600 });
+      audio.noise(t, { filter: 'bandpass', freq: 4200, q: 4, dur: 0.3, gain: 0.05 });
+    })
+    : kind === 'hook'
+    ? play('a-hook', 0.14, 0.4, (t) => {
+      audio.noise(t, { filter: 'lowpass', freq: 1500, to: 300, dur: 0.1, gain: 0.24 });
+      audio.noise(t, { filter: 'bandpass', freq: 2600, to: 1500, q: 6, at: 0.05, dur: 0.3, gain: 0.07 });
+    })
+    : kind === 'laser'
     ? play('a-laser', 0.12, 0.25, (t) => audio.tone(t, { type: 'sawtooth', freq: 1100, to: 300, dur: 0.2, gain: 0.06, lowpass: 2500 }))
     : play('a-spore', 0.08, 0.14, (t) => audio.noise(t, { filter: 'bandpass', freq: 500, to: 250, q: 4, dur: 0.12, gain: 0.1 }));
+
+/** The Wreckers' tools at work. */
+export const hooked = (): void =>
+  play('hooked', 0.2, 0.6, (t) => {
+    audio.noise(t, { filter: 'lowpass', freq: 2200, to: 200, dur: 0.14, gain: 0.4 });
+    audio.tone(t, { type: 'triangle', freq: 210, to: 150, dur: 0.5, gain: 0.16 });
+  });
+export const cableCut = (): void =>
+  play('cable', 0.2, 0.5, (t) => {
+    audio.tone(t, { type: 'triangle', freq: 1500, to: 260, dur: 0.28, gain: 0.14 });
+    audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.08, gain: 0.2 });
+  });
+export const looted = (): void =>
+  play('looted', 0.2, 0.4, (t) => [980, 740, 520].forEach((f, i) => audio.tone(t, { type: 'square', freq: f, at: i * 0.07, dur: 0.07, gain: 0.05, lowpass: 2400 })));
+export const rockThrown = (): void =>
+  play('rock-thrown', 0.15, 0.4, (t) => audio.tone(t, { type: 'sine', freq: 90, to: 240, dur: 0.3, gain: 0.28 }));
+export const swallowed = (): void =>
+  play('swallowed', 0.3, 0.9, (t) => {
+    audio.noise(t, { filter: 'lowpass', freq: 500, to: 60, dur: 0.7, gain: 0.6 });
+    audio.tone(t, { type: 'sine', freq: 95, to: 30, dur: 0.7, gain: 0.5 });
+  });
 
 export const alienHit = (shielded: boolean): void =>
   shielded
@@ -458,6 +504,30 @@ export const visorOn = (): void =>
   play('visor', 0.3, 1, (t) => {
     audio.noise(t, { filter: 'bandpass', freq: 3200, q: 5, dur: 0.07, gain: 0.1 });
     audio.tone(t, { type: 'sine', freq: 240, to: 720, dur: 0.5, gain: 0.05, at: 0.12 });
+  });
+
+/** Boots of black steel on the hangar floor. `k`: how near. */
+export const footstep = (k: number): void =>
+  play('step', 0.2, 0.7, (t) => {
+    audio.tone(t, { type: 'sine', freq: 78, to: 40, dur: 0.26, gain: 0.5 * k });
+    audio.noise(t, { filter: 'lowpass', freq: 420 + 900 * k, to: 120, dur: 0.12, gain: 0.3 * k });
+    audio.tone(t, { type: 'triangle', freq: 620, to: 560, at: 0.09, dur: 0.16, gain: 0.02 * k });
+  });
+/** Two fists on two chest plates. */
+export const salute = (): void =>
+  play('salute', 0.3, 0.6, (t) => {
+    for (const at of [0, 0.07]) {
+      audio.tone(t, { type: 'sine', freq: 150, to: 62, at, dur: 0.2, gain: 0.4 });
+      audio.noise(t, { filter: 'bandpass', freq: 900, q: 1.5, at, dur: 0.06, gain: 0.25 });
+    }
+  });
+/** A glove goes along a row of beads: four small clicks. */
+export const beads = (): void =>
+  play('beads', 0.5, 2.2, (t) => {
+    for (let i = 0; i < 4; i++) {
+      audio.tone(t, { type: 'sine', freq: 1650 + i * 45, at: i * 0.46, dur: 0.14, gain: 0.05 });
+      audio.noise(t, { filter: 'bandpass', freq: 3400, q: 6, at: i * 0.46, dur: 0.03, gain: 0.06 });
+    }
   });
 
 /** An old engine that would rather not. */

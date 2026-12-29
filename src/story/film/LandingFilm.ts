@@ -9,8 +9,9 @@
  * like the opening. Engine-free.
  */
 import { keyed, smooth, type Keys } from '../../core/ease';
-import { angleDiff, approach, clamp, lerp } from '../../core/math';
+import { angleDiff, approach, lerp } from '../../core/math';
 import { Rng } from '../../core/rng';
+import { between } from './frames';
 import { FOCAL, type Attitude, type Lens, type V3 } from './Lens';
 
 export const TOUCHDOWN_AT = 17.2;
@@ -145,11 +146,7 @@ export class LandingFilm {
   }
 
   private at<T extends object>(t: number, pick: (f: Frame) => T): T {
-    const x = clamp(t / STEP, 0, this.frames.length - 1);
-    const i = Math.min(this.frames.length - 2, Math.floor(x));
-    const a = pick(this.frames[i]!) as Record<string, number>;
-    const b = pick(this.frames[i + 1]!) as Record<string, number>;
-    return Object.fromEntries(Object.keys(a).map((k) => [k, lerp(a[k]!, b[k]!, x - i)])) as T;
+    return between(this.frames, STEP, t, pick);
   }
 
   private simulate(): void {

@@ -1,7 +1,8 @@
 /**
- * The enemies of the opening mission. They are the campaign's aliens, tuned for
- * a running fight: everything out here is fast enough to stay on the tail of a
- * ship that flies straight home.
+ * The enemies of the story: the Titan's swarm in mission 1, the Wreckers in the
+ * scrapyard. They are the aliens of Endless, tuned for a running fight:
+ * everything out here is fast enough to stay on the tail of a ship that flies
+ * straight home.
  */
 import { ALIENS, type AlienDef } from '../config/aliens';
 import { clamp, lerp } from '../core/math';
@@ -24,14 +25,36 @@ interface Pick {
   /** Shows up from this squadron on, at this toughness or more. */
   from: number;
   toughness: number;
+  most?: number;
 }
 
-const ROSTER: readonly Pick[] = [
+const RIPPER: AlienDef = { ...ALIENS.ripper, ...base, hull: 115, damage: 11, speed: 460, chaser: false };
+const HOOKJAW: AlienDef = { ...ALIENS.hookjaw, ...base, hull: 150, damage: 8, speed: 430 };
+const SLINGER: AlienDef = { ...ALIENS.slinger, ...base, hull: 140, damage: 17, speed: 400, keepDistance: 400 };
+const MAGPIE: AlienDef = { ...ALIENS.magpie, ...base, hull: 130, damage: 8, speed: 450 };
+const WELDER: AlienDef = { ...ALIENS.welder, ...base, hull: 190, damage: 7, speed: 380, big: false };
+
+/** The big one: as fast as it has to be. The pods are the way to end it. */
+export const crusher = (toughness: number): AlienDef => ({
+  ...ALIENS.crusher, ...base, hull: Math.round(lerp(420, 780, toughness)), speed: 215, damage: lerp(10, 22, toughness), radius: 52, attackCooldown: 2.4,
+});
+
+type Mob = 'swarm' | 'wreckers';
+const ROSTER: Readonly<Record<Mob, readonly Pick[]>> = {
+  wreckers: [
+    { def: RIPPER, cost: 1, from: 0, toughness: 0 },
+    { def: SLINGER, cost: 1.5, from: 0, toughness: 0 },
+    { def: HOOKJAW, cost: 1.5, from: 2, toughness: 0 },
+    { def: MAGPIE, cost: 1.5, from: 3, toughness: 0, most: 1 },
+    { def: WELDER, cost: 2, from: 3, toughness: 0.3, most: 1 },
+  ],
+  swarm: [
   { def: STINGER, cost: 1, from: 0, toughness: 0 },
   { def: DRONE, cost: 1.5, from: 0, toughness: 0 },
   { def: SPLITTER, cost: 2, from: 1, toughness: 0.25 },
   { def: CLOAKER, cost: 2, from: 2, toughness: 0.55 },
-];
+  ],
+};
 const MAX_SHIPS = 11;
 
 /** Hull and damage follow the toughness, so a weak pilot isn't stuck and a strong one isn't bored. */
@@ -40,13 +63,13 @@ const tuned = (def: AlienDef, toughness: number): AlienDef => ({
 });
 
 /** Squadron number `n` (from 0) for a pilot of this toughness. `final` is the last stand. */
-export function squadron(n: number, toughness: number, final: boolean, rng: Rng): AlienDef[] {
+export function squadron(n: number, toughness: number, final: boolean, rng: Rng, mob: Mob = 'swarm'): AlienDef[] {
   const t = clamp(toughness, 0, 1);
   let budget = (3 + t * 5 + Math.min(n, 4) * 0.4) * (final ? 1.35 : 1);
-  const pool = ROSTER.filter((p) => n >= p.from && t >= p.toughness);
+  const pool = ROSTER[mob].filter((p) => n >= p.from && t >= p.toughness);
   const out: AlienDef[] = [];
   while (out.length < MAX_SHIPS) {
-    const fits = pool.filter((p) => p.cost <= budget);
+    const fits = pool.filter((p) => p.cost <= budget && out.filter((d) => d.id === p.def.id).length < (p.most ?? MAX_SHIPS));
     if (fits.length === 0) break;
     // One of everything first, so each squadron is a mix.
     const pick = fits.find((p) => !out.some((d) => d.id === p.def.id)) ?? rng.pick(fits);

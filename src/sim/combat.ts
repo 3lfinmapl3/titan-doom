@@ -9,15 +9,19 @@
  * - Big aliens explode on death and the blast hurts nearby aliens only. A blast
  *   can kill more big aliens and chain; it always ends because an alien is
  *   marked dead before its own blast goes off.
+ * - A Crusher's shell turns most of any hit away, except into its open jaws; a
+ *   Welder's beam does the same for whoever it is on.
  * - Kills feed rewards, the Command meter, drops and kill cam cues.
  */
 import { ALIENS } from '../config/aliens';
+import { BEAM, JAWS } from '../config/wreckers';
 import { EXP_PER_KILL_COST } from '../config/levels';
 import { pilotSkill } from '../config/pilots';
 import { DROP_CHANCE, DROP_LIFETIME, POWERUPS, REPAIR_DROP, type PowerUpKind } from '../config/powerups';
 import { COMMAND_MAX, COMMAND_PER_COST } from '../config/squad';
 import { angleDiff, clamp, dist } from '../core/math';
 import { breakUp, scatter } from './systems/wreckage';
+import { jawsOpen } from './systems/wreckers';
 import type { Alien, EntityId, Ship } from './types';
 import type { World } from './World';
 
@@ -40,6 +44,8 @@ export interface HitProps {
   fromY: number;
   /** Explosions, beams and armour-piercing rounds wrap around shields. */
   ignoresShield?: boolean;
+  /** From within: no armour helps (a Crusher that swallowed a pod). */
+  inside?: boolean;
   /** Multiplier on damage dealt to the shield itself (Hammer: 3). */
   shieldBreak?: number;
   burn?: { dps: number; seconds: number } | null;
@@ -66,6 +72,13 @@ export function hitsShield(a: Alien, fromX: number, fromY: number): boolean {
   return Math.abs(angleDiff(a.angle, incoming)) < a.def.shield.halfAngle;
 }
 
+/** What a Crusher's shell lets through. Only its open jaws, or a system failure, leave it bare. */
+function throughShell(a: Alien, hit: HitProps): number {
+  if (a.emp > 0) return 1;
+  if (jawsOpen(a) && Math.abs(angleDiff(a.angle, Math.atan2(hit.fromY - a.y, hit.fromX - a.x))) < JAWS.halfAngle) return JAWS.inside;
+  return hit.ignoresShield ? JAWS.blast : Math.min(1, JAWS.leak * (hit.shieldBreak ?? 1));
+}
+
 export function damageAlien(world: World, a: Alien, hit: HitProps): void {
   if (!a.alive || a.phase !== 'active') return;
 
@@ -81,6 +94,16 @@ export function damageAlien(world: World, a: Alien, hit: HitProps): void {
   // Leviathan's head is armoured while any of its body is left.
   if (a.def.behaviour === 'serpent' && world.aliens.some((o) => o.alive && o.owner === a.id)) {
     damage *= SERPENT_ARMOUR;
+    shielded = true;
+  }
+
+  if (a.def.behaviour === 'crusher' && !hit.inside) {
+    const through = throughShell(a, hit);
+    damage *= through;
+    shielded ||= through < 1;
+  }
+  if (a.ward > 0 && !hit.inside) {
+    damage *= BEAM.leak;
     shielded = true;
   }
 
@@ -124,9 +147,9 @@ export function killAlien(world: World, a: Alien, sourceId: EntityId | null, opt
 
   const seg = world.director.current;
   if (a.def.big && byHero) seg.bigKilledByHeroes++;
-  if (a.def.heal && byHero) {
+  if ((a.def.heal || a.def.behaviour === 'welder') && byHero) {
     seg.medicsKilled++;
-    if (!a.healed) world.stats.medicsEarly++;
+    world.stats.supportKills++;
   }
   if (byHero && world.time - a.hitByPlayer < JOINT_WINDOW && world.time - a.hitByWing < JOINT_WINDOW) world.team.jointKills++;
   if (byPlayer && a.targetId !== null && world.ships.some((s) => s.id === a.targetId && s !== world.player && s.status === 'active')) {
@@ -149,6 +172,7 @@ export function killAlien(world: World, a: Alien, sourceId: EntityId | null, opt
   if (a.def.big) world.bus.emit('hitStop', { ms: isBoss ? 120 : 60 });
 
   spawnDrops(world, a);
+  spill(world, a);
 
   // Multi-part bosses: followers close the gap; killing the head kills the body.
   for (const o of world.aliens) {
@@ -199,6 +223,15 @@ function spawnDrops(world: World, a: Alien): void {
     }
   }
   dropPowerUp(world, kind, a.x + 20, a.y);
+}
+
+/** Everything a Magpie stole is back in space. */
+function spill(world: World, a: Alien): void {
+  a.cargo.splice(0).forEach((kind, i) => {
+    const at = { x: a.x + Math.cos(i * 2.1) * 46, y: a.y + Math.sin(i * 2.1) * 46 };
+    if (kind === 'turret') world.hazards.add('turret', at);
+    else dropPowerUp(world, kind, at.x, at.y);
+  });
 }
 
 function repairDue(world: World, a: Alien): boolean {

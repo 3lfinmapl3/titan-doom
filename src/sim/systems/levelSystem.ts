@@ -133,7 +133,7 @@ export class LevelSystem implements System {
       defs = (TRAINING_WAVES[wave.number - 1] ?? []).map((id) => ALIENS[id]);
       world.trainingHold = world.tutorGuided;
     } else {
-      defs = buildWave(level.number, budget, world.rng).map((id) => scaledDef(ALIENS[id], level.number, rankSteps));
+      defs = buildWave(level.number, budget, world.rng, level.boss ? 'swarm' : 'wreckers').map((id) => scaledDef(ALIENS[id], level.number, rankSteps));
       defs.sort((a, b) => a.id.localeCompare(b.id));
       world.bus.emit('comm', { text: `WAVE ${wave.number} OF ${this.totalWaves(world)} INCOMING`, priority: 'alert' });
     }
@@ -143,7 +143,7 @@ export class LevelSystem implements System {
     const seg = world.director;
     seg.beginSegment(defs.length, budget, world.player.maxHull);
     seg.current.bigAliens = defs.filter((d) => d.big).length;
-    seg.current.medicsPresent = defs.filter((d) => d.heal).length;
+    seg.current.medicsPresent = defs.filter((d) => d.heal || d.behaviour === 'welder').length;
     world.bus.emit('waveStarted', { wave: wave.number, count: defs.length });
   }
 

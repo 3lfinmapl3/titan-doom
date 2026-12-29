@@ -69,7 +69,7 @@ describe('waves', () => {
   it('never puts boss-only aliens in a regular wave', () => {
     const rng = new Rng(3);
     for (let level = 1; level < 120; level += 7) {
-      for (const id of buildWave(level, 60, rng)) expect(['titan', 'leviathanHead', 'leviathanBody', 'leviathanTail']).not.toContain(id);
+      for (const id of buildWave(level, 60, rng, level % 2 ? 'swarm' : 'wreckers')) expect(['titan', 'leviathanHead', 'leviathanBody', 'leviathanTail']).not.toContain(id);
     }
   });
 });

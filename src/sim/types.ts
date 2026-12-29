@@ -73,6 +73,17 @@ export interface Ship extends Body {
   loads: { untilShell: number; last: string };
 }
 
+/** A Wrecker's tool holding on to something: a ship, a rock or a friend. */
+export interface Grip {
+  kind: 'cable' | 'magnet' | 'beam';
+  id: EntityId;
+  /** Seconds until it lets go, throws, or burns again. */
+  left: number;
+  /** Cables: gunfire it still takes, and how much of it is out. */
+  hull: number;
+  length: number;
+}
+
 export type AlienPhase = 'warping' | 'active';
 
 export interface Alien extends Body {
@@ -121,12 +132,15 @@ export interface Alien extends Body {
   /** Bosses: share of hull the latest special has taken so far (see sim/specials.ts). */
   toll: number;
   tollCast: number;
-  /** Medics: has healed something already. */
-  healed: boolean;
+  /** Wreckers: what their tool has hold of, and what they have stolen. */
+  grip: Grip | null;
+  cargo: (PowerUpKind | 'turret')[];
+  /** Seconds a Welder's beam still protects it. */
+  ward: number;
 }
 
 export type Team = 'hero' | 'alien';
-export type ProjectileKind = WeaponKind | 'spore' | 'laser' | 'hellfire' | 'breaker' | 'napalm' | 'bomb' | 'stormOrb' | 'slug' | 'shell' | 'seeker' | 'needle';
+export type ProjectileKind = WeaponKind | 'spore' | 'laser' | 'saw' | 'hook' | 'hellfire' | 'breaker' | 'napalm' | 'bomb' | 'stormOrb' | 'slug' | 'shell' | 'seeker' | 'needle';
 
 export interface Projectile {
   id: EntityId;
@@ -153,7 +167,7 @@ export interface Projectile {
   burn: { dps: number; seconds: number } | null;
   emp: number;
   ignoresShield: boolean;
-  /** Times this projectile may bounce to a new target after a hit. */
+  /** Times this projectile may bounce to a new target after a hit. Saws: 1 until they turn back. */
   bounces: number;
   /** Breaker round: % of max hull per hit (small / big / boss). */
   percent: { small: number; big: number; boss: number } | null;
@@ -306,8 +320,8 @@ export interface BattleStats {
   /** Shots that passed close to the player, and hits taken. */
   dodges: number;
   hitsTaken: number;
-  /** Medics shot down before they healed anything. */
-  medicsEarly: number;
+  /** Medics and Welders shot down: whoever keeps the others alive. */
+  supportKills: number;
   /** Aliens killed by rocks, mines, pods and the rest of the scenery. */
   trapKills: number;
   startTime: number;

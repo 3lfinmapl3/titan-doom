@@ -1,13 +1,16 @@
 /** The films a cutscene can play: the picture at any moment, its length, and the sounds that go with it. */
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { music } from '../audio/Music';
 import * as sfx from '../audio/sounds';
 import { EscapePicture } from '../render/film/EscapePicture';
+import { LaunchPicture } from '../render/film/LaunchPicture';
 import { PixelTexture, pixelsFrom } from '../render/pixelTexture';
 import { TEX } from '../render/textures';
 import * as escape from '../story/film/EscapeFilm';
+import * as launch from '../story/film/LaunchFilm';
 import { BOOM_AT, CHASE_BLAST_AT, CHASE_SECONDS, FAILING, REVEAL_SECONDS, SCENE_HEIGHT, SHOT_EVERY } from '../story/OpeningFilm';
 import { OpeningPainter } from '../story/OpeningPainter';
+import { LAUNCH_LIGHT } from '../ui/HangarShip';
 
 export interface Cue {
   at: number;
@@ -51,14 +54,37 @@ export function escapeReel(scene: Phaser.Scene): Reel {
   const picture = new EscapePicture(scene);
   const { film } = picture;
   return {
-    seconds: escape.ESCAPE_SECONDS,
+    seconds: film.seconds,
     seamless: true,
+    // Written in the film's own time, played when that is on screen.
     cues: inOrder([
+      { at: escape.SALVO_AT, play: () => sfx.heavyShot('hellfire') },
+      { at: escape.SALVO_AT + 0.2, play: () => sfx.killCamWhoosh() },
       ...bang(escape.FAILING),
       { at: escape.CAUGHT_AT, play: () => sfx.shipSurf() },
       { at: escape.CHASE_AT, play: chase },
       ...film.bolts.filter((b) => !b.flak).map((b) => ({ at: b.from, play: () => sfx.alienShot('laser') })),
       ...film.bursts.filter((b) => b.from > escape.CHASE_AT && b.radius > 90).map((b) => ({ at: b.from, play: () => sfx.explosion(b.radius * 1.6) })),
+    ].map((c) => ({ ...c, at: film.shownAt(c.at) }))),
+    show: (t) => picture.show(t),
+    destroy: () => picture.destroy(),
+  };
+}
+
+/** Out of the bay, through the hollow wreck, and into mission 2. */
+export function launchReel(scene: Phaser.Scene): Reel {
+  const picture = new LaunchPicture(scene, TEX.ship('falcon'), Phaser.Display.Color.GetColor(...LAUNCH_LIGHT));
+  return {
+    seconds: launch.LAUNCH_SECONDS,
+    seamless: true,
+    cues: inOrder([
+      { at: 0.05, play: () => sfx.shipZoom() },
+      { at: launch.EDGE_AT - 0.2, play: () => music.play('yard') },
+      { at: launch.EDGE_AT + 0.5, play: () => sfx.flyby() },
+      { at: launch.DIVE_AT - 0.25, play: () => sfx.killCamWhoosh() },
+      ...picture.film.shorts.map((s) => ({ at: s.from + 0.45, play: () => sfx.cableCut() })),
+      { at: launch.SQUEEZE_AT - 0.35, play: () => sfx.flyby() },
+      { at: launch.OUT_AT - 0.1, play: () => sfx.shipSurf() },
     ]),
     show: (t) => picture.show(t),
     destroy: () => picture.destroy(),

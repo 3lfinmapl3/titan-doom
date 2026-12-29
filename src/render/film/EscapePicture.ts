@@ -1,7 +1,7 @@
 /** Draws the opening film (story/film/EscapeFilm.ts): the Titan's hull to the horizon, the blast, the chase. */
 import type Phaser from 'phaser';
 import { clamp } from '../../core/math';
-import { BOOM_AT, EscapeFilm, FAILING, FALCON_SIZE, TITAN_TILE, WOUND, boltAt, type Bolt } from '../../story/film/EscapeFilm';
+import { BOOM_AT, EscapeFilm, FAILING, FALCON_SIZE, HIT_AT, TITAN_TILE, WOUND, boltAt, type Bolt } from '../../story/film/EscapeFilm';
 import { along, axes, horizon, type Lens, type V3 } from '../../story/film/Lens';
 import { rockTexture } from '../hazardTextures';
 import { TEX } from '../textures';
@@ -30,8 +30,10 @@ export class EscapePicture {
     this.pyro = new Pyro(scene, this.stage);
   }
 
-  show(t: number): void {
+  /** `shown`: seconds on screen. */
+  show(shown: number): void {
     const { film, stage } = this;
+    const t = film.clock(shown);
     const lens = film.lens(t);
     const story = film.story(t);
     const after = t - BOOM_AT;
@@ -49,10 +51,11 @@ export class EscapePicture {
     const far = horizon(lens, stage.height);
     stage.flat(TEX.glow, stage.width / 2, far, stage.width * 2.6, stage.height * 0.3, { tint: 0xa8301c, alpha: 0.42, glow: true }, 1e5);
     this.city(lens, after > 0 ? Math.exp(-story * 1.1) : 0);
-    for (const b of film.bursts) this.pyro.blast(b.at, b.radius, (t - b.from) / b.seconds, Math.round(b.from * 100) % 977, b.rise);
+    for (const b of film.bursts) this.pyro.blast({ ...b.at, y: b.at.y - (b.drift ?? 0) * (t - b.from) }, b.radius, (t - b.from) / b.seconds, Math.round(b.from * 100) % 977, b.rise, b.thick);
     if (after > 0) this.eruption(t, story);
     this.hunters(t);
     for (const b of film.bolts) if (t >= b.from && t < b.until) this.bolt(b, t);
+    this.salvo(t);
     this.falcon(t);
     if (after > 0 && after < 0.4) stage.flat('__WHITE', stage.width / 2, stage.height / 2, stage.width, stage.height, { tint: 0xffe9c0, alpha: (1 - after / 0.4) ** 2 * 0.85 }, -1e6);
     const dark = 1 - clamp(t / 3.4, 0, 1);
@@ -127,6 +130,31 @@ export class EscapePicture {
       const { nose } = axes(h);
       this.pyro.light(along(h, nose, -STINGER * 0.35), 60, 0xff3a30, 0.35 + 0.15 * Math.sin(t * 30 + h.id));
     }
+  }
+
+  /** Rockets with their fire behind them, then the hit: a flash, splinters, and fire all around the lens. */
+  private salvo(t: number): void {
+    const { film, stage, pyro } = this;
+    for (const r of film.rockets) {
+      if (t < r.from) continue;
+      for (let i = 1; i < 12; i++) {
+        const then = t - i * 0.022;
+        const age = i / 12 + Math.max(0, t - r.until) * 2;
+        if (then > r.from && then < r.until && age < 1) pyro.trail(film.rocketAt(r, then), 20 + age * 46, age, i < 6, i + r.spread * 40);
+      }
+      if (t >= r.until) continue;
+      const head = film.rocketAt(r, t);
+      stage.streak(TEX.streak, film.rocketAt(r, Math.max(r.from, t - 0.035)), head, 13, { tint: 0xffa040, glow: true });
+      stage.streak(TEX.streak, film.rocketAt(r, Math.max(r.from, t - 0.015)), head, 7, { tint: 0xfff4d8, glow: true });
+      pyro.light(head, 95, 0xff8a30, 0.8);
+    }
+    const s = t - HIT_AT;
+    if (s < 0 || s > 1.4) return;
+    pyro.sparks(film.lastStand, s, 110, 900, 9, 0.8);
+    const { width: w, height: h } = stage;
+    const inside = clamp(s / 0.07, 0, 1) * clamp((0.42 - s) / 0.32, 0, 1);
+    stage.flat('__WHITE', w / 2, h / 2, w, h, { tint: 0xff7a1c, alpha: inside * 0.42, glow: true }, -1e5);
+    stage.flat('__WHITE', w / 2, h / 2, w, h, { tint: 0xfff0cc, alpha: 0.8 * clamp(1 - s / 0.05, 0, 1) }, -1e5);
   }
 
   private bolt(b: Bolt, t: number): void {

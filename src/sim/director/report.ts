@@ -29,7 +29,7 @@ export interface LevelFacts {
   maydays: number;
   kills: number;
   bestMultiKill: number;
-  medicsEarly: number;
+  supportKills: number;
   bossBeaten: boolean;
   team: TeamStats;
 }

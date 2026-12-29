@@ -23,6 +23,12 @@ export interface SimEvents {
   rockBroken: { x: number; y: number; radius: number; look: string; comet: boolean };
   /** An alien killed by its surroundings. */
   trapKill: { x: number; y: number };
+  /** The Wreckers at work: a hook catches a ship, its cable is cut, something is stolen, thrown or swallowed. */
+  hooked: { x: number; y: number; player: boolean };
+  cableCut: { x: number; y: number };
+  looted: { x: number; y: number };
+  rockThrown: { x: number; y: number };
+  swallowed: { x: number; y: number };
   turretWoken: { x: number; y: number; side: Team };
   heal: { fromX: number; fromY: number; toX: number; toY: number };
   shipHit: { id: EntityId; x: number; y: number; damage: number };

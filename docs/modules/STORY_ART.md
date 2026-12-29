@@ -31,6 +31,8 @@ cartoon. `story/visor.ts` shows a mood by light alone:
 | calm | Steady |
 | stern | Full, with hardly any spill on the glass |
 | alert | A quick, fine shimmer |
+| panicky | Too bright, and never steady |
+| disappointed | Turned down, with one slow sigh after another |
 | grief | Burns down to embers, slowly. Speaking barely lifts it. |
 
 Barrow is in the game since mission 2. Painted suits for Rook, Quayle, Ash and Marlow are in
@@ -39,4 +41,5 @@ Barrow is in the game since mission 2. Painted suits for Rook, Quayle, Ash and M
 ## The hangar, seen from inside a helmet
 
 `ui/HelmetView.ts` puts a painted helmet rim around `HangarStoryScene`. The views (pads, cup, window,
-Barrow at work, Barrow with the bill) are in `public/assets/v3`, cut by `tools/process-art-v3.ps1`.
+Barrow at work, Barrow with the bill) are in `public/assets/v3`, cut by `tools/process-art-v3.ps1`. Voss in the hangar, the beads and
+Barrow on the wing are in `public/assets/v4`, from `tools/process-art-v4.ps1`.

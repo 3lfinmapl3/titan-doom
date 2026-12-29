@@ -120,8 +120,9 @@ export class HazardSystem implements System {
       field.bumps++;
       if (!r.comet) Object.assign(r, { thrown: 1.2, thrownBy: s.id });
     }
-    const damage = r.comet ? COMET.shipDamage : KNOCK.ship * clamp(hit / 260, 0.6, 2);
+    const damage = r.comet ? COMET.shipDamage : r.punch > 0 && r.thrown > 0 ? r.punch : KNOCK.ship * clamp(hit / 260, 0.6, 2);
     this.hurtShip(world, field, s, isPlayer ? damage : damage * KNOCK.wingman);
+    r.punch = 0;
     if (r.comet) this.shatter(world, field, r, null, r.vx, r.vy);
   }
 

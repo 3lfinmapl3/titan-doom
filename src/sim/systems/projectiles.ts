@@ -2,7 +2,8 @@
  * Moves projectiles, steers homing shots, runs storm-orb zaps and resolves
  * "on expire" effects (napalm pools, carpet bombs, storm-orb detonation).
  */
-import { turnToward } from '../../core/math';
+import { SAW } from '../../config/wreckers';
+import { approach, turnToward } from '../../core/math';
 import { damageAlien, explode } from '../combat';
 import { findAlien, nearestAlien } from '../queries';
 import type { Projectile } from '../types';
@@ -27,6 +28,7 @@ export class ProjectileSystem implements System {
         p.radius += 36 * dt;
       }
       if (p.kind === 'stormOrb') this.zap(world, p, dt);
+      if (p.kind === 'saw') this.comeBack(world, p, dt);
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -46,6 +48,22 @@ export class ProjectileSystem implements System {
     const heading = turnToward(Math.atan2(p.vy, p.vx), Math.atan2(t.y - p.y, t.x - p.x), p.homing * dt);
     p.vx = Math.cos(heading) * speed;
     p.vy = Math.sin(heading) * speed;
+  }
+
+  /** A Ripper's saw flies out, turns, and is caught again. Without anyone to catch it, it just flies on. */
+  private comeBack(world: World, p: Projectile, dt: number): void {
+    if (p.maxLife - p.life < SAW.out) return;
+    const owner = world.aliens.find((a) => a.id === p.ownerId && a.alive);
+    if (!owner) return;
+    if (p.bounces > 0) {
+      p.bounces = 0;
+      // The way back cuts just as well.
+      p.hitIds.length = 0;
+    }
+    const d = Math.max(1, Math.hypot(owner.x - p.x, owner.y - p.y));
+    p.vx = approach(p.vx, ((owner.x - p.x) / d) * SAW.back, 3.4, dt);
+    p.vy = approach(p.vy, ((owner.y - p.y) / d) * SAW.back, 3.4, dt);
+    if (d < owner.def.radius + p.radius) p.life = 0;
   }
 
   private zap(world: World, p: Projectile, dt: number): void {
