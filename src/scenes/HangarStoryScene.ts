@@ -2,7 +2,8 @@
  * The hangar as a place in the story, seen through the pilot's own visor: look
  * around by tilting the phone, tap what glows to walk up to it. Shows the visit
  * before mission 2 and the bill after it (story/HangarVisit.ts), and the
- * take-off from the cockpit in between.
+ * take-off from the cockpit in between. The very last picture is what Barrow's
+ * ship monitor sees, when everyone is gone.
  */
 import Phaser from 'phaser';
 import { Ambience } from '../audio/Ambience';
@@ -18,17 +19,18 @@ import { HangarBill, HangarVisit, type HangarScript, type HangarSound, type Plac
 import { BillSheet, billRows } from '../ui/BillSheet';
 import { showDebrief } from '../ui/debrief';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
+import { HangarLife } from '../ui/HangarLife';
 import { flyOut, HangarShip } from '../ui/HangarShip';
 import { HelmetView } from '../ui/HelmetView';
 import { MetalButton } from '../ui/MetalButton';
 import { goTo, text, type MenuData } from '../ui/screen';
+import { ShipMonitor } from '../ui/ShipMonitor';
 import { StoryComm } from '../ui/StoryComm';
 
 /** What comes with the bill. */
 export interface AfterFlight {
   world: World;
   bill: Bill;
-  obeyed: boolean;
   paid: { exp: number } | null;
 }
 export type HangarStoryData = MenuData & { after?: AfterFlight };
@@ -39,13 +41,15 @@ const SHIP_ROOM = 820;
 const DEPTH = { close: 10, spots: 20, helmet: 40, comm: 60, over: 100 } as const;
 
 const PICTURES: Readonly<Record<Exclude<Place, 'hall'>, string>> = {
-  pads: TEX.hangarPads, window: TEX.hangarWindow, cup: TEX.hangarCup, working: TEX.barrowWorking, bill: TEX.barrowBill,
-  voss: TEX.vossHangar, beads: TEX.vossBeads, wing: TEX.barrowWing,
+  pads: TEX.hangarPads, window: TEX.hangarWindow, cup: TEX.hangarCup, working: TEX.barrowWorking, drill: TEX.barrowDrill, standing: TEX.barrowStanding,
+  bill: TEX.barrowBill, wing: TEX.barrowWing,
 };
 /** A picture is this much bigger than the screen, and moves this far as the player looks around (share of the screen). */
 const COVER = 1.12;
 const LOOK = 0.05;
 const WALK_MS = 700;
+/** Pictures taken from the same spot: the view hardly steps between them. */
+const AT_THE_SHIP: readonly (Place | null)[] = ['working', 'drill', 'standing', 'bill'];
 /** The light outside, as a share of the window's picture. */
 const STAR = { x: 0.64, y: 0.42 } as const;
 /** Where things are in the hangar, as shares of the screen. */
@@ -61,7 +65,11 @@ export class HangarStoryScene extends Phaser.Scene {
   private data_!: HangarStoryData;
   private script!: HangarScript;
   private backdrop!: HangarBackdrop;
+  /** As she stands there now, and as she was before Barrow was done with her. */
   private ship!: HangarShip;
+  private battered: HangarShip | null = null;
+  private life!: HangarLife;
+  private monitor!: ShipMonitor;
   private helmet!: HelmetView;
   private comm!: StoryComm;
   private ambience!: Ambience;
@@ -75,7 +83,8 @@ export class HangarStoryScene extends Phaser.Scene {
   private button: MetalButton | null = null;
   private sheet: BillSheet | null = null;
   private skip: Phaser.GameObjects.Text | null = null;
-  private tapIn = 0;
+  private workIn = 0;
+  private woken = false;
   private idle = 0;
   /** Seconds since the take-off began, or null. */
   private leaving: number | null = null;
@@ -89,6 +98,7 @@ export class HangarStoryScene extends Phaser.Scene {
 
   preload(): void {
     loadShipModel(this, 'falcon', 0);
+    loadShipModel(this, 'falcon', 'damaged');
   }
 
   create(data: HangarStoryData): void {
@@ -98,26 +108,34 @@ export class HangarStoryScene extends Phaser.Scene {
     this.input.enabled = true;
     this.closeUps.clear();
     this.spots.clear();
-    Object.assign(this, { place: null, button: null, sheet: null, skip: null, leaving: null, over: false, tapIn: 0.5, idle: after ? 0 : 0.02, streaks: [] });
+    Object.assign(this, { place: null, button: null, sheet: null, skip: null, leaving: null, over: false, woken: false, battered: null, workIn: 0.5, idle: after ? 0 : 0.02, streaks: [] });
     this.cameras.main.setBackgroundColor('#000000');
     music.play(null);
     this.ambience = new Ambience();
 
-    this.script = after ? new HangarBill(after.obeyed, billRows(after.bill)) : new HangarVisit();
-    this.script.onSound = (s, level) => this.play(s, level);
+    this.script = after ? new HangarBill(callsign(profile.pilot), billRows(after.bill)) : new HangarVisit(callsign(profile.pilot));
+    this.script.onSound = (s) => this.play(s);
 
     this.backdrop = new HangarBackdrop(this);
     this.ship = new HangarShip(this, this.backdrop.runway, SHIP_ROOM, 'falcon', 0);
+    if (!after) {
+      this.battered = new HangarShip(this, this.backdrop.runway, SHIP_ROOM, 'falcon', 'damaged');
+      this.ship.show(false);
+    }
     this.dim = this.add.rectangle(0, 0, width, height, 0x01020a).setOrigin(0).setAlpha(0).setDepth(DEPTH.close - 1);
     // Her lamps shine on when the hangar's lights go down.
+    this.ship.lampsAt(DEPTH.close - 0.5);
+    this.battered?.lampsAt(DEPTH.close - 0.5);
     for (const [place, key] of Object.entries(PICTURES)) {
       const img = this.add.image(width / 2, height / 2, key).setDepth(DEPTH.close).setAlpha(0);
       this.closeUps.set(place as Place, { img, scale: Math.max((width * COVER) / img.width, (height * COVER) / img.height) });
     }
-    this.star = this.add.image(0, 0, TEX.glow).setBlendMode(Phaser.BlendModes.ADD).setTint(0xd8ecff).setDepth(DEPTH.close + 1).setAlpha(0);
+    this.star = this.add.image(0, 0, TEX.glow).setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc040).setDepth(DEPTH.close + 1).setAlpha(0);
+    this.life = new HangarLife(this, DEPTH.close + 1);
     for (const spot of Object.keys(SPOTS) as Spot[]) this.spots.set(spot, this.addSpot(spot));
 
     const world = [...this.children.list];
+    this.monitor = new ShipMonitor(this, DEPTH.helmet - 1);
     this.helmet = new HelmetView(this, DEPTH.helmet);
     this.comm = new StoryComm(this, this.script.dialogue, () => callsign(profile.pilot), DEPTH.comm, true);
     this.comm.layout(width, height);
@@ -144,8 +162,16 @@ export class HangarStoryScene extends Phaser.Scene {
 
   override update(time: number, deltaMs: number): void {
     const dt = Math.min(0.1, deltaMs / 1000);
-    const { script, backdrop, ship } = this;
+    const { script, backdrop, monitor } = this;
+    if (script.fixed && this.battered) {
+      this.battered.show(false);
+      this.battered = null;
+      this.ship.show(true);
+    }
+    const ship = this.battered ?? this.ship;
     if (this.leaving === null && !this.over) script.update(dt);
+    monitor.update(dt, script.monitor && script.place !== null);
+    backdrop.pan = script.monitor ? monitor.pan : null;
     backdrop.update(time, dt);
     const { view } = backdrop;
     this.idle += (Math.max(script.engines * 0.45, this.data_.after ? 0 : 0.02) - this.idle) * Math.min(1, dt * 9);
@@ -154,6 +180,8 @@ export class HangarStoryScene extends Phaser.Scene {
     ship.update(time, Math.min(0.05, dt), view);
     this.helmet.update(view.x, view.y);
     this.moveCloseUps(view.x, view.y);
+    const shown = script.place && script.place !== 'hall' ? this.closeUps.get(script.place)!.img : null;
+    this.life.update(dt, script.place, this.leaving === null ? shown : null, script.work > 0);
     this.comm.update(dt);
     this.ambience.update(script.score === null, false);
     if (this.leaving !== null) {
@@ -166,10 +194,7 @@ export class HangarStoryScene extends Phaser.Scene {
     this.showSpots(time / 1000);
     this.showButton();
     this.showSheet();
-    if (script.busy && (this.tapIn -= dt) <= 0) {
-      this.tapIn = Math.random() < 0.65 ? 0.22 + Math.random() * 0.2 : 1.2 + Math.random() * 1.8;
-      sfx.tapMetal();
-    }
+    this.workOn(script, dt);
     if (script.done) {
       if (this.data_.after) this.debrief(this.data_.after);
       else this.takeOff();
@@ -184,6 +209,23 @@ export class HangarStoryScene extends Phaser.Scene {
     return 'handled';
   }
 
+  /** Hammer, drill and torch, in no order. Up close it is mostly the drill. */
+  private workOn(script: HangarScript, dt: number): void {
+    if (script.work === 0 || (this.workIn -= dt) > 0) return;
+    const near = script.place === 'working';
+    const pick = Math.random();
+    if (pick < (near ? 0.45 : 0.25)) {
+      sfx.drill(script.work);
+      this.workIn = 1.1 + Math.random() * (near ? 0.7 : 1.6);
+    } else if (pick < 0.65) {
+      sfx.weld(script.work);
+      this.workIn = 0.9 + Math.random();
+    } else {
+      sfx.tapMetal(script.work);
+      this.workIn = Math.random() < 0.65 ? 0.22 + Math.random() * 0.2 : 1 + Math.random() * 1.4;
+    }
+  }
+
   // ---------------------------------------------------------------- looking around
 
   /** Up to something, back into the hall, or into the dark. */
@@ -195,15 +237,16 @@ export class HangarStoryScene extends Phaser.Scene {
       return;
     }
     if (from === null) {
-      if (this.data_.after) this.helmet.fade(0, 1600);
+      if (this.data_.after || this.woken) this.helmet.fade(0, 1600, !this.script.monitor);
       else this.helmet.wake();
+      this.woken = true;
     }
     this.dim.setAlpha(1 - this.script.lights);
     for (const [place, { img }] of this.closeUps) {
       const on = place === to;
       if (!on && img.alpha === 0) continue;
       this.tweens.killTweensOf(img);
-      const step = { k: on ? 0.86 : 1 };
+      const step = { k: !on ? 1 : AT_THE_SHIP.includes(from) && AT_THE_SHIP.includes(to) ? 0.97 : 0.86 };
       img.setData('step', step);
       if (on) this.tweens.add({ targets: step, k: 1, duration: WALK_MS * 1.5, ease: 'Cubic.easeOut' });
       this.tweens.add({ targets: img, alpha: on ? 1 : 0, duration: from === null ? 0 : WALK_MS, ease: 'Sine.easeInOut' });
@@ -273,9 +316,9 @@ export class HangarStoryScene extends Phaser.Scene {
     }
   }
 
-  private play(s: HangarSound, level = 1): void {
-    if (s === 'step') sfx.footstep(level);
-    else ({ visor: sfx.visorOn, tap: sfx.tapMetal, cough: sfx.engineCough, blink: sfx.blink, paper: sfx.rockChip, salute: sfx.salute, beads: sfx.beads })[s]();
+  private play(s: HangarSound): void {
+    ({ visor: sfx.visorOn, cough: sfx.engineCough, blink: sfx.blink, paper: sfx.paper, thud: sfx.thud })[s]();
+    if (s === 'thud') this.cameras.main.shake(260, 0.005);
   }
 
   // ---------------------------------------------------------------- out
@@ -290,7 +333,7 @@ export class HangarStoryScene extends Phaser.Scene {
     this.spots.forEach((s) => s.setVisible(false));
     this.helmet.fade(1, 420);
     this.time.delayedCall(460, () => {
-      this.ship.hide();
+      (this.battered ?? this.ship).show(false);
       this.closeUps.forEach(({ img }) => img.setAlpha(0));
       this.helmet.fade(0, 420);
     });

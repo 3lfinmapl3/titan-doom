@@ -5,7 +5,7 @@
  */
 import Phaser from 'phaser';
 import { FONT } from '../config/display';
-import { CAST, type Speaker } from '../story/cast';
+import { CAST, silent, type Speaker } from '../story/cast';
 import type { CommLayout } from '../story/Dialogue';
 import { SuitPortrait } from './SuitPortrait';
 
@@ -40,6 +40,7 @@ export class CallPanel {
   private readonly side: number;
   private readonly faceX: number;
   private readonly lineX: number;
+  private slanted = false;
 
   constructor(scene: Phaser.Scene, layout: CommLayout) {
     const { width: w, height: h } = CALL_SIZE[layout];
@@ -67,7 +68,12 @@ export class CallPanel {
 
   draw(v: CallView): void {
     const { who, mood } = v.speaker;
-    this.portrait.draw(who, mood, v.clock, v.shown < v.text.length);
+    const thought = silent(mood);
+    this.portrait.draw(who, mood, v.clock, !thought && v.shown < v.text.length, v.age);
+    if (this.slanted !== thought) {
+      this.slanted = thought;
+      this.line.setFontStyle(thought ? 'italic' : '').setColor(thought ? '#a9d4e2' : '#e6faff');
+    }
     // The picture settles as the line opens.
     this.portrait.root.setAlpha(v.age < 0.3 ? 0.35 + 0.65 * Math.abs(Math.sin(v.age * 34)) : 1);
     const jump = (by: number): number => (v.glitch ? (Math.random() * 2 - 1) * by : 0);

@@ -1,5 +1,6 @@
-/** The debrief after a story mission, on the same console as after any level. */
+/** The debrief after a story mission, won or lost, on the same console as after any level. */
 import type Phaser from 'phaser';
+import { launch } from '../audio/sounds';
 import { COLORS } from '../config/display';
 import type { Profile } from '../platform/profile';
 import { TEX } from '../render/textures';
@@ -10,9 +11,16 @@ import { ConsoleDisplay } from './ConsoleDisplay';
 import { fillResults, type Row } from './LevelResults';
 
 /** What a mission gives besides EXP, and the picture that stands for it. */
-const GIFTS: readonly { rows: Row[]; picture: string; head: string }[] = [
+const GIFTS: readonly { rows: Row[]; picture: string; head: string; profile?: readonly (readonly [string, string])[] }[] = [
   { rows: [['SHIP', 'FALCON', COLORS.comm], ['MEDAL', 'THE ESCAPE', COLORS.comm]], picture: TEX.medal(0), head: 'FIRST MEDAL' },
-  { rows: [['CREW', 'ONYX BARROW', COLORS.comm]], picture: TEX.portrait('barrow'), head: 'NEW FRIEND' },
+  { rows: [['CREW', 'ONYX BARROW', COLORS.comm]], picture: TEX.portrait('barrow'), head: 'NEW FRIEND', profile: [
+    ['NAME', 'ONYX BARROW'],
+    ['POST', 'CHIEF MECHANIC. EVERY SHIP OF THE SQUAD GOES THROUGH THESE HANDS.'],
+    ['SHIP', 'THE HAMMER (HALF OF HER IS IN YOUR WING)'],
+    ['LEVEL', '42'],
+    ['EXPERIENCE', '1,306 SHIPS REPAIRED. 9 MISSIONS FLOWN.'],
+    ['KNOWN FOR', 'SOUP. LONG BILLS.'],
+  ] },
 ];
 
 /** `paid` is null when it has been flown before. */
@@ -23,7 +31,7 @@ export function showDebrief(scene: Phaser.Scene, depth: number, o: { world: Worl
   const screen = new ConsoleDisplay(scene, depth);
   fillResults(scene, screen, o.world, o.profile, {
     title: `ACT ${ACTS[0]!.number}  ·  ${mission.name}`, good: true, stars: null,
-    story: { rewards, medal: gift.picture, head: gift.head, line: mission.line },
+    story: { rewards, medal: gift.picture, head: gift.head, line: mission.line, profile: gift.profile },
     buttons: [{
       label: 'CONTINUE', accent: 0xffc21a, primary: true,
       onClick: () => {
@@ -33,4 +41,21 @@ export function showDebrief(scene: Phaser.Scene, depth: number, o: { world: Worl
     }],
   });
   screen.boot();
+}
+
+/** The figures of a flight that was called off. Returns what switches the screen on. */
+export function showDefeat(scene: Phaser.Scene, depth: number, o: { world: World; profile: Profile; onRetry: () => void; onLeave: () => void }): () => void {
+  const screen = new ConsoleDisplay(scene, depth, 0xd6483f);
+  fillResults(scene, screen, o.world, o.profile, {
+    title: 'MISSION FAILED', good: false, stars: null,
+    story: {
+      rewards: [['STARTS WITH', "BARROW'S MACHINES", COLORS.comm], ['THE BILL', 'STILL OPEN', COLORS.warn]],
+      medal: TEX.portrait('barrow'), head: 'ONCE MORE', line: 'The rings and the practice are done. Only the machines are left.',
+    },
+    buttons: [
+      { label: 'HANGAR', accent: 0x44556a, onClick: o.onLeave },
+      { label: 'RETRY', accent: 0xffc21a, primary: true, sound: launch, onClick: o.onRetry },
+    ],
+  });
+  return () => screen.boot();
 }

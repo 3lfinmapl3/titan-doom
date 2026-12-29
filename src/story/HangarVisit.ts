@@ -7,20 +7,18 @@
  */
 import { BLINKS_SECONDS, blinking, threeBlinks } from './blinks';
 import type { CastId, Mood } from './cast';
-import { Dialogue, type CommLayout } from './Dialogue';
+import { Dialogue } from './Dialogue';
 import { ScriptRunner, until, wait, type Script, type Wait } from './script';
 
 /** Where the pilot stands: in the middle of the hangar, or up close to something. */
-export type Place = 'hall' | 'pads' | 'window' | 'cup' | 'working' | 'bill' | 'voss' | 'beads' | 'wing';
+export type Place = 'hall' | 'pads' | 'window' | 'cup' | 'working' | 'drill' | 'standing' | 'bill' | 'wing';
 /** What glows, and can be walked up to. */
 export type Spot = 'pads' | 'window' | 'cup' | 'ship';
-export type HangarSound = 'visor' | 'tap' | 'cough' | 'blink' | 'paper' | 'step' | 'salute' | 'beads';
+export type HangarSound = 'visor' | 'cough' | 'blink' | 'paper' | 'thud';
 
 const PAUSE = 1.5;
 /** Seconds to walk up to something, and back. */
 const WALK = 0.9;
-/** The commander's stride, seconds between two steps. */
-const STRIDE = 0.78;
 
 export abstract class HangarScript {
   readonly dialogue = new Dialogue();
@@ -39,12 +37,15 @@ export abstract class HangarScript {
   button = false;
   /** Barrow's bill is on the screen. */
   sheet = false;
-  /** Someone is at work somewhere. */
-  busy = false;
+  /** Hammering, welding and drilling: 0 none .. 1 right here. */
+  work = 0;
+  /** Barrow is done with the Falcon. */
+  fixed = false;
+  /** Seen through Barrow's ship monitor instead of the pilot's visor. */
+  monitor = false;
   score: 'hangar' | 'bill' | null = null;
   done = false;
-  /** `level`: how near it is, 0..1. */
-  onSound: (s: HangarSound, level?: number) => void = () => undefined;
+  onSound: (s: HangarSound) => void = () => undefined;
 
   protected chosen: Spot | null = null;
   protected pressed = false;
@@ -52,6 +53,8 @@ export abstract class HangarScript {
   private blinkFrom: number | null = null;
   private blinked = 0;
   private readonly runner = new ScriptRunner(this.script());
+
+  constructor(protected readonly name: string) {}
 
   protected abstract script(): Script;
 
@@ -71,8 +74,8 @@ export abstract class HangarScript {
     if (this.button) this.pressed = true;
   }
 
-  protected say(who: CastId, mood: Mood, text: string, layout: CommLayout = 'field'): Wait {
-    return until(this.dialogue.say({ speaker: { who, mood }, text, layout }));
+  protected say(who: CastId, mood: Mood, text: string): Wait {
+    return until(this.dialogue.say({ speaker: { who, mood }, text, layout: 'field' }));
   }
 
   protected pilot(text: string, mood: Mood = 'calm'): Wait {
@@ -81,18 +84,6 @@ export abstract class HangarScript {
 
   protected barrow(text: string, mood: Mood = 'calm'): Wait {
     return this.say('barrow', mood, text);
-  }
-
-  protected voss(text: string, mood: Mood = 'stern'): Wait {
-    return this.say('voss', mood, text, 'call');
-  }
-
-  /** Slow, heavy steps that come nearer or go away. */
-  protected *steps(from: number, to: number, count: number): Script {
-    for (let i = 0; i < count; i++) {
-      this.onSound('step', from + ((to - from) * i) / (count - 1));
-      yield wait(STRIDE);
-    }
   }
 
   /** Her lamps, by themselves: once, twice, three times. */
@@ -118,7 +109,7 @@ export abstract class HangarScript {
 /** Before the flight. */
 export class HangarVisit extends HangarScript {
   protected *script(): Script {
-    this.busy = true;
+    this.work = 0.45;
     yield wait(2.4);
     this.onSound('visor');
     this.score = 'hangar';
@@ -144,9 +135,15 @@ export class HangarVisit extends HangarScript {
     yield wait(WALK + 0.8);
     if (spot === 'pads') {
       yield this.pilot('...', 'grief');
-      yield this.pilot('Someone still sweeps them.', 'grief');
-    } else if (spot === 'window') yield this.pilot('I keep waiting for the landing. As if I never came down.');
-    else yield this.pilot("Lark's cup. Nobody has the heart to move it.", 'grief');
+      yield wait(3);
+      yield this.pilot('Had they made it back with me, these pads would have been occupied today.', 'grief');
+      yield this.pilot('Someone still sweeps them... |1.5|good to see that they still get their due homages.', 'grief');
+    } else if (spot === 'window') yield this.pilot('The usual view again. |3|Or maybe I am expecting to see a familiar sign?');
+    else {
+      yield this.pilot('Sad to know how Lark did not even get to finish his last cup of coffee.', 'grief');
+      yield wait(2);
+      yield this.pilot('I should probably not touch this...', 'grief');
+    }
     yield wait(0.7);
     this.place = 'hall';
     yield wait(WALK);
@@ -154,89 +151,60 @@ export class HangarVisit extends HangarScript {
 
   private *meetBarrow(): Script {
     this.place = 'working';
+    this.work = 1;
     yield wait(WALK + 0.8);
+    yield this.pilot('... |2|What the-');
     yield this.barrow("Don't touch that. Or that. Definitely not that.");
-    yield this.pilot("...That's my ship.");
-    yield this.barrow("That WAS your ship. Right now it's a very expensive puzzle.");
-    this.busy = false;
+    yield this.pilot("What are you even doing? |2|...That's my ship... SIR.");
+    yield this.barrow("That WAS your ship. Right now it's a very expensive puzzle. Which is now...");
+    this.work = 0;
+    this.place = 'drill';
+    yield wait(WALK);
+    yield this.barrow('FIXED...');
+    this.onSound('thud');
+    yield wait(PAUSE);
+    yield this.barrow('... "Almost" fixed, I mean.');
+    yield this.pilot('I am sorry, who even are you- |1|Wait- I know you. You were there at the training camp.');
+    yield this.pilot('I remember your name... Arr- Arrow? Bone Marrow?');
+    this.place = 'standing';
+    yield wait(WALK + PAUSE);
+    yield this.barrow(`It's Barrow... Onyx... Barrow. Nice to meet you too, ${this.name}.`, 'disappointed');
+    yield this.pilot('Barrow... so apart from your desperate attempt at making jokes... you also fix ships, I see.');
+    yield this.pilot('Speaking of which, did Voss not assign you a ship yet?');
+    yield this.barrow('Oh yeah, I fly the Hammer. Well... I flew the Hammer. Half of her... is in your wing now.');
+    yield this.barrow("I've fixed ships since before you could fly one. The flying part is new.");
+    yield this.pilot('You took your own ship apart to fix mine?', 'alert');
+    yield this.pilot('He reminds me so much of Lark...', 'thinking');
+    yield this.barrow("Relax, I'm writing it all down.");
     this.onSound('paper');
     this.place = 'bill';
-    yield wait(WALK + 0.6);
-    yield this.barrow('Onyx Barrow. I fly the Hammer. Well... I flew the Hammer. Half of her is in your wing now.');
-    yield this.pilot('You took your own ship apart for mine?', 'alert');
-    yield this.barrow("Relax, I'm writing it all down.");
-    yield wait(PAUSE);
-    yield this.pilot('Is that... soup?');
-    yield this.barrow("The soup is free. Eat. You look like you haven't.");
-    yield wait(PAUSE);
-    yield this.pilot('...Thanks, Barrow.', 'grief');
-    yield wait(1);
-    yield* this.commander();
-    yield this.barrow('The Commander never comes down here. Must think a lot of you, kid.');
-    yield wait(1.2);
-    yield this.barrow("Hm. Come on. Let's see if she still remembers how to fly.");
-    this.place = 'hall';
+    yield wait(WALK + 0.8);
+    yield this.pilot('What the heck is that?', 'shocked');
+    yield this.barrow('The co-ordinates of all the places I installed detonators. I keep forgetting them.');
+    yield this.pilot('HUH?', 'shocked');
+    yield this.barrow("Relax, it's just your bill for the fix.");
+    yield this.pilot('THE BILL?', 'shocked');
+    yield this.barrow('What, you thought I would just rip off stuff outta my own ship cuz you fly like a beginner?');
+    this.place = 'working';
+    this.work = 0.7;
     yield wait(WALK);
-  }
-
-  /** Voss, in person. The only one in the station Barrow stands up for. */
-  private *commander(): Script {
-    const { dialogue } = this;
-    this.score = null;
-    yield* this.steps(0.15, 0.4, 3);
-    this.barrow("Don't mention it. Really, don't. I have a reputation to ke-");
-    let near = 0.45;
-    while (!dialogue.spoken && !dialogue.idle) {
-      this.onSound('step', Math.min(0.85, (near += 0.06)));
-      yield until(() => dialogue.spoken || dialogue.idle, STRIDE);
-    }
-    dialogue.cut();
-    this.busy = false;
-    this.onSound('tap');
-    this.place = 'voss';
-    yield* this.steps(0.95, 1, 2);
-    yield wait(1.6);
-    yield this.barrow('Commander.', 'stern');
-    this.onSound('salute');
+    yield this.pilot('HEY! You cannot talk to me like that. Last time I checked, I am still your senior up there.', 'offended');
+    yield this.pilot('And also... |2|IS THAT SOUP!!!', 'offended');
+    yield wait(PAUSE);
+    yield this.barrow('The soup is free. Eat. You need it more, at least for someone who flies like that.', 'scoffing');
+    yield this.pilot("Okay, that's it... I am reporting you to Voss. What's your Base ID...", 'offended');
+    yield this.barrow('Dude, chill, will you... alright, here is the deal.');
+    yield this.barrow('Fly this Falcon around the testing yard and bring her back without a scratch.');
+    yield this.barrow('Do that, and the fixes are on the house.');
+    yield this.pilot("Well, I don't have anything to pay him. This is my only option...", 'thinking');
+    yield this.pilot("Fine, let's do it.");
     yield wait(0.4);
-    yield this.pilot('Commander.', 'stern');
-    yield wait(2.2);
-    yield this.inPerson('At ease.');
-    yield wait(1);
-    yield this.inPerson('Cadet. You are grounded until that ship passes a test flight.');
-    yield this.pilot('Yes, Commander.');
-    yield this.inPerson('And Cadet... you still owe me a report. About the artifact.');
-    yield this.pilot('I told you everything I know, Commander.');
-    yield this.inPerson('...Very well.');
-    yield wait(2);
-    yield this.pilot('Are we going to ignore the obvious.... Commander...?', 'grief');
-    yield wait(1);
-    yield this.inPerson('....', 'grief');
-    yield wait(PAUSE);
-    yield this.pilot('Lark. Sable. Dace. Corin...', 'grief');
-    yield wait(PAUSE);
-    this.place = 'beads';
-    yield wait(WALK);
-    this.onSound('beads');
-    yield wait(2);
-    yield this.inPerson('They... served us well, Cadet. They will always be on the wall of fame... |and right here.', 'grief');
-    yield wait(3.5);
-    yield this.pilot('Lark would have hated being a bead.', 'grief');
-    yield wait(1.2);
-    yield this.inPerson('...Yes. Loudly.', 'grief');
-    yield wait(2.5);
-    this.place = 'voss';
-    yield wait(WALK + 0.6);
-    yield this.inPerson('Carry on. Both of you.');
-    this.place = 'bill';
-    yield* this.steps(0.9, 0.1, 6);
-    yield wait(0.8);
-    this.score = 'hangar';
-  }
-
-  /** Voss without a radio in between. */
-  private inPerson(text: string, mood: Mood = 'stern'): Wait {
-    return this.say('voss', mood, text);
+    this.place = null;
+    this.work = 0;
+    yield wait(2.6);
+    this.fixed = true;
+    this.place = 'hall';
+    yield wait(1.6);
   }
 
   private *start(): Script {
@@ -253,23 +221,25 @@ export class HangarVisit extends HangarScript {
     yield wait(1.6);
     yield* this.stillHere();
     yield wait(0.6);
-    yield this.barrow("Huh. I didn't wire that.");
-    yield this.pilot('No... Lark did. Every ship in our squad does it. Before every flight.');
+    yield this.barrow('Huh? That is weird, I did not wire it to blink like that...', 'confused');
+    yield this.pilot('No... Lark did. Every ship in our squad had it.');
+    yield this.pilot("Each ship had its own colour. Lark's was gold.", 'grief');
     yield this.barrow('What does it mean?');
     yield wait(3);
-    yield this.pilot('"Still here."', 'grief');
+    yield this.pilot('"Still here." A sort of a distress signal originally.', 'grief');
+    yield this.pilot('Lark wired it so that we could never tell when it would blink. It was an internal joke we had.', 'grief');
     yield wait(PAUSE);
-    yield this.barrow("...Then I'm not fixing it. Off you go, kid.", 'grief');
-    yield wait(0.4);
+    yield this.barrow("...Then I'm not fixing it.", 'grief');
+    yield wait(0.6);
     this.done = true;
   }
 }
 
 /** After it. */
 export class HangarBill extends HangarScript {
-  /** `obeyed`: the player turned home when the commander called. `rows`: lines on the bill. */
-  constructor(private readonly obeyed: boolean, private readonly rows: number) {
-    super();
+  /** `rows`: lines on the bill. */
+  constructor(name: string, private readonly rows: number) {
+    super(name);
   }
 
   protected *script(): Script {
@@ -279,29 +249,19 @@ export class HangarBill extends HangarScript {
     yield wait(1.6);
     this.onSound('paper');
     this.sheet = true;
-    yield wait(billSeconds(this.rows) + 4);
+    yield wait(billSeconds(this.rows) + 5);
     this.sheet = false;
-    yield wait(0.8);
-    yield this.barrow("You fly like someone who's angry at the sky.");
-    yield this.pilot('Is that bad?');
-    yield this.barrow('Not out there.');
-    yield wait(1);
-    yield this.voss(this.obeyed ? 'You came back when I called, Cadet.' : '...You disobeyed a direct order, Cadet.');
-    yield this.voss('You are cleared to fly. Get some rest.');
-    yield this.pilot('Commander. That signal...', 'alert');
-    yield this.voss('There was no signal.');
-    yield wait(PAUSE + 0.6);
-    yield this.barrow('...I saw it too, kid.', 'grief');
-    yield wait(1);
+    yield wait(1.4);
     this.score = null;
     this.place = null;
     yield* this.lastPicture();
   }
 
-  /** Everyone is gone. */
+  /** Everyone is gone. What Barrow's monitor sees, and nobody looks at. */
   private *lastPicture(): Script {
-    this.lights = 0.3;
     yield wait(2.2);
+    this.monitor = true;
+    this.lights = 0.3;
     this.place = 'hall';
     yield wait(5.5);
     this.place = 'cup';

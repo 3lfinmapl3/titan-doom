@@ -9,7 +9,11 @@
 export type CastId = 'pilot' | 'voss' | 'barrow';
 
 /** What the light in a visor shows. */
-export type Mood = 'calm' | 'stern' | 'alert' | 'panicky' | 'disappointed' | 'grief';
+export type Mood = 'calm' | 'stern' | 'alert' | 'panicky' | 'disappointed' | 'grief'
+  | 'defensive' | 'shocked' | 'offended' | 'confused' | 'scoffing' | 'laughing' | 'thinking';
+
+/** Thought, not said: slanted text without a voice. */
+export const silent = (mood: Mood): boolean => mood === 'thinking';
 
 export interface Speaker {
   who: CastId;

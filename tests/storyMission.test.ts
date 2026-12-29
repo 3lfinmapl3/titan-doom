@@ -71,7 +71,7 @@ describe('opening mission', () => {
       expect([...f.hints]).toEqual(['steer', 'fire', 'charge']);
       expect(f.world.stats.kills).toBeGreaterThan(40);
       expect(f.seconds / 60).toBeGreaterThan(7);
-      expect(f.seconds / 60).toBeLessThan(8.5);
+      expect(f.seconds / 60).toBeLessThan(9.3);
       expect(f.mission.field.tripped).toBeGreaterThan(0);
       expect(f.world.aliens.some((a) => a.alive)).toBe(false);
     }

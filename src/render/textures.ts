@@ -71,8 +71,8 @@ export const TEX = {
   crusherOpen: 'wrecker-crusher-open',
   saw: 'wrecker-saw',
   hook: 'wrecker-hook',
-  vossHangar: 'story-voss-hangar',
-  vossBeads: 'story-voss-beads',
+  barrowDrill: 'story-barrow-drill',
+  barrowStanding: 'story-barrow-standing',
   barrowWing: 'story-barrow-wing',
   wreckRib: (i: 1 | 2) => `film-wreck-rib-${i}`,
   wreckMouth: 'film-wreck-mouth',
@@ -128,6 +128,7 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   preloadV2(scene);
   preloadV3(scene);
   preloadV4(scene);
+  preloadV5(scene);
   for (let t = 0; t < RANK_TIERS.length; t++) scene.load.image(TEX.medal(t), `assets/v1/medal_${t + 1}.png`);
   scene.load.image(TEX.revive, 'assets/v1/revive.png');
   scene.load.image(TEX.statsPanel, 'assets/v1/stats_panel.png');
@@ -171,6 +172,12 @@ function preloadV3(scene: Phaser.Scene): void {
   load(TEX.signalWreck, 'signal_wreck.png');
 }
 
+/** Made by tools/process-art-v5.ps1. */
+function preloadV5(scene: Phaser.Scene): void {
+  scene.load.image(TEX.barrowDrill, 'assets/v5/barrow_drill.jpg');
+  scene.load.image(TEX.barrowStanding, 'assets/v5/barrow_standing.jpg');
+}
+
 /** Made by tools/process-art-v4.ps1, which puts stand-ins in for paintings that aren't there yet. */
 function preloadV4(scene: Phaser.Scene): void {
   const load = (key: string, file: string): void => void scene.load.image(key, `assets/v4/${file}`);
@@ -178,8 +185,6 @@ function preloadV4(scene: Phaser.Scene): void {
   load(TEX.crusherOpen, 'wrecker_crusher_open.png');
   load(TEX.saw, 'wrecker_saw.png');
   load(TEX.hook, 'wrecker_hook.png');
-  load(TEX.vossHangar, 'voss_hangar.jpg');
-  load(TEX.vossBeads, 'voss_beads.jpg');
   load(TEX.barrowWing, 'barrow_wing.jpg');
   for (const i of [1, 2] as const) load(TEX.wreckRib(i), `wreck_rib_${i}.png`);
   load(TEX.wreckMouth, 'wreck_mouth.png');

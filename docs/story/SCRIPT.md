@@ -4,8 +4,8 @@ Everything the story shows and says, in the order the player meets it.
 
 ## For your next review
 
-**Not in the game yet.** This version is the plan. The game still plays the older mission 2, and will be
-brought up to date with this file.
+**In the game since v0.20.** The game plays exactly what is written here. Still missing: a defeat sting of its own.
+A synthesized one plays until there is a track.
 
 **Lines I added or changed.** Everything else is yours, with only typing errors fixed and long lines split in two:
 
@@ -17,6 +17,7 @@ brought up to date with this file.
 | 2.3 | Pilot: "Each ship had its own colour. Lark's was gold." | Prepares the golden light |
 | 2.7 | Barrow: "I assembled these on my own, from enemy scraps. You like?" | Your line, placed at the start of the second wave |
 | 2.8 | Barrow: "...Captain I-am-your-senior." | Fits every player |
+| 2.7 | "ONCE MORE. The rings and the practice are done. Only the machines are left." | New: the screen after a defeat needed words |
 | 2.11 | Barrow's profile | Level and numbers are proposals |
 
 ---
@@ -430,7 +431,9 @@ a wave, and the defeat sting plays.*
 
 > **BARROW** (calm): Well, rush back to base. That bill ain't gonna pay itself.
 
-*The hangar doors close. The numbers of the flight, and **MISSION FAILED**. The buttons are RETRY and HANGAR.*
+*The hangar doors close. The numbers of the flight, and **MISSION FAILED**. The buttons are RETRY and HANGAR.
+Beside Barrow's portrait: **ONCE MORE**, "The rings and the practice are done. Only the machines are left." Under NEXT TRY:
+STARTS WITH: BARROW'S MACHINES, THE BILL: STILL OPEN.*
 
 - *RETRY starts at 2.7 with the first wave, not at the rings or the practice.*
 - *Both waves keep adapting to the player all the time.*
@@ -552,3 +555,4 @@ which opens mission 3 as the briefing, and the attack of the real Wreckers with 
 | 2026-12-29 | First version of this file, with missions 1 and 2. |
 | 2026-12-29 | Mission 1: new lines for Voss and the pilot in 1.2, 1.5 and 1.7, and a new medal text. |
 | 2026-12-29 | Mission 2 rebuilt: the new scene with Barrow and the deal, Barrow's simulation with a defeat and a retry, Lark's golden light. Voss is only heard on the comms. The scene with the beads and the attack of the Wreckers moved to [LATER.md](LATER.md). |
+| 2026-12-29 | Missions 1 and 2 brought into the game as written (v0.20). New words on the screen after a defeat (2.7). |

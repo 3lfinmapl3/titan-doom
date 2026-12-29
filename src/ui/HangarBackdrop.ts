@@ -32,6 +32,8 @@ export class HangarBackdrop {
   private frame!: Phaser.GameObjects.Image;
   private bay!: Layer;
   private readonly gaze: Gaze;
+  /** Where someone else looks, -1..1; null = the player. */
+  pan: { x: number; y: number } | null = null;
   private flyTimer = 1.5;
   /** Seconds before another fly-by may be heard. */
   private hush = 6;
@@ -75,7 +77,8 @@ export class HangarBackdrop {
 
   /** How far the hangar floor has moved on the screen, and where the player looks (-1..1). */
   get view(): { shiftX: number; shiftY: number; x: number; y: number } {
-    const { bay, gaze } = this;
+    const { bay } = this;
+    const gaze = this.pan ?? this.gaze;
     return { shiftX: bay.img.x - bay.baseX, shiftY: bay.img.y - bay.baseY, x: gaze.x, y: gaze.y };
   }
 
@@ -83,10 +86,11 @@ export class HangarBackdrop {
     const { width, height } = this.scene.scale;
     const t = time / 1000;
     this.gaze.update(dt);
+    const gaze = this.pan ?? this.gaze;
     for (const l of this.layers) {
       const sway = Math.sin(t * 0.25 + l.depth * 40) * l.depth * 120;
-      l.img.x = l.baseX - this.gaze.x * l.depth * width + sway;
-      l.img.y = l.baseY - this.gaze.y * l.depth * height * 0.6;
+      l.img.x = l.baseX - gaze.x * l.depth * width + sway;
+      l.img.y = l.baseY - gaze.y * l.depth * height * 0.6;
     }
     const f = this.frame;
     for (const l of this.lights) l.img.setPosition(f.x + (l.fx - 0.5) * f.displayWidth, f.y + (l.fy - 0.5) * f.displayHeight);

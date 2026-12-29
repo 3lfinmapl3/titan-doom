@@ -35,7 +35,7 @@ export interface ResultsOptions {
   /** How the picked order ended. */
   order?: OrderState | null;
   /** A story mission: its own rewards and a medal in place of the rank. */
-  story?: { rewards: Row[]; medal: string; head: string; line: string };
+  story?: { rewards: Row[]; medal: string; head: string; line: string; profile?: readonly (readonly [string, string])[] };
 }
 
 export type Row = [label: string, value: string, color?: string];
@@ -63,7 +63,7 @@ export function fillResults(scene: Phaser.Scene, screen: ConsoleDisplay, world: 
 
   highlights(scene, screen, world, profile, o, right);
 
-  groups(world, profile, o.story?.rewards).forEach(([head, rows], i, all) => {
+  groups(world, profile, o.story?.rewards, o.good).forEach(([head, rows], i, all) => {
     const gap = 44;
     const w = (right - left - gap * (all.length - 1)) / all.length;
     const x = left + i * (w + gap);
@@ -109,11 +109,23 @@ function highlights(scene: Phaser.Scene, screen: ConsoleDisplay, world: World, p
 
 function storyMedal(scene: Phaser.Scene, screen: ConsoleDisplay, story: NonNullable<ResultsOptions['story']>, left: number, accent: string): void {
   screen.add(scene.add.image(left + 100, 145, story.medal).setDisplaySize(215, 215));
-  screen.type(text(scene, left + 240, 110, story.head, 38, accent).setOrigin(0, 0.5));
-  screen.type(text(scene, left + 240, 165, story.line, 24).setOrigin(0, 0.5));
+  const x = left + 240;
+  if (!story.profile) {
+    screen.type(text(scene, x, 110, story.head, 38, accent).setOrigin(0, 0.5));
+    screen.type(text(scene, x, 165, story.line, 24).setOrigin(0, 0.5));
+    return;
+  }
+  // Someone to get to know.
+  screen.type(text(scene, x, 58, story.head, 34, accent).setOrigin(0, 0.5));
+  screen.type(text(scene, CONSOLE_W / 2 - 40, 58, story.line, 22, COLORS.uiDim).setOrigin(1, 0.5));
+  story.profile.forEach(([label, value], i) => {
+    const y = 100 + i * 30;
+    screen.type(text(scene, x, y, label, 17, COLORS.uiDim).setOrigin(0, 0.5));
+    screen.type(text(scene, x + 150, y, value, 20).setOrigin(0, 0.5));
+  });
 }
 
-function groups(world: World, profile: Profile, storyRewards?: Row[]): [string, Row[]][] {
+function groups(world: World, profile: Profile, storyRewards?: Row[], won = true): [string, Row[]][] {
   const s = world.stats;
   const t = world.team;
   const p = world.player;
@@ -144,7 +156,7 @@ function groups(world: World, profile: Profile, storyRewards?: Row[]): [string, 
       ['SHIPS LOST', num(lost), lost > 0 ? BAD : undefined],
     ]]);
   }
-  out.push(['REWARDS', storyRewards ?? [
+  out.push([won || !storyRewards ? 'REWARDS' : 'NEXT TRY', storyRewards ?? [
     ['EXP EARNED', `+${num(s.expEarned)}`, GOOD],
     ['ALIEN TECH FOUND', `+${num(s.techEarned)}`, GOOD],
     ['SPENT ON REVIVES', s.techSpent > 0 ? `-${num(s.techSpent)}` : '0', s.techSpent > 0 ? BAD : undefined],

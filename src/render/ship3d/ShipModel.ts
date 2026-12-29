@@ -153,18 +153,22 @@ interface Built {
 /** Built once per ship and tier; a few milliseconds each. */
 const built = new Map<string, Built>();
 
-const files = (id: ShipId, tier: number): { paint: string; mask: string } => ({ paint: `hull-${id}-${tier}`, mask: `hull-${id}-${tier}-mask` });
+/** What is painted on her: her tier, or how the story left her. */
+export type Livery = number | 'damaged';
+const tierOf = (look: Livery): number => (look === 'damaged' ? 0 : look);
+
+const files = (id: ShipId, look: Livery): { paint: string; mask: string } => ({ paint: `hull-${id}-${look}`, mask: `hull-${id}-${look}-mask` });
 
 /** Call from a scene's preload; ships that were shown before cost nothing. */
-export function loadShipModel(scene: Phaser.Scene, id: ShipId, tier: number): void {
-  const keys = files(id, tier);
+export function loadShipModel(scene: Phaser.Scene, id: ShipId, look: Livery): void {
+  const keys = files(id, look);
   if (built.has(keys.paint) || scene.textures.exists(keys.paint)) return;
-  scene.load.image(keys.paint, `assets/v2/hull_${id}_${tier}.jpg`);
-  scene.load.image(keys.mask, `assets/v2/hull_${id}_${tier}_mask.png`);
+  scene.load.image(keys.paint, `assets/v2/hull_${id}_${look}.jpg`);
+  scene.load.image(keys.mask, `assets/v2/hull_${id}_${look}_mask.png`);
 }
 
-function build(scene: Phaser.Scene, id: ShipId, tier: number, spec: HullSpec): Built {
-  const keys = files(id, tier);
+function build(scene: Phaser.Scene, id: ShipId, look: Livery, spec: HullSpec): Built {
+  const keys = files(id, look);
   const known = built.get(keys.paint);
   if (known) return known;
   const read = (key: string, size: number): CanvasRenderingContext2D => {
@@ -208,10 +212,10 @@ export class ShipModel extends Phaser.GameObjects.Extern {
   private gpu: Gpu | null = null;
   private turn = new Float32Array(9);
 
-  constructor(scene: Phaser.Scene, id: ShipId, tier: number) {
+  constructor(scene: Phaser.Scene, id: ShipId, look: Livery) {
     super(scene);
-    const spec = hullOf(id, tier);
-    ({ mesh: this.mesh, paint: this.paint } = build(scene, id, tier, spec));
+    const spec = hullOf(id, tierOf(look));
+    ({ mesh: this.mesh, paint: this.paint } = build(scene, id, look, spec));
     this.size = spec.scale;
     this.glow = Phaser.Display.Color.IntegerToColor(spec.glow);
     scene.add.existing(this);

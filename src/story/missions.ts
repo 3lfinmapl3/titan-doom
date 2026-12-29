@@ -10,8 +10,8 @@ export interface MissionInfo {
 }
 
 export const MISSIONS: readonly MissionInfo[] = [
-  { name: 'THE ESCAPE', scene: 'cutscene', exp: 300, line: 'You brought her home.' },
-  { name: 'THREE BLINKS', scene: 'hangarStory', exp: 300, line: 'Paid in full. One good laugh.' },
+  { name: 'THE ESCAPE', scene: 'cutscene', exp: 300, line: 'Held strong in chaos. Commendable indeed!' },
+  { name: 'THREE BLINKS', scene: 'hangarStory', exp: 300, line: 'Paid in full. A deal is a deal.' },
 ];
 
 /** The next mission to fly, or the last one when all have been flown (0-based). */

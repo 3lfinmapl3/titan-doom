@@ -290,6 +290,7 @@ export function damageShip(world: World, s: Ship, damage: number): void {
   s.flash = 0.1;
   const isPlayer = s === world.player;
   if (isPlayer) {
+    s.hull = Math.max(s.hull, s.maxHull * world.hullFloor);
     world.stats.damageTaken += damage;
     world.stats.hitsTaken++;
     world.director.current.damageTaken += damage;

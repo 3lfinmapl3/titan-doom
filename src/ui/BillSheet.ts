@@ -16,7 +16,6 @@ export const billRows = (bill: Bill): number => rowsOf(bill).length;
 
 function rowsOf(bill: Bill): [string, string][] {
   const rows = bill.summary.slice(0, MOST - 1).map((l): [string, string] => [l.count > 1 ? `${l.label}  x${l.count}` : l.label, String(l.price)]);
-  if (rows.length === 0) rows.push(['NOT A SCRATCH', '0']);
   return [...rows, ['SOUP', 'FREE']];
 }
 
@@ -25,7 +24,7 @@ export class BillSheet {
 
   constructor(private readonly scene: Phaser.Scene, bill: Bill, x: number, depth: number) {
     const rows = rowsOf(bill);
-    const h = 230 + rows.length * ROW + 150;
+    const h = 230 + rows.length * ROW + (bill.knocks > 0 ? 150 : 190);
     const { height } = scene.scale;
     const g = scene.add.graphics();
     this.root = scene.add.container(x, height / 2, [g]).setDepth(depth).setAngle(-1.6);
@@ -61,7 +60,7 @@ export class BillSheet {
     const strike = scene.add.rectangle(W / 2 - 44 - total.width - 14, y + 4, total.width + 28, 6, 0xb3361c).setOrigin(0, 0.5).setAngle(-5).setScale(0, 1);
     this.root.add(strike);
     scene.time.delayedCall((end + BILL_END.strike) * 1000, () => scene.tweens.add({ targets: strike, scaleX: 1, duration: 200 }));
-    const paid = text(0, y + 86, 'PAID IN FULL.\nONE GOOD LAUGH.', 34, PEN).setOrigin(0.5).setAlign('center').setAngle(-6);
+    const paid = text(0, y + (bill.knocks > 0 ? 86 : 106), bill.knocks > 0 ? 'PAID IN FULL.\nA DEAL IS A DEAL.' : 'NOT A SCRATCH.\nCOMPLIMENTARY\nBOWL OF SOUP.', 34, PEN).setOrigin(0.5).setAlign('center').setAngle(-6);
     show(end + BILL_END.paid, [paid], medalSlam);
     // A long bill still fits on a short screen.
     this.root.setScale(Math.min(1, (height - 60) / h));

@@ -163,16 +163,21 @@ export class OpeningMission extends StoryMission {
   }
 
   private *badNews(): Script {
-    yield this.voss('stern', 'Were you able to procure the artifact, Cadet?');
+    yield this.voss('stern', 'What about the artifact?');
     yield wait(PAUSE);
-    yield this.pilot('Unfortunately, no...', 'field', 'grief');
+    yield this.pilot('I was close.', 'field', 'grief');
+    yield this.voss('disappointed', 'Close is not why we sent you on this mission, Cadet. We have put lives at risk here.');
+    yield this.pilot('There was an unexplainable energy field in the area.', 'field', 'defensive');
+    yield this.pilot('Last I know, we were all separated from each other and-', 'field', 'defensive');
+    yield this.voss('disappointed', 'I did not ask for justification.');
     yield wait(PAUSE);
     yield this.pilot('Anything from the others in the team, Commander?');
-    yield wait(PAUSE * 1.5);
-    yield this.voss('grief', 'I think it is better if you made it to base safely first, Cadet.');
-    yield this.pilot('Commander....', 'field', 'grief');
+    yield wait(2.3);
+    yield this.voss('calm', 'Their comms are dead, it was only you who we were able to reach.');
+    yield this.pilot('Wha- |0.5|What do you mean?', 'field', 'grief');
     this.warn('Enemy mob inbound...');
-    yield wait(2.6);
+    yield this.voss('stern', 'I can see enemy mobs inbound at your location, fight safe, Cadet!');
+    yield wait(0.6);
   }
 
   /** Cannons, then the burst, then both. */
@@ -226,12 +231,12 @@ export class OpeningMission extends StoryMission {
   private *understood(): Script {
     const { field } = this;
     yield this.voss('stern', 'Careful, Cadet. There might be more where those came from.');
-    yield this.pilot('Commander... about the team. Please....', 'field', 'alert');
-    yield this.voss('grief', `${this.pilotName}....`);
+    yield this.pilot('Commander... what happened to the rest of the team, I need to know...', 'field', 'alert');
+    yield this.voss('grief', `${this.pilotName}... I really do not have an answer to that.`);
     yield wait(LONG_PAUSE);
-    yield this.pilot('Understood.', 'field', 'grief');
+    yield this.pilot('Oh... Understood.', 'field', 'grief');
     yield wait(2);
-    yield this.pilot('Lark. Sable. Dace. Corin... All of them... gone?', 'field', 'grief');
+    yield this.pilot('Lark. Sable. Dace. Corin... All of them... gone? Disappeared? Dea-', 'field', 'grief');
     // Nobody answers.
     yield wait(3);
     yield this.pilot("I- I cannot- this can't be....", 'field', 'grief');

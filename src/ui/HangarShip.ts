@@ -12,7 +12,7 @@ import { clamp } from '../core/math';
 import { keyed, type Keys } from '../core/ease';
 import { engineWake, liftOff } from '../audio/sounds';
 import { hullOf } from '../render/ship3d/hulls';
-import { ShipModel } from '../render/ship3d/ShipModel';
+import { ShipModel, type Livery } from '../render/ship3d/ShipModel';
 import { TEX } from '../render/textures';
 
 export const LAUNCH_LIGHT = [205, 232, 255] as const;
@@ -52,6 +52,8 @@ const WEIGHT = 2.4;
 const CLIMB = 0.128;
 
 const LAMP = 0.045;
+/** Her own colour, when the lamps answer by themselves. */
+const CYAN = 0x4df3ff;
 const DISCS = 13;
 const SPARKS = 60;
 /** Vapour the blast drives over the floor, and what the engines blow up before it. */
@@ -87,6 +89,8 @@ export class HangarShip {
   private readonly pool: Phaser.GameObjects.Image;
   private readonly plume: Phaser.GameObjects.Image[];
   private readonly lamps: Phaser.GameObjects.Image[];
+  /** The white heart of each lamp when it answers. */
+  private readonly cores: Phaser.GameObjects.Image[];
   private readonly flash: Phaser.GameObjects.Image;
   private readonly ring: Phaser.GameObjects.Image;
   private readonly sparks: Spark[] = [];
@@ -101,18 +105,19 @@ export class HangarShip {
   private readonly dark: Phaser.GameObjects.Rectangle;
 
   /** Fills `room` pixels of the screen around `x`. */
-  constructor(private readonly scene: Phaser.Scene, private readonly x: number, private readonly room: number, ship: ShipId, tier: number) {
+  constructor(private readonly scene: Phaser.Scene, private readonly x: number, private readonly room: number, ship: ShipId, look: Livery) {
     const image = (key: string, tint: number, add = true): Phaser.GameObjects.Image => {
       const img = scene.add.image(0, 0, key).setTint(tint);
       return add ? img.setBlendMode(Phaser.BlendModes.ADD) : img;
     };
-    this.glow = hullOf(ship, tier).glow;
+    this.glow = hullOf(ship, look === 'damaged' ? 0 : look).glow;
     this.dark = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x02030a).setOrigin(0).setAlpha(0);
     this.shadows = [0, 1, 2].map(() => image(TEX.glow, 0x000000, false));
     this.pool = image(TEX.glow, this.glow);
-    this.model = new ShipModel(scene, ship, tier);
+    this.model = new ShipModel(scene, ship, look);
     this.plume = this.model.mesh.mouths.flatMap(() => Array.from({ length: DISCS }, () => image(TEX.glow, this.glow)));
     this.lamps = this.model.mesh.tips.map((_, i) => image(TEX.glow, i === 0 ? 0xff3b30 : 0x3dff7a));
+    this.cores = this.lamps.map(() => image(TEX.glow, 0xffffff).setVisible(false));
     this.ring = image(TEX.ring, this.glow).setVisible(false);
     this.flash = image(TEX.glow, 0xffffff).setVisible(false);
   }
@@ -165,9 +170,15 @@ export class HangarShip {
     this.drawBurst(flying);
   }
 
-  /** Out of sight, for a view from inside her. */
-  hide(): void {
-    for (const o of [...this.shadows, this.pool, this.model, ...this.plume, ...this.lamps]) o.setVisible(false);
+  /** How the lamps are stacked: above whatever darkens the hangar, they shine through it. */
+  lampsAt(depth: number): void {
+    for (const l of [...this.lamps, ...this.cores]) l.setDepth(depth);
+  }
+
+  /** Out of sight for a view from inside her, or while another stands there. */
+  show(on: boolean): void {
+    for (const o of [...this.shadows, this.pool, this.model, ...this.plume, ...this.lamps]) o.setVisible(on);
+    for (const c of this.cores) c.setVisible(false);
   }
 
   launch(done: () => void): void {
@@ -270,7 +281,8 @@ export class HangarShip {
       const p = this.model.project(tip);
       const on = this.blink ?? Math.pow(Math.max(0, Math.sin(t * 2.6)), 6);
       const size = LAMP * p.scale * (this.blink === null ? 1 : 1 + 7 * this.blink);
-      this.lamps[i]!.setPosition(p.x, p.y).setDisplaySize(size, size).setAlpha((this.blink === null ? 0.25 + 0.75 * on : on) * Math.exp(-gone * 0.4));
+      this.lamps[i]!.setTint(this.blink !== null ? CYAN : i === 0 ? 0xff3b30 : 0x3dff7a).setPosition(p.x, p.y).setDisplaySize(size, size).setAlpha((this.blink === null ? 0.25 + 0.75 * on : on) * Math.exp(-gone * 0.4));
+      this.cores[i]!.setVisible(this.blink !== null && this.lamps[i]!.visible).setPosition(p.x, p.y).setDisplaySize(size * 0.4, size * 0.4).setAlpha(on);
     });
   }
 

@@ -18,7 +18,7 @@ interface Clip {
 
 const CLIPS = {
   titleReveal: { file: 'title_reveal.wav', gain: 0.9, stage: true },
-  levelEnd: { file: 'level_end.wav', gain: 0.8, gap: 2, stage: true },
+  victory: { file: 'sting_victory.mp3', gain: 0.75, gap: 2, stage: true },
   critical: { file: 'critical.wav', gain: 0.6, gap: 2, stage: true },
   superBoss: { file: 'super_boss.wav', gain: 0.8, gap: 5, stage: true },
   bossSignal: { file: 'boss_signal.wav', gain: 0.75, gap: 3, stage: true },

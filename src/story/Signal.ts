@@ -1,27 +1,26 @@
 /**
- * The light between the wrecks. It blinks three times, over and over. Flying
- * towards it makes it brighter, but it always keeps its distance; flying away
- * doesn't lose it. Remembers which of the two the player did.
+ * The golden light between the wrecks. It blinks three times, over and over,
+ * never far away. It keeps a little distance until the talking is done; then it
+ * stays where it is and can be reached.
  */
 import type { World } from '../sim/World';
 import { blinking } from './blinks';
 
-const START = 1500;
-/** It never lets anyone closer than this, and never falls further behind than that. */
-const NEAREST = 640;
-const FURTHEST = 2300;
-/** Closing in by this much is flying towards it. */
-const TOWARDS = 320;
+/** Close enough to be seen at once. */
+const START = 600;
+const NEAREST = 400;
+const FURTHEST = 1150;
+/** This close is nearly there. */
+const REACH = 270;
 
 export class Signal {
   x: number;
   y: number;
   /** Goes out for good. */
   out = false;
+  /** Holds still for whoever flies to it. */
+  open = false;
   private clock = 0;
-  /** How far the ship itself has flown towards it. */
-  private closing = 0;
-  private mark = 0;
 
   constructor(private readonly world: World, bearing: number) {
     const p = world.player;
@@ -34,30 +33,27 @@ export class Signal {
     return this.out ? 0 : blinking(this.clock);
   }
 
-  /** 0 far away .. 1 as close as it gets. */
-  get near(): number {
+  get distance(): number {
     const p = this.world.player;
-    return Math.max(0, Math.min(1, 1 - (Math.hypot(this.x - p.x, this.y - p.y) - NEAREST) / (FURTHEST - NEAREST)));
+    return Math.hypot(this.x - p.x, this.y - p.y);
+  }
+
+  /** 0 far away .. 1 within reach. */
+  get near(): number {
+    return Math.max(0, Math.min(1, 1 - (this.distance - REACH) / (FURTHEST - REACH)));
+  }
+
+  get reached(): boolean {
+    return this.open && this.distance < REACH;
   }
 
   step(dt: number): void {
     this.clock += dt;
+    if (this.out) return;
     const p = this.world.player;
-    const dx = this.x - p.x;
-    const dy = this.y - p.y;
-    const d = Math.max(1, Math.hypot(dx, dy));
-    this.closing += ((p.vx * dx + p.vy * dy) / d) * dt;
-    const keep = Math.max(NEAREST, Math.min(FURTHEST, d));
-    this.x = p.x + (dx / d) * keep;
-    this.y = p.y + (dy / d) * keep;
-  }
-
-  /** From here on it counts which way the player flies. */
-  watch(): void {
-    this.mark = this.closing;
-  }
-
-  get followed(): boolean {
-    return this.closing - this.mark > TOWARDS;
+    const d = Math.max(1, this.distance);
+    const keep = Math.max(this.open ? 0 : NEAREST, Math.min(FURTHEST, d));
+    this.x = p.x + ((this.x - p.x) / d) * keep;
+    this.y = p.y + ((this.y - p.y) / d) * keep;
   }
 }

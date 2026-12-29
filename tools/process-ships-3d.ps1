@@ -49,22 +49,35 @@ public static class ShipOps {
 $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
 $quality = New-Object System.Drawing.Imaging.EncoderParameters 1
 $quality.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality, [long]86)
-$n = 0
-foreach ($ship in 'falcon', 'hammer', 'viper', 'lancer', 'hornet', 'tempest') {
-  foreach ($tier in 0..3) {
-    $raw = New-Object System.Drawing.Bitmap (Join-Path $Source "ship_${ship}_t$tier.png")
-    $flat = New-Object System.Drawing.Bitmap 1024, 1024, ([System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
-    $g = [System.Drawing.Graphics]::FromImage($flat)
+
+function Save-Hull([string]$file, [string]$name) {
+  $raw = New-Object System.Drawing.Bitmap $file
+  $g = $null
+  if ($raw.Width % 512) {
+    # The mask counts whole pixels.
+    $even = New-Object System.Drawing.Bitmap 1024, 1024, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($even)
     $g.InterpolationMode = 'HighQualityBicubic'
-    # The colour of the painted outlines, so no edge can shine through.
-    $g.Clear([System.Drawing.Color]::FromArgb(18, 20, 26))
     $g.DrawImage($raw, 0, 0, 1024, 1024)
-    $g.Dispose()
-    $flat.Save((Join-Path $Dest "hull_${ship}_$tier.jpg"), $jpeg, $quality)
-    $mask = [ShipOps]::Mask($raw, 512)
-    $mask.Save((Join-Path $Dest "hull_${ship}_${tier}_mask.png"), [System.Drawing.Imaging.ImageFormat]::Png)
-    $mask.Dispose(); $flat.Dispose(); $raw.Dispose()
-    $n++
+    $g.Dispose(); $raw.Dispose()
+    $raw = $even
   }
+  $flat = New-Object System.Drawing.Bitmap 1024, 1024, ([System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+  $g = [System.Drawing.Graphics]::FromImage($flat)
+  $g.InterpolationMode = 'HighQualityBicubic'
+  # The colour of the painted outlines, so no edge can shine through.
+  $g.Clear([System.Drawing.Color]::FromArgb(18, 20, 26))
+  $g.DrawImage($raw, 0, 0, 1024, 1024)
+  $g.Dispose()
+  $flat.Save((Join-Path $Dest "hull_$name.jpg"), $jpeg, $quality)
+  $mask = [ShipOps]::Mask($raw, 512)
+  $mask.Save((Join-Path $Dest "hull_${name}_mask.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+  $mask.Dispose(); $flat.Dispose(); $raw.Dispose()
 }
-Write-Host "$n ships written to $Dest"
+
+foreach ($ship in 'falcon', 'hammer', 'viper', 'lancer', 'hornet', 'tempest') {
+  foreach ($tier in 0..3) { Save-Hull (Join-Path $Source "ship_${ship}_t$tier.png") "${ship}_$tier" }
+}
+# As she stands in the hangar after the first mission.
+Save-Hull (Join-Path $Source 'art_v5\ship_falcon_damaged.png') 'falcon_damaged'
+Write-Host "Ships written to $Dest"

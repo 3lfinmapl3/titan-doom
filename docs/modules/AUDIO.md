@@ -23,7 +23,9 @@ the same two buses, so the volume settings cover both.
 | Wave starts | `wave_incoming` |
 | Boss 10% inside the view, once per boss | `super_boss` for the TITAN, `boss_signal` for the others |
 | Hull at 30% or less | `critical`, then a quieter reminder every 9 s; it fades out at 38%, when paused and when shot down |
-| Level cleared | `level_end` |
+| Level cleared, or the simulation won | `sting_victory`, the last hit of the victory song |
+| Mission lost | synth (`defeatSting`) |
+| Barrow at work | synth: `drill`, `weld`, `tapMetal`, quieter from across the hall |
 | Alien Tech / power-up collected | `tech_pickup` / `power_up` |
 | Upgrade; other purchases | `ship_upgrade`; `buy_powerup` |
 | Carousel turn; ship close-up | `ship_surf`; `ship_zoom` |
@@ -61,7 +63,7 @@ one plays.
   (`SongPlayer.prepare`). The homecoming plays on through the debrief.
   Mission 2 uses `hangar`, `yard`, `alone` and `bill`; `music.cut()` stops a song dead when the
   light appears.
-- **Missing:** the victory and defeat stings. Nothing plays in their place.
+- **Missing:** a recorded defeat sting. The synth one plays.
 
 ## Balance
 Effects have their own compressor, so a wild fight can't bury the music or push
@@ -70,6 +72,9 @@ it down. `BATTLE_LEVEL` and `MENU_LEVEL` (`config/music.ts`) and `trim`
 about level with the loudest moments of a normal fight (around -23 dB RMS).
 
 ## Preparing recordings
+The victory song is over a minute long. `CUTS` in the tool keeps only its finale, 51.7 s to 60.2 s, cut between MP3
+frames so nothing is encoded twice.
+
 `node tools/process-sfx.mjs` reads `ClaudeAssets/art_v1/sfx`, trims silence,
 adds short fades, evens out loudness and writes 16-bit WAV. MP3s are copied.
 The soundtrack is copied from `ClaudeAssets/music_v2` by the same tool; the cutting points are in

@@ -6,14 +6,14 @@
   A painting that isn't there yet gets a stand-in made from older art, so the
   game always runs. Run it again when new paintings arrive.
 
-  Usage:  powershell -ExecutionPolicy Bypass -File tools/process-art-v4.ps1 [-Source <dir>]
+  Usage:  powershell -ExecutionPolicy Bypass -File tools/process-art-v4.ps1 [-Source <dir>] [-Later]
 #>
 param(
   [string]$Source = (Join-Path $PSScriptRoot '..\..\art_v4'),
-  [string]$Suits = (Join-Path $PSScriptRoot '..\..\art_v2'),
   [string]$Hangar = (Join-Path $PSScriptRoot '..\..\art_v3'),
   [string]$Game = (Join-Path $PSScriptRoot '..\public\assets\v2'),
-  [string]$Dest = (Join-Path $PSScriptRoot '..\public\assets\v4')
+  [string]$Dest = (Join-Path $PSScriptRoot '..\public\assets\v4'),
+  [switch]$Later
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'art-lib.ps1')
@@ -143,20 +143,9 @@ if (Test-Art 'wrecker_weapons') {
 }
 
 Write-Host 'Hangar'
-if (Test-Art 'voss_hangar') { $b = Open-Art 'voss_hangar'; Save-Whole $b 1536 1024 'voss_hangar.jpg'; $b.Dispose() }
-else {
-  $b, $g = New-Canvas 1536 1024 $true
-  $hall = Open-Art 'hangar_pads' $Hangar; Draw-Part $g $hall @(0, 0, 1536, 1024) @(0, 0, $hall.Width, $hall.Height); $hall.Dispose()
-  $shade = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(110, 8, 4, 20)); $g.FillRectangle($shade, 0, 0, 1536, 1024); $shade.Dispose()
-  $s = Open-Art 'suit_barrow' $Suits; Draw-Part $g $s @(130, 290, 652, 869) @(0, 0, $s.Width, $s.Height); $s.Dispose()
-  $s = Open-Art 'suit_voss' $Suits; Draw-Part $g $s @(500, 150, 869, 1158) @(0, 0, $s.Width, $s.Height); $s.Dispose()
-  $g.Dispose(); Save-Bitmap $b 'voss_hangar.jpg'; $b.Dispose()
-}
-if (Test-Art 'voss_beads') { $b = Open-Art 'voss_beads'; Save-Whole $b 1536 1024 'voss_beads.jpg'; $b.Dispose() }
-else {
-  $s = Open-Art 'suit_voss_portrait' $Suits; $b, $g = New-Canvas 1536 1024 $true
-  Draw-Part $g $s @(0, 0, 1536, 1024) @(345, 780, 710, 473); $s.Dispose()
-  $g.Dispose(); Save-Bitmap $b 'voss_beads.jpg'; $b.Dispose()
+# The commander's visit waits for mission 3 (docs/story/LATER.md): not part of the game until then.
+if ($Later) {
+  foreach ($name in 'voss_hangar', 'voss_beads') { $b = Open-Art $name; Save-Whole $b 1536 1024 "$name.jpg"; $b.Dispose() }
 }
 if (Test-Art 'barrow_wing') { $b = Open-Art 'barrow_wing' } else { $b = Open-Art 'barrow_bill' $Hangar }
 Save-Whole $b 1536 1024 'barrow_wing.jpg'; $b.Dispose()

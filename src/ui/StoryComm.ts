@@ -6,7 +6,7 @@
  */
 import Phaser from 'phaser';
 import { radio, speak } from '../audio/sounds';
-import { CAST } from '../story/cast';
+import { CAST, silent } from '../story/cast';
 import type { CommLayout, Dialogue, Line } from '../story/Dialogue';
 import { CALL_SIZE, CallPanel } from './CallPanel';
 
@@ -77,7 +77,7 @@ export class StoryComm {
       this.typed = 0;
       this.redraw = 0;
       // Nobody crackles who stands in the same room.
-      if (!this.faceToFace || line.layout === 'call') radio();
+      if ((!this.faceToFace || line.layout === 'call') && !silent(line.speaker.mood)) radio();
     }
     if (line) this.shownLine = line;
     const last = this.shownLine;
@@ -94,7 +94,7 @@ export class StoryComm {
     if (this.glitch) radio();
     const shown = line ? this.dialogue.shown : last.text.length;
     if (line && shown > this.typed) {
-      for (let i = this.typed; i < shown; i++) speak(CAST[line.speaker.who].voice, line.text, i);
+      if (!silent(line.speaker.mood)) for (let i = this.typed; i < shown; i++) speak(CAST[line.speaker.who].voice, line.text, i);
       this.typed = shown;
     }
     this.redraw -= dt;

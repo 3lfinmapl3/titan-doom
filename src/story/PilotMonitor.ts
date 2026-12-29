@@ -47,7 +47,17 @@ const LOW_RELIEF = 0.2;
 const RELIEF_FADE = 0.03;
 const LOW_HULL = 0.25;
 
+/** What one flight learned about the pilot, for the next try. */
+export interface Form {
+  toughness: number;
+  limit: number;
+}
+
+/** Each step of `ease`: what it takes off the pressure (up to `most`), and how tough it may still get. */
+const EASE = { step: 0.12, most: 0.5, top: 0.75, less: 0.2 } as const;
+
 export class PilotMonitor {
+  private help = 0;
   toughness = START;
   /** The last stretch that was judged. */
   last: Judgement | null = null;
@@ -83,15 +93,35 @@ export class PilotMonitor {
       weight += WEIGHTS[key];
     }
     if (this.downs === 0) this.limit = Math.min(1, this.limit + LIMIT_CREEP);
-    this.toughness = clamp(this.toughness + clamp((sum / weight - PAR) * GAIN, -STEP_DOWN, this.downs > 0 ? 0 : STEP_UP), 0, this.limit);
+    this.toughness = clamp(this.toughness + clamp((sum / weight - PAR) * GAIN, -STEP_DOWN, this.downs > 0 ? 0 : STEP_UP), 0, this.top);
     return j;
   }
 
+  get form(): Form {
+    return { toughness: this.toughness, limit: this.limit };
+  }
+
+  /** Steps of help after losing again and again; 0 = none. */
+  get ease(): number {
+    return this.help;
+  }
+
+  /** Goes on where an earlier flight ended. */
+  resume(form: Form, ease = 0): void {
+    this.help = ease;
+    this.limit = form.limit;
+    this.toughness = Math.min(form.toughness, this.top);
+  }
+
+  private get top(): number {
+    return Math.min(this.limit, this.help > 0 ? Math.max(0, EASE.top - this.help * EASE.less) : 1);
+  }
+
   /** The player was shot down: back off at once. */
-  onDown(): void {
+  onDown(drop = LIMIT_DROP): void {
     this.downs++;
     this.relief = DOWN_RELIEF;
-    this.limit = Math.max(LIMIT_LEAST, Math.min(this.limit, this.toughness) - LIMIT_DROP);
+    this.limit = Math.max(LIMIT_LEAST, Math.min(this.limit, this.toughness) - drop);
     this.toughness = Math.min(this.toughness, this.limit);
   }
 
@@ -100,7 +130,7 @@ export class PilotMonitor {
     const p = this.world.player;
     this.relief = Math.max(0, this.relief - RELIEF_FADE * dt);
     if (p.status === 'active' && p.hull < p.maxHull * LOW_HULL) this.relief = Math.max(this.relief, LOW_RELIEF);
-    this.world.director.pressure = lerp(PRESSURE[0], PRESSURE[1], this.toughness) - this.relief;
+    this.world.director.pressure = lerp(PRESSURE[0], PRESSURE[1], this.toughness) - this.relief - Math.min(EASE.most, this.ease * EASE.step);
   }
 
   private score(): Judgement {

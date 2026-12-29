@@ -6,7 +6,7 @@ in when the fight turns, and survive.
 
 ## Status
 
-v0.18: ACT I of the story from the escape over the Titan to the landing at home, with a 7 to 8 minute mission that adapts to the player. See `docs/` for the design and module notes.
+v0.20: ACT I of the story so far has two missions, from the escape over the Titan to Barrow's simulation in the scrapyard. Both adapt to the player, and the second can be lost and retried. See `docs/` for the design and module notes.
 
 ## Running it
 

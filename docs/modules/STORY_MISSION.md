@@ -123,17 +123,33 @@ Every line and scene is in [SCRIPT.md](../story/SCRIPT.md).
 |---|---|
 | `story/missions.ts` | The list of missions and which one is next |
 | `story/StoryMission.ts` | What all missions share: dialogue, controls, score, hull rules |
-| `story/ThreeBlinks.ts` | The flight: rings, practice, scavengers, the light, the way home |
+| `story/ThreeBlinks.ts` | The flight: rings, practice, Barrow's simulation, the light, the way home |
 | `story/Course.ts`, `practice.ts` | The rings, and the pods, turrets and wires to train on |
 | `story/Signal.ts`, `blinks.ts` | The far light and the three-blink pattern |
 | `story/Bill.ts` | What each knock costs |
+| `story/defeats.ts` | Defeats in a row, until the game is closed, and the help they bring |
 | `story/HangarVisit.ts` | The scripts before and after the flight |
 | `scenes/HangarStoryScene.ts` | Shows both scripts; `after` in its data means the return |
-| `ui/debrief.ts` | Rewards and the closing line of each mission |
+| `ui/HangarLife.ts` | Ships and shooting stars outside the window, sparks where Barrow works |
+| `ui/ShipMonitor.ts` | The last picture as Barrow's monitor shows it |
+| `ui/debrief.ts` | Rewards and closing line of each mission, and the screen after a defeat |
 
 The STORY button opens a picker once the first mission is done. The path is hangar visit, the way
-out (`CutsceneScene` with `index: 1`), flight (`MissionScene`), hangar again with the bill, then the debrief. Following the light or
-turning back both work: only Voss's words change. The first finish pays 300 EXP.
+out (`CutsceneScene` with `index: 1`), flight (`MissionScene`), hangar again with the bill, then the debrief. The first finish pays 300 EXP.
+
+### The simulation can be lost
+
+- The hull never falls below 15% (`world.hullFloor`). When it gets there, `ThreeBlinks.lose()` replaces the rest of the script
+  (`divert`): Barrow calls the machines off, and `mission.failed` brings the hangar doors down over the red console.
+- RETRY starts `MissionScene` with `again`: the same bill, what the `PilotMonitor` learned, and the steps of help. The flight
+  begins with the first wave.
+- From the third defeat in a row each step of help (`defeats.ease`) lowers the pressure, the machines' hull and damage, and how
+  tough they may become. A win clears it.
+- The first volley can't hurt. The Falcon dodges it by herself, and what she hits meanwhile isn't billed.
+- The first wave runs at least 90 s, the second 290 s and ends on a big squadron. In the tests a pilot who dodges wins 7 of 8
+  first tries; one who only circles needs three to six.
+
+The light holds still only once everything is said (`signal.open`). Reaching it puts it out; after 20 s it goes out by itself.
 
 To add a mission: extend `StoryMission`, list it in `MISSIONS`, and give it rewards in
 `meta/story.ts` and a line in `ui/debrief.ts`.

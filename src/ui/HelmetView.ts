@@ -37,10 +37,10 @@ export class HelmetView {
     scene.tweens.add({ targets: this.rim, alpha: 1, duration: 500, delay: 300 });
   }
 
-  /** To black, or back from it. */
-  fade(to: number, ms: number): void {
+  /** To black, or back from it. `rim`: false when nobody wears it. */
+  fade(to: number, ms: number, rim = true): void {
     this.scene.tweens.killTweensOf(this.dark);
     this.scene.tweens.add({ targets: this.dark, alpha: to, duration: ms, ease: 'Sine.easeInOut' });
-    this.scene.tweens.add({ targets: this.rim, alpha: 1 - to, duration: ms });
+    this.scene.tweens.add({ targets: this.rim, alpha: rim ? 1 - to : 0, duration: ms });
   }
 }

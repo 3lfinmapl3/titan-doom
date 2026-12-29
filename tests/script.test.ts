@@ -14,13 +14,12 @@ interface Shape {
   text: number;
   mood: number;
   usual: string;
-  who?: string;
 }
 const IN_FLIGHT: Record<string, Shape> = {
   voss: { mood: 0, text: 1, usual: '' }, barrow: { mood: 0, text: 1, usual: '' }, pilot: { text: 0, mood: 2, usual: 'calm' },
 };
 const IN_HANGAR: Record<string, Shape> = {
-  voss: { text: 0, mood: 1, usual: 'stern' }, inPerson: { text: 0, mood: 1, usual: 'stern', who: 'voss' }, barrow: { text: 0, mood: 1, usual: 'calm' }, pilot: { text: 0, mood: 1, usual: 'calm' },
+  barrow: { text: 0, mood: 1, usual: 'calm' }, pilot: { text: 0, mood: 1, usual: 'calm' },
 };
 const SOURCES: readonly (readonly [string, Record<string, Shape>])[] = [
   ['src/story/OpeningMission.ts', IN_FLIGHT], ['src/story/ThreeBlinks.ts', IN_FLIGHT], ['src/story/HangarVisit.ts', IN_HANGAR],
@@ -45,7 +44,7 @@ function spoken(): string[] {
         const shape = shapes[name];
         if (shape) {
           const moods = texts(n.arguments[shape.mood]) ?? [shape.usual];
-          for (const text of texts(n.arguments[shape.text]) ?? []) for (const mood of moods) out.push(line(shape.who ?? name, mood, text));
+          for (const text of texts(n.arguments[shape.text]) ?? []) for (const mood of moods) out.push(line(name, mood, text));
         } else if (name === 'alarm' || name === 'warn') for (const text of texts(n.arguments[0]) ?? []) out.push(line('ship', 'alert', text));
       }
       // this.radio = { text, alert }

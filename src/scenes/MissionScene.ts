@@ -27,7 +27,8 @@ import { newSkillRecord } from '../sim/director/SkillRecord';
 import { World } from '../sim/World';
 import { OpeningMission } from '../story/OpeningMission';
 import type { Score, Shot, StoryMission } from '../story/StoryMission';
-import { ThreeBlinks } from '../story/ThreeBlinks';
+import { defeats } from '../story/defeats';
+import { ThreeBlinks, type Again } from '../story/ThreeBlinks';
 import * as sfx from '../audio/sounds';
 import { HANDOVER } from '../story/film/EscapeFilm';
 import { LAUNCH_HANDOVER } from '../story/film/LaunchFilm';
@@ -52,7 +53,8 @@ const CAMERA: Readonly<Record<Shot, { view: number; lean: number }>> = {
 /** How the picture opens: on from the film before it, or out of the dark. */
 export type Entry = 'seamless' | 'dark';
 /** `index`: which mission (story/missions.ts). */
-export type MissionData = MenuData & { index?: number; entry?: Entry };
+/** `again`: another try after a defeat, from where it can be lost. */
+export type MissionData = MenuData & { index?: number; entry?: Entry; again?: Again };
 
 /** Shared with MissionHudScene. */
 export interface MissionSession {
@@ -69,6 +71,8 @@ export interface MissionSession {
   leave(): void;
   /** The mission has a last scene in the hangar: goes there. `paid`: what it earned. */
   epilogue: ((paid: { exp: number } | null) => void) | null;
+  /** The mission was lost: flies the part that matters again. */
+  retry: () => void;
 }
 
 export class MissionScene extends Phaser.Scene {
@@ -95,7 +99,7 @@ export class MissionScene extends Phaser.Scene {
     super('mission');
   }
 
-  create({ store, profile, index = 0, entry = 'dark' }: MissionData): void {
+  create({ store, profile, index = 0, entry = 'dark', again }: MissionData): void {
     this.clock = new FixedStep();
     this.score = undefined;
     const world = new World({
@@ -103,15 +107,18 @@ export class MissionScene extends Phaser.Scene {
       // A throwaway record: the story never counts towards rank.
       skill: newSkillRecord(), tech: 0, now: Date.now(), scripted: true,
     });
-    const three = index === 1 ? new ThreeBlinks(world, profile.pilot.name) : null;
+    const three = index === 1 ? new ThreeBlinks(world, profile.pilot.name, again) : null;
     const mission = three ?? new OpeningMission(world, profile.pilot.name);
     this.chimes = 0;
     mission.onMoment = (m) => {
-      if (m === 'gate') sfx.ring(this.chimes++);
-      else {
-        this.chimes = 0;
-        sfx.billed();
+      if (m === 'gate') {
+        sfx.ring(this.chimes++);
+        return;
       }
+      this.chimes = 0;
+      ({ billed: sfx.billed, dodge: sfx.dodge, won: sfx.victory, lost: sfx.defeatSting })[m]();
+      if (m === 'won') defeats.clear(index);
+      if (m === 'lost') defeats.add(index);
     };
     const input = new InputHub();
     input.add(new KeyboardControls(this));
@@ -142,8 +149,13 @@ export class MissionScene extends Phaser.Scene {
       },
       epilogue: three && ((paid) => {
         this.scene.stop('missionHud');
-        this.scene.start('hangarStory', { store, profile, after: { world, bill: three.bill, obeyed: three.obeyed ?? true, paid } });
+        this.scene.start('hangarStory', { store, profile, after: { world, bill: three.bill, paid } });
       }),
+      retry: () => {
+        this.scene.stop('missionHud');
+        const next: Again | undefined = three ? { bill: three.bill, form: three.monitor.form, ease: defeats.ease(index) } : undefined;
+        this.scene.start('mission', { store, profile, index, again: next });
+      },
     };
     this.scale.on('resize', this.onResize, this);
     this.events.once('shutdown', () => {

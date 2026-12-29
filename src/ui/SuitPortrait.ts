@@ -55,9 +55,9 @@ export class SuitPortrait {
     this.root = scene.add.container(0, 0, [this.body, this.layers.spill, this.layers.lamp]);
   }
 
-  /** `clock` runs all the time; `talking` while the line is still typing. */
-  draw(who: CastId, mood: Mood, clock: number, talking: boolean): void {
-    const goal = moodLight(mood, clock, talking);
+  /** `clock` runs all the time; `talking` while the line is still typing; `age`: seconds since it began. */
+  draw(who: CastId, mood: Mood, clock: number, talking: boolean, age: number): void {
+    const goal = moodLight(mood, clock, talking, age);
     if (who !== this.who) {
       this.show(who);
       this.light = goal;

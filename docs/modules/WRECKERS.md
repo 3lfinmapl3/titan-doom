@@ -28,6 +28,9 @@ with a boss, and later in the story with the Alien Tech.
 `buildWave(level, budget, rng, mob)` in `sim/waves.ts` takes `'wreckers'` or `'swarm'`;
 `levelSystem.ts` picks the swarm for the whole of a level that has a boss.
 
+In mission 2 the same ships are Barrow's machines, built from Wrecker scrap. The Crusher waits for the real raiders
+([LATER.md](../story/LATER.md)).
+
 Tests: `tests/wreckers.test.ts` covers every weapon and its answer.
 
 Art: `public/assets/v4`, made by `tools/process-art-v4.ps1` from `ClaudeAssets/art_v4`. Until a

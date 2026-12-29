@@ -13,7 +13,10 @@ export class BillTicker {
   private shown = 0;
   private rows: Phaser.GameObjects.Text[] = [];
 
-  constructor(private readonly scene: Phaser.Scene, private readonly bill: Bill, private readonly depth: number) {}
+  constructor(private readonly scene: Phaser.Scene, private readonly bill: Bill, private readonly depth: number) {
+    // Another try goes on with the old bill: only what is new slides in.
+    this.shown = bill.lines.length;
+  }
 
   update(): void {
     while (this.shown < this.bill.lines.length) this.add(this.bill.lines[this.shown++]!);

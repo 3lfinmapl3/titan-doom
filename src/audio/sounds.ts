@@ -485,13 +485,48 @@ export const billed = (): void =>
   });
 
 /** Someone at work on a hull, not far away. */
-export const tapMetal = (): void =>
+export const tapMetal = (k = 1): void =>
   play('tap-metal', 0.08, 0.5, (t) => {
     const f = 1400 + Math.random() * 500;
-    audio.tone(t, { type: 'triangle', freq: f, dur: 0.28, gain: 0.07 });
-    audio.tone(t, { type: 'sine', freq: f * 2.76, dur: 0.12, gain: 0.03 });
-    audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.03, gain: 0.08 });
+    audio.tone(t, { type: 'triangle', freq: f, dur: 0.28, gain: 0.07 * k });
+    audio.tone(t, { type: 'sine', freq: f * 2.76, dur: 0.12, gain: 0.03 * k });
+    audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.03, gain: 0.08 * k });
   });
+/** A drill: it runs up, bites, and labours. */
+export const drill = (k = 1): void =>
+  play('drill', 0.3, 1.1, (t) => {
+    const f = 118 + Math.random() * 24;
+    audio.tone(t, { type: 'sawtooth', freq: f * 0.6, to: f * 1.5, dur: 0.24, gain: 0.06 * k, attack: 0.04, lowpass: 1900 });
+    audio.tone(t, { type: 'sawtooth', freq: f * 1.5, to: f * 1.15, at: 0.22, dur: 0.6, gain: 0.075 * k, lowpass: 2300 });
+    audio.tone(t, { type: 'square', freq: f * 4.5, to: f * 3.5, at: 0.22, dur: 0.58, gain: 0.018 * k, lowpass: 3000 });
+    audio.noise(t, { filter: 'bandpass', freq: 2500, to: 1800, q: 3, at: 0.24, dur: 0.55, gain: 0.06 * k });
+  });
+/** A welding torch: crackle after crackle. */
+export const weld = (k = 1): void =>
+  play('weld', 0.3, 0.9, (t) => {
+    audio.noise(t, { filter: 'bandpass', freq: 5200, q: 1.4, dur: 0.75, gain: 0.035 * k, attack: 0.05 });
+    for (let i = 0; i < 7; i++) audio.noise(t, { filter: 'highpass', freq: 2800 + Math.random() * 2400, at: Math.random() * 0.7, dur: 0.025 + Math.random() * 0.04, gain: 0.1 * k });
+  });
+/** Something heavy has come off. It rolls a little. */
+export const thud = (): void =>
+  play('thud', 0.4, 1.3, (t) => {
+    audio.tone(t, { type: 'sine', freq: 92, to: 34, dur: 0.42, gain: 0.6 });
+    audio.noise(t, { filter: 'lowpass', freq: 1300, to: 140, dur: 0.24, gain: 0.45 });
+    [0, 0.26, 0.42, 0.53].forEach((at, i) => {
+      audio.tone(t, { type: 'triangle', freq: 610 + i * 70, at, dur: 0.3 - i * 0.04, gain: 0.11 / (i + 1) });
+      audio.noise(t, { filter: 'bandpass', freq: 2100, q: 2, at, dur: 0.05, gain: 0.16 / (i + 1) });
+    });
+  });
+/** A very long bill comes out. */
+export const paper = (): void =>
+  play('paper', 0.4, 1, (t) => {
+    for (let i = 0; i < 6; i++) audio.noise(t, { filter: 'bandpass', freq: 3200 + Math.random() * 2600, q: 0.9, at: i * 0.11 + Math.random() * 0.04, dur: 0.1, gain: 0.07, attack: 0.02 });
+  });
+/** She throws herself aside. */
+export const dodge = (): void => {
+  cue('whoosh1');
+  play('dodge', 0.5, 1.6, (t) => audio.tone(t, { type: 'sine', freq: 150, to: 46, dur: 1.4, gain: 0.3 }));
+};
 
 /** A lamp coming on far away: hardly a sound at all. */
 export const blink = (): void =>
@@ -574,11 +609,17 @@ const openSynth = (): void =>
     audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.3, gain: 0.05 });
   });
 
+/** Seconds in front of the sting that only help it to decode. */
+const STING_LEAD = 0.2;
+
 /** Level cleared. Takes over from whatever the battle was still playing. */
 export function levelCleared(): void {
   samples.fadeStage(0.3);
-  cue('levelEnd', fanfare);
+  victory();
 }
+
+/** The hit the victory song ends on (tools/process-sfx.mjs cuts it out). */
+export const victory = (): void => cue('victory', fanfare, { from: STING_LEAD });
 
 export const titleReveal = (): void => cue('titleReveal');
 

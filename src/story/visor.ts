@@ -13,6 +13,8 @@ interface MoodLight {
   period: number;
   /** Fast, uneven shimmer: share of the brightness. */
   shimmer: number;
+  /** What it does as the line begins: flares up, or goes dark for a moment. */
+  onset?: 'flare' | 'blink';
 }
 
 const MOODS: Readonly<Record<Mood, MoodLight>> = {
@@ -25,7 +27,18 @@ const MOODS: Readonly<Record<Mood, MoodLight>> = {
   disappointed: { lamp: 0.62, spill: 0.26, breath: 0.28, period: 2.6, shimmer: 0 },
   // Burnt down to embers, and close to going out at the bottom of each breath.
   grief: { lamp: 0.36, spill: 0.2, breath: 0.65, period: 3.4, shimmer: 0 },
+  // Flares up, then pulls back.
+  defensive: { lamp: 0.62, spill: 0.4, breath: 0.12, period: 1.9, shimmer: 0.06, onset: 'flare' },
+  shocked: { lamp: 0.85, spill: 0.7, breath: 0, period: 1, shimmer: 0.05, onset: 'flare' },
+  offended: { lamp: 1, spill: 0.75, breath: 0.38, period: 0.8, shimmer: 0 },
+  confused: { lamp: 0.72, spill: 0.4, breath: 0.42, period: 1.5, shimmer: 0.1 },
+  scoffing: { lamp: 0.86, spill: 0.45, breath: 0, period: 1, shimmer: 0, onset: 'blink' },
+  // Bounces along with it.
+  laughing: { lamp: 0.95, spill: 0.85, breath: 0.45, period: 0.42, shimmer: 0 },
+  thinking: { lamp: 0.42, spill: 0.2, breath: 0.12, period: 5, shimmer: 0 },
 };
+
+const ONSET = { flare: 0.7, blinkAt: 0.25, blinkFor: 0.3 } as const;
 
 /** Seconds for the light to settle into a new mood: it sinks slowly and flares up fast. */
 const SINK = 0.9;
@@ -36,9 +49,14 @@ export interface VisorLight {
   spill: number;
 }
 
-/** Where the light is heading at `clock` seconds. */
-export function moodLight(mood: Mood, clock: number, talking: boolean): VisorLight {
+/** Where the light is heading at `clock` seconds, `age` seconds into the line. */
+export function moodLight(mood: Mood, clock: number, talking: boolean, age = Infinity): VisorLight {
   const m = MOODS[mood];
+  if (m.onset === 'flare' && age < ONSET.flare) {
+    const k = 1 - age / ONSET.flare;
+    return { lamp: m.lamp + (1 - m.lamp) * k, spill: m.spill + (1 - m.spill) * k };
+  }
+  if (m.onset === 'blink' && age > ONSET.blinkAt && age < ONSET.blinkAt + ONSET.blinkFor) return { lamp: 0.08, spill: 0.02 };
   const breath = 1 - m.breath * (0.5 - 0.5 * Math.cos((clock / m.period) * Math.PI * 2));
   const shimmer = 1 - m.shimmer * (0.5 + 0.5 * Math.sin(clock * 47) * Math.sin(clock * 31));
   // Speech shows on the glass, a little in the lamps.

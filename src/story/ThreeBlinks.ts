@@ -1,23 +1,27 @@
 /**
  * Mission 2 of ACT I: "Three Blinks", the part that is flown. Barrow checks the
  * repaired Falcon in the scrapyard: a course of rings, three tricks on old
- * drones, then a light that shouldn't be there, and the Wreckers. About six
- * minutes. What comes before and after it, in the hangar, is HangarVisit.ts.
+ * drones, then a real battle against machines Barrow built from raiders' wrecks,
+ * and a light that shouldn't be there. About twelve minutes. What comes before
+ * and after it, in the hangar, is HangarVisit.ts.
+ *
+ * The battle can be lost. The next try begins with it (`Again`).
  *
  * The lines are from docs/story/SCRIPT.md: change both.
  */
 import type { AlienDef } from '../config/aliens';
 import type { Device } from '../sim/hazards/HazardField';
-import type { Alien } from '../sim/types';
+import type { Alien, ControlIntent } from '../sim/types';
 import type { World } from '../sim/World';
 import { Bill } from './Bill';
 import type { Mood } from './cast';
 import { Course } from './Course';
 import { practiceDrone } from './practice';
+import type { Form } from './PilotMonitor';
 import { until, wait, type Script, type Wait } from './script';
 import { Signal } from './Signal';
-import { breather, crusher, squadron } from './squadrons';
-import { StoryMission } from './StoryMission';
+import { breather, squadron } from './squadrons';
+import { HULL_FLOOR, StoryMission } from './StoryMission';
 
 const RINGS = 14;
 /** Rings in a row without a knock that earn a compliment. */
@@ -26,23 +30,45 @@ const CLEAN_RUN = 4;
 const BILL_GAP = 1.2;
 /** Where a trick is set up, and how far away it may fall before it is set up again. */
 const STAGE = { at: 950, lost: 1900 } as const;
-/** Squadrons keep coming until the fight has run this long (seconds); then comes the big one. */
-const SCAVENGE = 105;
+/** The simulation, seconds: squadrons keep coming until a wave has run this long; the second one ends on a big one. */
+const FIRST_WAVE = 90;
+const SECOND_WAVE = 290;
+/** The most the Falcon patches up by itself in there. */
+const REPAIR_TO = 0.75;
+/** A defeat says more about the player's limit than being shot down once. */
+const DEFEAT_DROP = 0.22;
+/** Help after losing again and again: what each step leaves of a machine's hull and damage. */
+const EASED = { hull: 0.86, damage: 0.8 } as const;
+/** The volley the Falcon dodges by herself: its distance and speed, and the slow motion, in real seconds. */
+const VOLLEY = { from: 540, speed: 720, shots: 5, spread: 0.09, slow: 0.2, look: 0.7, dodge: 2.3, kick: 460 } as const;
+/** Slow motion when it is over, and how long it stays quiet for the sting. */
+const AFTERMATH = { slow: 0.25, seconds: 2.6, quiet: 5 } as const;
+/** How fast Barrow's machines leave when they are called off, units/s. */
+const LEAVE = 420;
+/** Barrow's example flies into the wire from this far off, at this speed, once the player is near enough to see it. */
+const EXAMPLE = { from: 330, speed: 210, seen: 640, patience: 12 } as const;
+/** Seconds the light waits to be followed. */
+const LIGHT_PATIENCE = 20;
 /** What Barrow has shown them drifts in with each. */
 const TRICKS = ['turret', 'wire', 'fuel', 'turret', 'fuel'] as const;
-const SIDES: readonly (readonly number[])[] = [[-Math.PI / 2, Math.PI / 2], [Math.PI], [-Math.PI / 2, Math.PI, Math.PI / 2]];
+const SIDES: readonly (readonly number[])[] = [[0], [-Math.PI / 2, Math.PI / 2], [Math.PI], [-Math.PI / 2, Math.PI, Math.PI / 2]];
 /** Nobody has to solve a trick to go on. */
 const PATIENCE = 45;
 const ORBIT = 105;
-/** Pods around the big one: how many, and seconds until a new one drifts in. */
-const PODS = { count: 5, every: 1.6, near: 420, far: 760 } as const;
 const PAUSE = 1.5;
-const LONG_PAUSE = 4;
+/** Quiet after every trick. */
+const REST = 3;
+
+/** Another try after a defeat: it begins with the simulation, and Barrow has forgotten nothing. */
+export interface Again {
+  bill: Bill;
+  form: Form;
+  /** Steps of help (story/defeats.ts). */
+  ease: number;
+}
 
 export class ThreeBlinks extends StoryMission {
-  override readonly bill = new Bill();
-  /** The player came back when the commander called. Null until then. */
-  obeyed: boolean | null = null;
+  override readonly bill: Bill;
   private course: Course | null = null;
   /** Rings since the last knock. */
   private clean = 0;
@@ -52,11 +78,18 @@ export class ThreeBlinks extends StoryMission {
   private prop: Device | null = null;
   private readonly tied: { drone: Alien; angle: number }[] = [];
   private docking = false;
-  private podTimer: number | null = null;
-  private readonly off: () => void;
+  /** The drone that shows what the wire does. */
+  private example: { drone: Alien; way: number; dx: number; dy: number } | null = null;
+  /** The ship moves by itself. */
+  private dodge: ControlIntent | null = null;
+  /** The hull decides now. */
+  private fighting = false;
+  private calledOff = false;
 
-  constructor(world: World, name: string | null) {
+  constructor(world: World, name: string | null, private readonly again: Again | null = null) {
     super(world, name, { start: 14_000, hold: 14_000, pace: 0 });
+    this.bill = again?.bill ?? new Bill();
+    if (again) this.monitor.resume(again.form, again.ease);
     const p = world.player;
     p.angle = p.aim = -Math.PI / 2;
     p.vy = -p.def.speed;
@@ -69,17 +102,10 @@ export class ThreeBlinks extends StoryMission {
     this.pulling = false;
     this.repairing = true;
     this.controls.stick = true;
-    this.off = world.bus.on('shipDestroyed', (e) => {
-      if (e.id === world.player.id) this.write(() => this.bill.shotDown());
-    });
   }
 
-  override destroy(): void {
-    super.destroy();
-    this.off();
-  }
-
-  override steer(input: Parameters<StoryMission['steer']>[0]): ReturnType<StoryMission['steer']> {
+  override steer(input: ControlIntent): ControlIntent {
+    if (this.dodge) return this.dodge;
     if (!this.docking) return super.steer(input);
     return { moveX: Math.cos(this.home.bearing) * 0.7, moveY: Math.sin(this.home.bearing) * 0.7, fire: false };
   }
@@ -89,7 +115,8 @@ export class ThreeBlinks extends StoryMission {
     if (this.field.bumps > this.bumps) {
       this.bumps = this.field.bumps;
       this.clean = 0;
-      this.write(() => this.bill.knock());
+      // What she hits while she steers herself is not the player's doing.
+      if (!this.dodge) this.write(() => this.bill.knock());
     }
     if (this.course) {
       this.course.step(dt);
@@ -98,20 +125,21 @@ export class ThreeBlinks extends StoryMission {
     }
     this.signal?.step(dt);
     this.hold(dt);
-    if (this.podTimer !== null && (this.podTimer -= dt) <= 0) {
-      this.podTimer = PODS.every;
-      if (this.field.devices.filter((d) => d.kind === 'fuel').length < PODS.count) this.dropPod();
-    }
+    if (this.example) this.fly(this.example, dt);
+    if (this.calledOff) this.leave(dt);
+    const p = this.world.player;
+    if (this.fighting && p.hull <= p.maxHull * HULL_FLOOR + 0.01) this.lose();
   }
 
   // ---------------------------------------------------------------- the mission
 
   protected *script(): Script {
-    yield* this.rings();
-    yield* this.practice();
+    if (!this.again) {
+      yield* this.rings();
+      yield* this.practice();
+    }
+    yield* this.simulation();
     yield* this.light();
-    yield* this.alone();
-    yield* this.quiet();
   }
 
   private *rings(): Script {
@@ -130,7 +158,7 @@ export class ThreeBlinks extends StoryMission {
       yield wait(0.2);
       if (!told && this.bill.knocks > 0) {
         told = true;
-        yield this.barrow('grief', 'I felt that. In my heart. And in my wallet.');
+        yield this.barrow('grief', '+2000...');
       } else if (!praised && this.clean >= CLEAN_RUN) {
         praised = true;
         yield this.barrow('alert', "Okay... okay! Now you're just showing off.");
@@ -138,7 +166,7 @@ export class ThreeBlinks extends StoryMission {
     }
     this.course = null;
     this.mark = null;
-    if (this.bill.knocks === 0) yield this.barrow('calm', "Not a scratch. I'm almost disappointed.");
+    if (this.bill.knocks === 0) yield this.barrow('calm', 'Not a scratch. I am supposed to be impressed, but I could really use the extra bucks, you know.');
     yield wait(1);
     this.gates = [];
   }
@@ -146,12 +174,15 @@ export class ThreeBlinks extends StoryMission {
   /** One trick at a time, each pointed out and never explained. */
   private *practice(): Script {
     const { field, controls } = this;
+    // Time to patch herself up: the machines come next.
+    this.repairTo = 1;
     controls.fire = true;
     this.charging = true;
     field.setCount(13);
     yield this.barrow('calm', "I put some old drones out there. They don't shoot. They barely fly. Be nice to them.");
     yield this.pilot("And if I'm not?");
-    yield this.barrow('calm', "That's the spirit.");
+    yield this.barrow('calm', 'I was hoping you would say that!');
+    yield wait(PAUSE);
 
     this.prop = field.add('fuel', field.ahead(STAGE.at, 0.2));
     this.kills = 0;
@@ -160,10 +191,10 @@ export class ThreeBlinks extends StoryMission {
       const drone = this.world.spawnAlien(practiceDrone(i, 40), at.x, at.y, { waveId: null, warping: false });
       this.tied.push({ drone, angle: (i / 3) * Math.PI * 2 });
     }
-    yield this.barrow('calm', 'You could shoot them one by one... or you could shoot the thing that goes BOOM.');
+    yield this.barrow('calm', 'You could shoot them one by one... or you could shoot the glowing orange thing that goes BOOM.');
     yield until(() => this.kills >= 3, PATIENCE);
     this.release();
-    yield wait(1.4);
+    yield wait(REST);
 
     const turret = (this.prop = field.add('turret', field.ahead(STAGE.at, 0.2)));
     yield this.barrow('calm', 'That turret is older than me. Say hello and it might like you.');
@@ -176,110 +207,190 @@ export class ThreeBlinks extends StoryMission {
       this.world.spawnAlien(practiceDrone(i, 130), turret.x + Math.cos(a) * 620, turret.y + Math.sin(a) * 620, { waveId: null, warping: false });
     }
     yield until(() => this.kills >= 3, PATIENCE / 2);
-    yield wait(1.2);
+    yield wait(REST);
 
-    this.prop = field.add('wire', field.ahead(STAGE.at, 0.2));
+    const wire = (this.prop = field.add('wire', field.ahead(STAGE.at, 0.2)));
+    yield this.barrow('calm', "Don't fly into the sparkly part. That part is for them.");
+    yield* this.showWire(wire);
     this.kills = 0;
     this.spawn([practiceDrone(0, 330), practiceDrone(2, 310)]);
-    yield this.barrow('calm', "Don't fly into the sparkly part. That part is for them.");
     yield until(() => this.kills >= 2, PATIENCE);
     this.release();
-    yield wait(1.4);
+    yield wait(REST);
   }
 
-  /** The music stops in the middle of a word. */
-  private *light(): Script {
-    const { controls, dialogue, field } = this;
-    this.barrow('calm', "Not bad, Cadet. Not bad at all. Come home, the soup's getting co-");
-    yield until(() => dialogue.spoken || dialogue.idle);
-    dialogue.cut();
-    this.abrupt = true;
-    this.score = null;
-    controls.fire = false;
-    field.setCount(20);
-    this.gps = true;
-    yield wait(2.6);
-    const signal = (this.signal = new Signal(this.world, this.home.bearing + Math.PI + this.world.rng.range(-0.4, 0.4)));
-    yield wait(4.6);
-    yield this.pilot('...Barrow. Do you see that?', 'field', 'alert');
-    yield this.barrow('calm', 'See what?');
-    yield wait(LONG_PAUSE);
-    yield this.pilot("Three blinks. It's three blinks, Barrow!", 'field', 'alert');
-    yield this.barrow('grief', "...That's not possible, kid.");
-    yield wait(PAUSE);
-    yield this.voss('stern', 'Cadet. Turn around.');
-    yield this.pilot("Commander, there's a signal, it's one of ours-", 'field', 'alert');
-    signal.watch();
-    yield this.voss('stern', 'There is nothing out there. Come home. That is an order.');
-    yield wait(PAUSE);
-    yield this.pilot("...How do you know what I'm looking at?");
-    yield wait(LONG_PAUSE);
-    this.obeyed = !signal.followed;
-    yield this.voss('stern', '...');
-    signal.out = true;
-    this.alarm('Enemy mob inbound.', 'alone');
-    yield wait(1.8);
+  /** One flies into it by itself, as an example. */
+  private *showWire(wire: Device): Script {
+    const { world } = this;
+    const other = wire.partner!;
+    const away = (): number => Math.hypot((wire.x + other.x) / 2 - world.player.x, (wire.y + other.y) / 2 - world.player.y);
+    yield until(() => away() < EXAMPLE.seen, EXAMPLE.patience);
+    const a = Math.atan2(other.y - wire.y, other.x - wire.x) + Math.PI / 2;
+    const [dx, dy] = [Math.cos(a), Math.sin(a)];
+    const drone = world.spawnAlien(practiceDrone(1, 0), wire.x + dx * EXAMPLE.from, wire.y + dy * EXAMPLE.from, { waveId: null, warping: false });
+    this.example = { drone, way: EXAMPLE.from, dx, dy };
+    yield until(() => !drone.alive, EXAMPLE.patience);
+    this.example = null;
+    yield wait(1);
   }
 
-  /** Everything Barrow just showed works on them, too. */
-  private *alone(): Script {
-    const { world, field, monitor, controls } = this;
-    const began = this.clock;
+  /** Barrow's machines. Everything from the practice works on them, too. */
+  private *simulation(): Script {
+    const { controls, field } = this;
     this.shot = 'fight';
-    this.signal = null;
-    this.gps = false;
-    this.pulling = true;
-    controls.fire = true;
+    this.abrupt = false;
     field.harm = 1;
     field.setCount(11);
-    yield this.barrow('alert', "Wreckers! They've come for the scrap. And you're parked in it!");
-    yield this.pilot('Can you get out here?', 'field', 'alert');
-    yield this.barrow('alert', "In what? You're WEARING my ship!");
-    yield wait(PAUSE / 2);
+    controls.fire = this.charging = true;
+    this.alarm('Enemy mob inbound.', 'alone');
+    yield wait(PAUSE);
+    this.pulling = true;
+    if (!this.again) yield* this.greeting();
     this.radio = null;
-    // Small ones, straight through the pods.
     for (let i = 0; i < 4; i++) field.add('fuel', field.ahead(560 + i * 90, 0.6));
-    this.mortal = true;
-    this.barrow('calm', 'Listen. Everything I just showed you... it works on them too.');
-    yield* this.wave(squadron(0, monitor.toughness, false, world.rng, 'wreckers'), [0]);
+    this.fighting = true;
+    this.repairTo = REPAIR_TO;
+    yield* this.siege(0, FIRST_WAVE, false);
     yield wait(2.5);
-
-    // Then faster ones, from everywhere.
-    for (let n = 0; n < 2 || this.clock - began < SCAVENGE; n++) {
-      for (const i of [n, n + 1]) field.add(TRICKS[i % TRICKS.length]!, field.ahead(800, 0.6));
-      yield* this.wave(squadron(n + 2, monitor.toughness, false, world.rng, 'wreckers'), SIDES[n % SIDES.length]!);
-      yield wait(breather(monitor.toughness));
-    }
-
-    // It comes through the wreckage, and the way out closes behind it.
-    field.setCount(18);
-    this.podTimer = 0;
-    this.spawn([crusher(monitor.toughness)], 0);
-    this.barrow('alert', "Oh, that's a big one. It eats anything, kid... so feed it the pods. ALL the pods!");
-    yield* this.wave(squadron(0, monitor.toughness, false, world.rng, 'wreckers'), [-1.2, 1.2]);
-    this.podTimer = null;
-    yield until(() => world.player.status === 'active' && world.hulks.length === 0);
+    yield this.pilot('You know I could just pay, without you having to send your whiny machines against me, right?');
+    yield this.barrow('calm', "Where's the fun in that? Let me simulate a REAL BATTLE!");
+    yield* this.siege(2, SECOND_WAVE, true, () => void this.barrow('laughing', 'I assembled these on my own, from enemy scraps. You like?'));
+    yield* this.won();
   }
 
-  private *quiet(): Script {
-    const { controls, field } = this;
-    this.mortal = false;
+  /** One of them opens fire, hard, and the Falcon gets out of the way by herself. */
+  private *greeting(): Script {
+    const { world, controls, monitor } = this;
+    const p = world.player;
+    // Nobody is shot down before they have made their entrance.
     controls.fire = false;
-    this.abrupt = false;
+    this.field.harm = 0;
+    this.spawn(squadron(0, monitor.toughness, false, world.rng, 'wreckers').slice(0, 3), 0);
+    yield this.pilot('Uhhh, Barrow? These do not look friendly to me.', 'field', 'shocked');
+    const near = world.aliens.filter((a) => a.alive && a.def.damage > 0).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    const at = near ? Math.atan2(near.y - p.y, near.x - p.x) : p.angle;
+    controls.stick = false;
+    this.slowTo = VOLLEY.slow;
+    this.onMoment('dodge');
+    for (let i = 0; i < VOLLEY.shots; i++) {
+      const a = at + Math.PI + (i - (VOLLEY.shots - 1) / 2) * VOLLEY.spread;
+      world.spawnProjectile({
+        team: 'alien', ownerId: null, kind: 'spore', x: p.x + Math.cos(at) * (VOLLEY.from + (i % 2) * 40), y: p.y + Math.sin(at) * (VOLLEY.from + (i % 2) * 40),
+        vx: Math.cos(a) * VOLLEY.speed, vy: Math.sin(a) * VOLLEY.speed, life: 1.6, radius: 13, damage: 0,
+        pierceLeft: 0, homing: 0, targetId: null, splash: 0, chain: 0, chainRange: 0, knockback: 0, spin: 0, stagger: 0,
+      });
+    }
+    this.dodge = { moveX: 0, moveY: 0, fire: false };
+    yield wait(VOLLEY.look);
+    const side = at + (Math.sin(p.angle - at) >= 0 ? Math.PI / 2 : -Math.PI / 2);
+    this.dodge = { moveX: Math.cos(side), moveY: Math.sin(side), fire: false };
+    p.vx += Math.cos(side) * VOLLEY.kick;
+    p.vy += Math.sin(side) * VOLLEY.kick;
+    yield wait(VOLLEY.dodge);
+    this.dodge = null;
+    this.slowTo = null;
+    this.field.harm = 1;
+    controls.stick = controls.fire = true;
+    yield this.barrow('calm', 'And they are not. Have fun!');
+  }
+
+  /**
+   * Squadron after squadron, each made for how the last one went, for at least
+   * `seconds`. `from` is where they start on the list; `last` ends it with a big one.
+   */
+  private *siege(from: number, seconds: number, last: boolean, remark?: () => void): Script {
+    const { world, field, monitor } = this;
+    const began = this.clock;
+    for (let n = 0, over = false; !over; n++) {
+      over = this.clock - began > seconds;
+      if (over && !last) return;
+      for (const i of [n, n + 1]) field.add(TRICKS[i % TRICKS.length]!, field.ahead(800, 0.6));
+      const enemies = squadron(from + n, monitor.toughness, over, world.rng, 'wreckers').map((d) => this.eased(d));
+      yield* this.wave(enemies, SIDES[(from + n) % SIDES.length]!, n === 0 ? remark : undefined);
+      if (!over) yield wait(breather(monitor.toughness));
+    }
+  }
+
+  private eased(def: AlienDef): AlienDef {
+    const { ease } = this.monitor;
+    return ease === 0 ? def : { ...def, hull: Math.round(def.hull * EASED.hull ** ease), damage: def.damage * EASED.damage ** ease };
+  }
+
+  private *won(): Script {
+    this.fighting = false;
+    this.controls.fire = false;
+    this.field.harm = 0;
+    this.abrupt = true;
     this.score = null;
-    this.shot = 'arrival';
-    field.harm = 0;
-    field.setCount(6);
-    this.gps = true;
-    yield wait(5);
-    yield this.barrow('grief', '...Cadet? Talk to me.');
+    this.slowTo = AFTERMATH.slow;
+    this.onMoment('won');
+    yield wait(AFTERMATH.seconds);
+    this.slowTo = null;
+    this.shot = 'flight';
+    yield wait(AFTERMATH.quiet);
+  }
+
+  private lose(): void {
+    this.fighting = false;
+    this.monitor.onDown(DEFEAT_DROP);
+    this.divert(this.lost());
+  }
+
+  /** Barrow calls them off. */
+  private *lost(): Script {
+    this.controls.stick = this.controls.fire = false;
+    this.radio = null;
+    this.pulling = this.repairing = false;
+    this.calledOff = true;
+    this.abrupt = true;
+    this.score = null;
+    this.slowTo = AFTERMATH.slow;
+    this.onMoment('lost');
+    yield wait(AFTERMATH.seconds);
+    this.slowTo = null;
+    this.docking = true;
+    yield this.barrow('calm', "Well, rush back to base. That bill ain't gonna pay itself.");
+    yield wait(0.4);
+    this.failed = true;
+  }
+
+  /** The music breaks off, and there it is. */
+  private *light(): Script {
+    const { controls, field, world } = this;
+    this.abrupt = false;
+    this.score = 'yard';
+    field.setCount(20);
     yield wait(PAUSE);
-    yield this.pilot('...');
-    yield this.pilot('Put it on the bill.');
-    yield this.barrow('alert', 'Ha... haha... HAHAHA! HAHAHAHAHA!');
+    yield this.pilot('Well? Call me a beginner again, Barrow, I dare ya.');
+    yield this.barrow('calm', 'Fly back to base, ya show off...');
+    this.abrupt = true;
+    this.score = null;
+    yield wait(1);
+    const p = world.player;
+    const heading = Math.hypot(p.vx, p.vy) > 40 ? Math.atan2(p.vy, p.vx) : p.angle;
+    const signal = (this.signal = new Signal(world, heading + world.rng.range(-0.35, 0.35)));
+    yield wait(7);
+    yield this.pilot('...Barrow. Did you see that?', 'field', 'alert');
+    yield this.barrow('calm', 'See what?');
+    yield wait(4);
+    yield this.pilot("Three blinks. It's three blinks, Barrow!", 'field', 'alert');
+    yield this.barrow('scoffing', `...${this.pilotName}, it is an open space, it could be anything.`);
+    signal.open = true;
+    yield until(() => signal.reached, LIGHT_PATIENCE);
+    signal.out = true;
+    yield this.voss('stern', `${this.pilotName}, come in...`);
+    yield wait(PAUSE);
+    yield this.pilot('Yes, Commander Voss.', 'field', 'alert');
+    yield this.voss('stern', 'I need to brief you at the base.');
+    yield this.barrow('laughing', 'Well, guess you are needed elsewhere, Captain I-am-your-senior.');
+    yield this.voss('stern', 'You too, Barrow.');
+    yield wait(PAUSE);
+    this.signal = null;
+    this.gps = true;
+    this.shot = 'arrival';
     controls.stick = false;
     this.docking = true;
-    yield wait(2.4);
+    yield wait(2.8);
     this.end();
   }
 
@@ -289,11 +400,15 @@ export class ThreeBlinks extends StoryMission {
     return this.say('barrow', mood, text);
   }
 
-  /** Sends them in from these sides, and is over when nobody is left. */
-  private *wave(enemies: AlienDef[], sides: readonly number[]): Script {
+  /** Sends them in from these sides, and is over when nobody is left. `remark` comes shortly after they do. */
+  private *wave(enemies: AlienDef[], sides: readonly number[], remark?: () => void): Script {
     const { world, monitor } = this;
     monitor.begin(enemies.length, enemies.reduce((sum, d) => sum + d.hull, 0));
     sides.forEach((side, i) => this.spawn(enemies.filter((_, n) => n % sides.length === i), side));
+    if (remark) {
+      yield wait(5);
+      remark();
+    }
     yield until(() => world.aliens.every((a) => !a.alive || a.def.damage === 0));
     monitor.judge();
   }
@@ -308,8 +423,35 @@ export class ThreeBlinks extends StoryMission {
 
   private release(): void {
     this.prop = null;
-    this.mark = null;
+    this.mark = this.lure = null;
+    this.example = null;
     this.tied.length = 0;
+  }
+
+  /** Straight into the wire, over and over until it catches. */
+  private fly(e: NonNullable<ThreeBlinks['example']>, dt: number): void {
+    const { prop } = this;
+    if (!prop?.partner || !e.drone.alive) return;
+    e.way -= EXAMPLE.speed * dt;
+    if (e.way < -60) e.way = EXAMPLE.from;
+    const [x, y] = [(prop.x + prop.partner.x) / 2, (prop.y + prop.partner.y) / 2];
+    Object.assign(e.drone, { x: x + e.dx * e.way, y: y + e.dy * e.way, vx: 0, vy: 0, angle: Math.atan2(-e.dy, -e.dx) });
+  }
+
+  /** The machines turn away, and nothing of theirs can hurt any more. */
+  private leave(dt: number): void {
+    const { player: p, aliens, projectiles } = this.world;
+    this.world.calm = 1;
+    for (const s of projectiles) if (s.team === 'alien') s.life = 0;
+    for (const a of aliens) {
+      const d = Math.max(1, Math.hypot(a.x - p.x, a.y - p.y));
+      const [dx, dy] = [(a.x - p.x) / d, (a.y - p.y) / d];
+      a.attackTimer = 9;
+      a.grip = null;
+      a.x += dx * LEAVE * dt;
+      a.y += dy * LEAVE * dt;
+      a.angle = Math.atan2(dy, dx);
+    }
   }
 
   /** Keeps the trick within reach, and the drones circling the pod while there is one. */
@@ -327,20 +469,12 @@ export class ThreeBlinks extends StoryMission {
         }
       }
       this.mark = prop.partner ? { x: (prop.x + prop.partner.x) / 2, y: (prop.y + prop.partner.y) / 2 } : prop;
+      this.lure = prop.kind === 'fuel' ? prop : null;
       for (const t of this.tied) {
         t.angle += dt * 0.7;
         Object.assign(t.drone, { x: prop.x + Math.cos(t.angle) * ORBIT, y: prop.y + Math.sin(t.angle) * ORBIT, vx: 0, vy: 0 });
       }
-    } else this.mark = null;
+    } else this.mark = this.lure = null;
   }
 
-  /** Around the big one, so there is always one to lead it to. */
-  private dropPod(): void {
-    const { world, field } = this;
-    const big = world.aliens.find((a) => a.alive && a.def.big);
-    const at = big ?? world.player;
-    const a = world.rng.range(0, Math.PI * 2);
-    const d = big ? world.rng.range(300, 540) : world.rng.range(PODS.near, PODS.far);
-    field.add('fuel', { x: at.x + Math.cos(a) * d, y: at.y + Math.sin(a) * d });
-  }
 }

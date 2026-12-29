@@ -27,7 +27,7 @@ export type Score = 'calm' | 'hunted' | 'home' | 'yard' | 'alone';
 /** How the camera should frame the ship. */
 export type Shot = 'flight' | 'fight' | 'arrival';
 /** Something worth a sound. */
-export type StoryMoment = 'gate' | 'billed';
+export type StoryMoment = 'gate' | 'billed' | 'dodge' | 'won' | 'lost';
 
 /** What the ship's computer puts on the comms panel. `waiting` keeps it there, with running dots. */
 export interface RadioNote {
@@ -37,7 +37,7 @@ export interface RadioNote {
 }
 
 /** Nobody is shot down while the mission says so: the hull never drops below this share. */
-const HULL_FLOOR = 0.15;
+export const HULL_FLOOR = 0.15;
 /** The ship patches itself up: seconds without a hit, share of hull per second, and the most it can do. */
 const REPAIR = { after: 4, rate: 0.022, upTo: 0.5 } as const;
 const SPAWN_AT = 1150;
@@ -82,6 +82,10 @@ export abstract class StoryMission {
   readonly bill: Bill | null = null;
   /** The place an arrow points out. */
   mark: { x: number; y: number } | null = null;
+  /** Something that pulses until it is shot. */
+  lure: { x: number; y: number } | null = null;
+  /** Lost: the scene closes the doors and offers another try. */
+  failed = false;
   /** Set by the scene, which plays the sounds. */
   onMoment: (m: StoryMoment) => void = () => undefined;
 
@@ -92,12 +96,14 @@ export abstract class StoryMission {
   /** The ship can be shot down. */
   protected mortal = false;
   protected repairing = false;
+  /** The most the ship can patch up by itself, share of full hull. */
+  protected repairTo = REPAIR.upTo as number;
   /** Enemies that hang back are drawn in. */
   protected pulling = true;
   protected flown = 0;
   protected clock = 0;
   private untouched = 0;
-  private readonly runner: ScriptRunner;
+  private runner: ScriptRunner;
   private readonly offs: (() => void)[];
 
   /** `name` is null for a pilot who hasn't been asked yet. */
@@ -116,6 +122,12 @@ export abstract class StoryMission {
   }
 
   protected abstract script(): Script;
+
+  /** Drops the script where it is and goes on with another. */
+  protected divert(to: Script): void {
+    this.dialogue.cut();
+    this.runner = new ScriptRunner(to);
+  }
 
   destroy(): void {
     this.offs.forEach((off) => off());
@@ -148,9 +160,9 @@ export abstract class StoryMission {
     this.untouched += dt;
     if (p.status === 'active') {
       const share = p.hull / p.maxHull;
-      if (this.repairing && this.untouched > REPAIR.after && share < REPAIR.upTo) p.hull = Math.min(REPAIR.upTo, share + REPAIR.rate * dt) * p.maxHull;
-      if (!this.mortal) p.hull = Math.max(p.hull, p.maxHull * HULL_FLOOR);
+      if (this.repairing && this.untouched > REPAIR.after && share < this.repairTo) p.hull = Math.min(this.repairTo, share + REPAIR.rate * dt) * p.maxHull;
     }
+    world.hullFloor = this.mortal ? 0 : HULL_FLOOR;
     // Nothing to collect in the story.
     world.drops.length = 0;
     if (this.pulling) this.drawIn(dt);

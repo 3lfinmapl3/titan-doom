@@ -18,7 +18,7 @@ import { MetalButton } from '../ui/MetalButton';
 import { RenameOverlay } from '../ui/RenameOverlay';
 import { CommPanel } from '../ui/CommPanel';
 import { BillTicker } from '../ui/BillTicker';
-import { showDebrief } from '../ui/debrief';
+import { showDebrief, showDefeat } from '../ui/debrief';
 import { PlaceMark } from '../ui/PlaceMark';
 import { StoryComm } from '../ui/StoryComm';
 import { StoryHint } from '../ui/StoryHint';
@@ -133,6 +133,7 @@ export class MissionHudScene extends Phaser.Scene {
       stick: this.joystick.rest, fire: { x: this.fire.x, y: this.fire.y }, charged: world.player.charge >= 1,
     });
     if (mission.naming && !this.naming) this.askName();
+    if (mission.failed) this.lost();
   }
 
   handleBack(): 'exit' | 'handled' {
@@ -225,6 +226,28 @@ export class MissionHudScene extends Phaser.Scene {
         this.session.paused = true;
         this.time.delayedCall(900, () => (epilogue ? epilogue(this.paid) : this.showEnd()));
       },
+    });
+  }
+
+  /** Called off: the hangar doors close over it, and open on the figures. */
+  private lost(): void {
+    if (this.over) return;
+    this.over = true;
+    this.input.enabled = false;
+    const doors = new Doors(this, COVER_DEPTH + 10);
+    doors.close(420, () => {
+      const { session } = this;
+      session.paused = true;
+      const leaveBy = (then: () => void) => (): void => {
+        this.input.enabled = false;
+        samples.fadeStage();
+        new Doors(this, COVER_DEPTH + 10).close(360, then);
+      };
+      const boot = showDefeat(this, COVER_DEPTH, { world: session.world, profile: session.profile, onRetry: leaveBy(session.retry), onLeave: leaveBy(session.leave) });
+      doors.open(640, 220, () => {
+        this.input.enabled = true;
+        boot();
+      });
     });
   }
 

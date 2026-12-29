@@ -1,4 +1,4 @@
-/** Barrow's bill: every knock, written down. */
+/** Barrow's bill: every knock, written down. The first one is the expensive one. */
 export interface BillLine {
   label: string;
   price: number;
@@ -13,18 +13,17 @@ const KNOCKS: readonly BillLine[] = [
   { label: 'THE GOOD BOLT', price: 15 },
   { label: 'HULL PLATE', price: 80 },
 ];
-const SHOT_DOWN: BillLine = { label: 'NEARLY EVERYTHING', price: 900 };
+const FIRST = 2000;
 
 export class Bill {
   readonly lines: BillLine[] = [];
   knocks = 0;
 
   knock(): BillLine {
-    return this.add(KNOCKS[this.knocks++ % KNOCKS.length]!);
-  }
-
-  shotDown(): BillLine {
-    return this.add(SHOT_DOWN);
+    const { label, price } = KNOCKS[this.knocks % KNOCKS.length]!;
+    const line = { label, price: this.knocks++ === 0 ? FIRST : price };
+    this.lines.push(line);
+    return line;
   }
 
   get total(): number {
@@ -42,10 +41,5 @@ export class Bill {
       } else out.set(l.label, { ...l, count: 1 });
     }
     return [...out.values()];
-  }
-
-  private add(line: BillLine): BillLine {
-    this.lines.push(line);
-    return line;
   }
 }

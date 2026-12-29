@@ -125,6 +125,8 @@ export class World {
   outcome: BattleOutcome = 'running';
   time = 0;
   emergencyCalls: boolean;
+  /** Story missions: the player's hull never falls below this share of full. */
+  hullFloor = 0;
   /** Alien Tech available to spend (starts with the profile balance). */
   tech: number;
   /** Player power-ups: kind -> seconds left. */
