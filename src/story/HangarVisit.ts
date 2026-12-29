@@ -43,7 +43,7 @@ export abstract class HangarScript {
   fixed = false;
   /** Seen through Barrow's ship monitor instead of the pilot's visor. */
   monitor = false;
-  score: 'hangar' | 'bill' | null = null;
+  score: 'hangar' | 'banter' | 'bill' | null = null;
   done = false;
   onSound: (s: HangarSound) => void = () => undefined;
 
@@ -152,6 +152,8 @@ export class HangarVisit extends HangarScript {
   private *meetBarrow(): Script {
     this.place = 'working';
     this.work = 1;
+    // Someone to laugh with.
+    this.score = 'banter';
     yield wait(WALK + 0.8);
     yield this.pilot('... |2|What the-');
     yield this.barrow("Don't touch that. Or that. Definitely not that.");
@@ -219,6 +221,8 @@ export class HangarVisit extends HangarScript {
     }
     this.engines = 1;
     yield wait(1.6);
+    // And that ends the joking.
+    this.score = 'hangar';
     yield* this.stillHere();
     yield wait(0.6);
     yield this.barrow('Huh? That is weird, I did not wire it to blink like that...', 'confused');
@@ -262,12 +266,8 @@ export class HangarBill extends HangarScript {
     yield wait(2.2);
     this.monitor = true;
     this.lights = 0.3;
-    this.place = 'hall';
-    yield wait(5.5);
-    this.place = 'cup';
-    yield wait(4);
     this.place = 'window';
-    yield wait(3);
+    yield wait(4);
     // Far away.
     const from = this.clock;
     let lit = false;

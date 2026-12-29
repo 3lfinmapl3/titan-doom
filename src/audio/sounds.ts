@@ -609,17 +609,11 @@ const openSynth = (): void =>
     audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.3, gain: 0.05 });
   });
 
-/** Seconds in front of the sting that only help it to decode. */
-const STING_LEAD = 0.2;
-
 /** Level cleared. Takes over from whatever the battle was still playing. */
 export function levelCleared(): void {
   samples.fadeStage(0.3);
-  victory();
+  cue('levelEnd', fanfare);
 }
-
-/** The hit the victory song ends on (tools/process-sfx.mjs cuts it out). */
-export const victory = (): void => cue('victory', fanfare, { from: STING_LEAD });
 
 export const titleReveal = (): void => cue('titleReveal');
 

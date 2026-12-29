@@ -8,9 +8,9 @@ import { TEX } from './textures';
 const WIDE = 400;
 const FLAT = 0.42;
 const COLOR = { next: 0xffc24a, waiting: 0x7f6a4a, passed: 0x5cff8a, missed: 0x443c36 } as const;
-const WRECK = { width: 170, depth: 1 } as const;
-/** Beyond the edge of the picture the light still shimmers in: how wide and how deep. */
-const EDGE = { inside: 8, wide: 620, deep: 210 } as const;
+/** The light in the corner: how far inside the picture, and how big. Small enough for Barrow to miss it. */
+const EDGE = { x: 165, y: 72 } as const;
+const LIGHT = 210;
 /** Lark's colour. Nobody says so. */
 const GOLD = { glow: 0xffb82e, core: 0xfff0c4 } as const;
 const LURE = 0xff8a1e;
@@ -23,14 +23,12 @@ interface Ring {
 
 export class StoryProps {
   private readonly rings = new Map<number, Ring>();
-  private readonly wreck: Phaser.GameObjects.Image;
   private readonly light: Phaser.GameObjects.Image;
   private readonly core: Phaser.GameObjects.Image;
   private readonly lure: Phaser.GameObjects.Image;
   private clock = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly mission: StoryMission) {
-    this.wreck = scene.add.image(0, 0, TEX.signalWreck).setDepth(DEPTH.portals + WRECK.depth).setVisible(false);
     const lamp = (): Phaser.GameObjects.Image => scene.add.image(0, 0, TEX.glow).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.effects).setVisible(false);
     this.light = lamp().setTint(GOLD.glow);
     this.core = lamp().setTint(GOLD.core);
@@ -89,18 +87,11 @@ export class StoryProps {
 
   private drawSignal(view: Phaser.Geom.Rectangle): void {
     const { signal } = this.mission;
-    for (const o of [this.wreck, this.light, this.core]) o.setVisible(signal !== null);
+    for (const o of [this.light, this.core]) o.setVisible(signal !== null);
     if (!signal) return;
-    const { near, lit } = signal;
-    // No more than an outline, and only when it is close.
-    this.wreck.setPosition(signal.x, signal.y).setAngle(this.clock * 2 + 40).setScale(WRECK.width / this.wreck.width).setTint(0x2c3450).setAlpha(near * 0.8);
-    const x = Phaser.Math.Clamp(signal.x, view.left + EDGE.inside, view.right - EDGE.inside);
-    const y = Phaser.Math.Clamp(signal.y, view.top + EDGE.inside, view.bottom - EDGE.inside);
-    const size = 200 + near * 330;
-    // Out of sight it is a shimmer along the edge, on the side to fly to.
-    const [outX, outY] = [x !== signal.x, y !== signal.y];
-    const [w, h] = outX || outY ? [outY ? EDGE.wide : EDGE.deep, outX ? EDGE.wide : EDGE.deep] : [size, size];
-    this.light.setPosition(x, y).setDisplaySize(w, h).setAlpha(lit * (outX || outY ? 0.8 : 0.45 + near * 0.5));
-    this.core.setPosition(x, y).setDisplaySize(size * 0.22, size * 0.22).setAlpha(outX || outY ? 0 : lit);
+    const x = Phaser.Math.Clamp(signal.x, view.left + EDGE.x, view.right - EDGE.x);
+    const y = Phaser.Math.Clamp(signal.y, view.top + EDGE.y, view.bottom - EDGE.y);
+    this.light.setPosition(x, y).setDisplaySize(LIGHT, LIGHT).setAlpha(signal.lit * 0.8);
+    this.core.setPosition(x, y).setDisplaySize(LIGHT * 0.24, LIGHT * 0.24).setAlpha(signal.lit);
   }
 }

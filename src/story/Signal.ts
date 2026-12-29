@@ -1,36 +1,46 @@
 /**
- * The golden light between the wrecks. It blinks three times, over and over,
- * never far away. It keeps a little distance until the talking is done; then it
- * stays where it is and can be reached.
+ * The golden light: three short blinks in a corner of the picture, and dark
+ * again. It is somewhere out there, beyond the edge of the screen. Whoever gets
+ * there finds nothing, and it blinks in another corner.
  */
 import type { World } from '../sim/World';
-import { blinking } from './blinks';
+import { BLINKS_SECONDS, threeBlinks } from './blinks';
 
-/** Close enough to be seen at once. */
-const START = 600;
-const NEAREST = 400;
-const FURTHEST = 1150;
-/** This close is nearly there. */
-const REACH = 270;
+/** Out of the picture on every screen, and never further than that. */
+const AWAY = 1900;
+const FURTHEST = 2300;
+/** From here on the place itself is in the picture: nothing shines there. */
+const SEEN = 900;
+/** This close is there. */
+const REACH = 520;
+/** Dark for this long before it reminds someone who is looking for it, seconds. */
+const DARK = 5;
+/** Off the horizontal, so that it shines in a corner on wide and narrow screens alike. */
+const SLANT = 0.6;
+
+/** Screen corners as bearings. Not the bottom left, where the stick is. */
+export const CORNER = { topRight: -SLANT, bottomRight: SLANT } as const;
 
 export class Signal {
-  x: number;
-  y: number;
-  /** Goes out for good. */
-  out = false;
-  /** Holds still for whoever flies to it. */
-  open = false;
+  x = 0;
+  y = 0;
   private clock = 0;
+  private calling = false;
 
-  constructor(private readonly world: World, bearing: number) {
-    const p = world.player;
-    this.x = p.x + Math.cos(bearing) * START;
-    this.y = p.y + Math.sin(bearing) * START;
+  constructor(private readonly world: World) {}
+
+  /** Blinks three times out there. `calling`: again after a while, until someone comes. */
+  blink(bearing: number, calling = false): void {
+    const p = this.world.player;
+    this.x = p.x + Math.cos(bearing) * AWAY;
+    this.y = p.y + Math.sin(bearing) * AWAY;
+    this.clock = 0;
+    this.calling = calling;
   }
 
   /** Brightness, 0..1. */
   get lit(): number {
-    return this.out ? 0 : blinking(this.clock);
+    return this.distance < SEEN ? 0 : threeBlinks(this.clock);
   }
 
   get distance(): number {
@@ -38,22 +48,18 @@ export class Signal {
     return Math.hypot(this.x - p.x, this.y - p.y);
   }
 
-  /** 0 far away .. 1 within reach. */
-  get near(): number {
-    return Math.max(0, Math.min(1, 1 - (this.distance - REACH) / (FURTHEST - REACH)));
-  }
-
   get reached(): boolean {
-    return this.open && this.distance < REACH;
+    return this.distance < REACH;
   }
 
   step(dt: number): void {
     this.clock += dt;
-    if (this.out) return;
+    if (this.calling && this.clock > BLINKS_SECONDS + DARK) this.clock = 0;
+    // Flying the wrong way doesn't lose it.
     const p = this.world.player;
-    const d = Math.max(1, this.distance);
-    const keep = Math.max(this.open ? 0 : NEAREST, Math.min(FURTHEST, d));
-    this.x = p.x + ((this.x - p.x) / d) * keep;
-    this.y = p.y + ((this.y - p.y) / d) * keep;
+    const d = this.distance;
+    if (d <= FURTHEST) return;
+    this.x = p.x + ((this.x - p.x) / d) * FURTHEST;
+    this.y = p.y + ((this.y - p.y) / d) * FURTHEST;
   }
 }

@@ -116,7 +116,7 @@ export class MissionScene extends Phaser.Scene {
         return;
       }
       this.chimes = 0;
-      ({ billed: sfx.billed, dodge: sfx.dodge, won: sfx.victory, lost: sfx.defeatSting })[m]();
+      ({ billed: sfx.billed, dodge: sfx.dodge, won: undefined, lost: sfx.defeatSting })[m]?.();
       if (m === 'won') defeats.clear(index);
       if (m === 'lost') defeats.add(index);
     };

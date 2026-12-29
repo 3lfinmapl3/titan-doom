@@ -146,10 +146,13 @@ out (`CutsceneScene` with `index: 1`), flight (`MissionScene`), hangar again wit
 - From the third defeat in a row each step of help (`defeats.ease`) lowers the pressure, the machines' hull and damage, and how
   tough they may become. A win clears it.
 - The first volley can't hurt. The Falcon dodges it by herself, and what she hits meanwhile isn't billed.
-- The first wave runs at least 90 s, the second 290 s and ends on a big squadron. In the tests a pilot who dodges wins 7 of 8
-  first tries; one who only circles needs three to six.
+- Five waves, two before Barrow gets serious and three after; `ACE` decides who gets a sixth. The serious ones are `REAL`
+  tougher than the player has shown to handle, except with help. In the tests a pilot who dodges wins every first try; one
+  who only circles loses about one in five.
 
-The light holds still only once everything is said (`signal.open`). Reaching it puts it out; after 20 s it goes out by itself.
+The light (`Signal`) is always beyond the edge of the picture and shines in from a corner. Each place waits 20 s at most.
+Afterwards `sendHome` turns the arrow on and `Homeward.approach` sets the distance. The player steers; the base slowly comes
+to meet anyone who doesn't.
 
 To add a mission: extend `StoryMission`, list it in `MISSIONS`, and give it rewards in
 `meta/story.ts` and a line in `ui/debrief.ts`.

@@ -37,6 +37,5 @@ for ($i = 0; $i -lt 3; $i++) {
 }
 $b.Dispose()
 $b = Open-Art 'yard_gate'; Save-Trimmed $b 512 'yard_gate.png'; $b.Dispose()
-$b = Open-Art 'signal_wreck'; Save-Trimmed $b 220 'signal_wreck.png'; $b.Dispose()
 $b = Open-Art 'suit_barrow_portrait' $Suits; Save-Whole $b 640 640 'portrait_barrow.jpg'; $b.Dispose()
 Write-Host 'Done.'

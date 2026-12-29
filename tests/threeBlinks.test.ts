@@ -5,6 +5,7 @@ import { World } from '../src/sim/World';
 import { Bill } from '../src/story/Bill';
 import { BLINK_PERIOD, blinking, threeBlinks } from '../src/story/blinks';
 import { LINE_MAX } from '../src/story/cast';
+import { CORNER, Signal } from '../src/story/Signal';
 import { defeats } from '../src/story/defeats';
 import type { Line } from '../src/story/Dialogue';
 import { HangarBill, HangarVisit, type HangarScript, type Place, type Spot } from '../src/story/HangarVisit';
@@ -25,7 +26,9 @@ interface Flight {
   seconds: number;
   fought: number;
   done: boolean;
-  lightDistance: number;
+  /** Machines that came, wave by wave, and places where the light blinked. */
+  waves: number;
+  corners: number;
 }
 
 function fly(seed: number, pilot: Pilot, again: Again | null = null, limit = 1500): Flight {
@@ -33,7 +36,13 @@ function fly(seed: number, pilot: Pilot, again: Again | null = null, limit = 150
     leadShip: 'falcon', squad: [], level: 1, mode: 'adaptive', emergencyCalls: false, skill: newSkillRecord(), tech: 0, now: 1, seed, scripted: true,
   });
   const mission = new ThreeBlinks(world, 'NOVA', again);
-  const f: Flight = { world, mission, lines: [], scores: [], moments: [], seconds: 0, fought: 0, done: false, lightDistance: Infinity };
+  const f: Flight = { world, mission, lines: [], scores: [], moments: [], seconds: 0, fought: 0, done: false, waves: 0, corners: 0 };
+  const begin = mission.monitor.begin.bind(mission.monitor);
+  mission.monitor.begin = (enemies = 0, hull = 0): void => {
+    if (enemies > 0) f.waves++;
+    begin(enemies, hull);
+  };
+  let spot = '';
   mission.onMoment = (m) => f.moments.push(m);
   world.bus.on('levelComplete', () => (f.done = true));
   for (; f.seconds < limit && !f.done && !mission.failed; f.seconds += DT) {
@@ -45,7 +54,12 @@ function fly(seed: number, pilot: Pilot, again: Again | null = null, limit = 150
     const dt = DT * (mission.slowTo ?? 1);
     world.step({ dt, intent: mission.steer(pilot(mission, world, f.seconds)), view: viewAround(world) });
     mission.step(dt);
-    if (mission.signal && !mission.signal.out) f.lightDistance = Math.min(f.lightDistance, mission.signal.distance);
+    const s = mission.signal;
+    if (s && s.lit > 0.9 && `${s.x}` !== spot) {
+      const moved = spot === '' || Math.hypot(s.x - Number(spot.split('|')[0]), s.y - Number(spot.split('|')[1])) > 500;
+      if (moved) f.corners++;
+      spot = `${s.x}|${s.y}`;
+    }
   }
   return f;
 }
@@ -53,7 +67,7 @@ function fly(seed: number, pilot: Pilot, again: Again | null = null, limit = 150
 /** Flies to whatever is pointed out, and shoots. In a fight it circles and gets out of the way of what comes at it. */
 const skilled = (towardsLight = true): Pilot => (m, w, t) => {
   const p = w.player;
-  const to = m.mark ?? (m.signal ? (towardsLight ? m.signal : m.home) : null);
+  const to = m.mark ?? (m.signal && towardsLight ? m.signal : m.gps ? m.home : null);
   const fire = Math.sin(t * 2) > -0.3;
   if (to) {
     const d = Math.max(1, Math.hypot(to.x - p.x, to.y - p.y));
@@ -78,7 +92,7 @@ const skilled = (towardsLight = true): Pilot => (m, w, t) => {
 /** Flies in wide circles and never dodges. */
 const careless: Pilot = (m, _w, t) => {
   const to = skilled()(m, _w, t);
-  return m.mark ? to : { moveX: Math.sin(t * 0.5) * 0.7, moveY: Math.cos(t * 0.5) * 0.7, fire: Math.sin(t * 2) > -0.3 };
+  return m.mark || m.signal || m.gps ? to : { moveX: Math.sin(t * 0.5) * 0.7, moveY: Math.cos(t * 0.5) * 0.7, fire: Math.sin(t * 2) > -0.3 };
 };
 /** Sits there. */
 const asleep: Pilot = () => ({ moveX: 0, moveY: 0, fire: false });
@@ -87,16 +101,15 @@ describe('Three Blinks', () => {
   const flights = [2, 3, 7].map((seed) => fly(seed, skilled()));
   const straightToIt = (): Again => ({ bill: new Bill(), form: { toughness: 0.3, limit: 1 }, ease: 0 });
 
-  it('can be won on the first try, in about twelve minutes', () => {
+  it('can be won on the first try, in about six minutes', () => {
     for (const f of flights) {
       expect(f.done).toBe(true);
-      expect(f.scores).toEqual(['yard', 'alone', null, 'yard', null]);
+      expect(f.scores).toEqual(['yard', 'alone', null, 'yard', null, 'yard']);
       expect(f.moments.filter((m) => m === 'gate').length).toBeGreaterThanOrEqual(6);
       expect(f.moments.filter((m) => m === 'dodge' || m === 'won' || m === 'lost')).toEqual(['dodge', 'won']);
-      expect(f.seconds / 60).toBeGreaterThan(9);
-      expect(f.seconds / 60).toBeLessThan(14);
-      expect(f.fought / 60).toBeGreaterThan(6);
-      expect(f.fought / 60).toBeLessThan(9);
+      expect(f.seconds / 60).toBeGreaterThan(4.5);
+      expect(f.seconds / 60).toBeLessThan(8);
+      expect([5, 6]).toContain(f.waves);
     }
   });
 
@@ -135,7 +148,7 @@ describe('Three Blinks', () => {
     expect(f.moments).toContain('lost');
     expect(f.lines[f.lines.length - 1]!.text).toContain('rush back to base');
     const near = Math.min(...f.world.aliens.filter((a) => a.alive && a.def.damage > 0).map((a) => Math.hypot(a.x - f.world.player.x, a.y - f.world.player.y)));
-    expect(near).toBeGreaterThan(900);
+    expect(near).toBeGreaterThan(500);
   });
 
   it('begins again with the machines, with the old bill and what it learned', () => {
@@ -164,14 +177,64 @@ describe('Three Blinks', () => {
     expect(defeats.ease(9)).toBe(0);
   });
 
-  it('lets the light be reached only when all is said, and lets it go out just then', () => {
-    const [f] = flights;
-    expect(f!.lightDistance).toBeGreaterThan(200);
-    expect(f!.lightDistance).toBeLessThan(300);
-    const order = f!.lines.map((l) => l.text);
-    expect(order.indexOf('NOVA, come in...')).toBe(order.findIndex((t) => t.includes('it could be anything')) + 1);
+  it('blinks in a corner, leads the pilot on twice, and is gone before the last one is reached', () => {
+    for (const f of flights) {
+      // Once for the conversation, twice to follow, once more; then Voss.
+      expect(f.corners).toBe(4);
+      const order = f.lines.map((l) => l.text);
+      expect(order.indexOf('NOVA, come in...')).toBe(order.findIndex((t) => t.includes('it could be anything')) + 1);
+    }
     // Nobody has to follow it.
     expect(fly(3, skilled(false)).done).toBe(true);
+  });
+
+  it('shines only from beyond the picture, in short bursts', () => {
+    const world = new World({
+      leadShip: 'falcon', squad: [], level: 1, mode: 'adaptive', emergencyCalls: false, skill: newSkillRecord(), tech: 0, now: 1, seed: 2, scripted: true,
+    });
+    const s = new Signal(world);
+    s.blink(CORNER.topRight);
+    let lit = 0;
+    for (let t = 0; t < 30; t += DT) {
+      s.step(DT);
+      lit += s.lit > 0 ? DT : 0;
+    }
+    expect(lit).toBeLessThan(1.2);
+    s.blink(CORNER.topRight);
+    s.step(0.15);
+    expect(s.lit).toBeGreaterThan(0.9);
+    Object.assign(world.player, { x: s.x + 600, y: s.y });
+    expect(s.lit).toBe(0);
+    expect(s.reached).toBe(false);
+    Object.assign(world.player, { x: s.x, y: s.y });
+    expect(s.reached).toBe(true);
+  });
+
+  it('leaves the way back to the base to the player', () => {
+    const world = new World({
+      leadShip: 'falcon', squad: [], level: 1, mode: 'adaptive', emergencyCalls: false, skill: newSkillRecord(), tech: 0, now: 1, seed: 2, scripted: true,
+    });
+    const mission = new ThreeBlinks(world, 'NOVA', straightToIt());
+    const pilot = skilled();
+    let steered = 0;
+    let home = 0;
+    let done = false;
+    world.bus.on('levelComplete', () => (done = true));
+    for (let t = 0; t < 900 && !done && !mission.failed; t += DT) {
+      mission.update(DT);
+      const input = pilot(mission, world, t);
+      const intent = mission.steer(input);
+      if (mission.gps) {
+        home += DT;
+        if (intent.moveX === input.moveX && intent.moveY === input.moveY) steered += DT;
+      }
+      const dt = DT * (mission.slowTo ?? 1);
+      world.step({ dt, intent, view: viewAround(world) });
+      mission.step(dt);
+    }
+    expect(home).toBeGreaterThan(10);
+    expect(home).toBeLessThan(40);
+    expect(steered).toBeCloseTo(home, 5);
   });
 
   it('never strands a pilot who ignores every arrow', () => {
@@ -256,7 +319,7 @@ describe('the hangar', () => {
   it('ends without a word: the bill, then the signal and its answer on the monitor', () => {
     const bill = new HangarBill('NOVA', 4);
     const end = play(bill, []);
-    expect(end.places).toEqual([null, 'wing', null, 'hall', 'cup', 'window', 'hall', null]);
+    expect(end.places).toEqual([null, 'wing', null, 'window', 'hall', null]);
     expect(end.blinks).toBe(6);
     expect(end.lines).toEqual([]);
     expect(bill.monitor).toBe(true);

@@ -219,7 +219,7 @@ beside her. She comes in low over the deck and settles on her pad. The picture g
 
 # Mission 2: Three Blinks
 
-*About 17 minutes: 4 in the hangar, 12 flying, 1 back home. A retry after a defeat adds about 8.*
+*About 11 minutes: 4 in the hangar, 6 flying, 1 back home. A retry after a defeat adds about 3.*
 
 ## 2.1 The hangar
 *Black. Hammering, welding and drilling in the background. The pilot's visor flickers on, and the hangar appears
@@ -251,6 +251,9 @@ are optional.*
 > **{PILOT}** (grief): I should probably not touch this...
 
 ## 2.2 Barrow
+*Music: the playful one from the yard (`a1_yard`), from the moment the player walks up to the ship until her lamps blink in 2.3.
+There the quiet music of the hangar returns.*
+
 **The Falcon.** *Picture: two big boots stick out from under her, and sparks fly. A steaming bowl of soup stands
 beside them. The soup is in every picture of this scene, except when Barrow stands up.*
 
@@ -412,7 +415,7 @@ later in the story.*
 
 > **BARROW** (calm): And they are not. Have fun!
 
-**The first wave** *(at least a minute and a half). The player has full control and can be hit. Pods, turrets and
+**The first two waves.** *The machines from the dodge are part of the first. The player has full control and can be hit. Pods, turrets and
 wires stand around, and everything from the practice works.*
 
 *It gets quiet for a moment.*
@@ -420,8 +423,8 @@ wires stand around, and everything from the practice works.*
 > **{PILOT}** (calm): You know I could just pay, without you having to send your whiny machines against me, right?
 > **BARROW** (calm): Where's the fun in that? Let me simulate a REAL BATTLE!
 
-**The second wave** *(5 to 6 minutes, depending on the player). Squadron after squadron, tougher and from
-every side, each made for how the player did in the last one. Shortly after the first of them arrives:*
+**Three more waves**, *or four for a player who is really good: 5 or 6 in all. They are tougher and come from
+every side, each made for how the player did in the last one, and the last is the biggest. Shortly after the first of them arrives:*
 
 > **BARROW** (laughing): I assembled these on my own, from enemy scraps. You like?
 
@@ -435,13 +438,14 @@ a wave, and the defeat sting plays.*
 Beside Barrow's portrait: **ONCE MORE**, "The rings and the practice are done. Only the machines are left." Under NEXT TRY:
 STARTS WITH: BARROW'S MACHINES, THE BILL: STILL OPEN.*
 
+- *The player steers through this, with the arrow pointing home.*
 - *RETRY starts at 2.7 with the first wave, not at the rings or the practice.*
-- *Both waves keep adapting to the player all the time.*
+- *The waves keep adapting to the player all the time.*
 - *After the third defeat in a row the simulation gets easier, and easier again after each further one.*
 - *A win, or closing the game, sets that count back to zero.*
 
 ### If the last machine breaks
-*Slow motion, and the victory sting. The mission goes on.*
+*Slow motion, and the music fades out. No sting. The mission goes on.*
 
 ## 2.8 The light
 *The relaxed music of the yard comes back.*
@@ -451,24 +455,23 @@ STARTS WITH: BARROW'S MACHINES, THE BILL: STILL OPEN.*
 
 *The music breaks off. Only the hum of the ship.*
 
-*Between the wrecks, close enough to see at once: a small **golden** light. Three blinks. Pause. Three blinks. Nobody
-says whose colour that is.*
-
-*(7 s without a word)*
+*In the top right corner of the picture, small: a **golden** light. Three short blinks, once, and it is dark again. Nobody
+says whose colour that is, and Barrow has missed it.*
 
 > **{PILOT}** (alert): ...Barrow. Did you see that?
 > **BARROW** (calm): See what?
 
-*The arrow doesn't point home yet. A soft golden shimmer at the edge of the screen shows where the light is, and pulses
-with it. As the player flies towards it, it grows brighter.*
-
-*(pause 4 s)*
+*(pause 1.5 s)*
 
 > **{PILOT}** (alert): Three blinks. It's three blinks, Barrow!
 > **BARROW** (scoffing): ...{PILOT}, it is an open space, it could be anything.
 
-*The player is nearly there. In that very moment, the comms panel opens, and **the light goes out**. If the player
-doesn't follow the light, the same happens after 20 seconds.*
+*Three blinks in the same corner. The player flies there. If they need longer, it blinks again every 6 seconds or so.*
+
+*Nothing is there. Three blinks in the bottom right corner. The player flies there.*
+
+*Nothing again. Three blinks in the top right corner. **Before the player can get there, the comms panel opens.** Whoever
+doesn't follow the light gets there too, after 20 seconds at each place.*
 
 > **VOSS** (stern): {PILOT}, come in...
 
@@ -481,8 +484,8 @@ doesn't follow the light, the same happens after 20 seconds.*
 
 *(pause 1.5 s)*
 
-*Voss never mentions the light. Where it was, there is only dark wreckage. The yellow arrow points home, the autopilot turns the
-Falcon around, and the picture fades.*
+*Voss never mentions the light. The yellow arrow points home, and the relaxed music comes back. **The player steers the
+Falcon back to the base**, about 20 seconds. The picture fades on arrival.*
 
 ## 2.9 The bill
 *Music: home. The hangar again.*
@@ -498,11 +501,10 @@ OF SOUP.***
 *No music. In the top right corner, small and green: **BARROW'S SHIP MONITOR**, with a slowly blinking dot. The picture has
 faint scan lines and pans slowly by itself. The pilot isn't there: only the player sees this.*
 
-*The hangar with its lights low. Everyone is gone. Lark's cup, still on its crate.*
+*It opens on the window: far away, three golden blinks.*
 
-*The window: far away, three golden blinks.*
-
-*The hangar again. The Falcon's lamps answer by themselves in cyan. Once. Twice. Three times. Black.*
+*Then the hangar, its lights low, everyone gone. The Falcon's lamps answer by themselves in cyan. Once. Twice. Three times.
+Black.*
 
 ## 2.11 Debrief
 *The green console. Title: **ACT I · THREE BLINKS**. The numbers of the flight.* "Paid in full. A deal is a deal."
@@ -556,3 +558,4 @@ which opens mission 3 as the briefing, and the attack of the real Wreckers with 
 | 2026-12-29 | Mission 1: new lines for Voss and the pilot in 1.2, 1.5 and 1.7, and a new medal text. |
 | 2026-12-29 | Mission 2 rebuilt: the new scene with Barrow and the deal, Barrow's simulation with a defeat and a retry, Lark's golden light. Voss is only heard on the comms. The scene with the beads and the attack of the Wreckers moved to [LATER.md](LATER.md). |
 | 2026-12-29 | Missions 1 and 2 brought into the game as written (v0.20). New words on the screen after a defeat (2.7). |
+| 2026-12-29 | Mission 2 (v0.21): the light blinks small and short in a corner and is followed twice (2.8), the player flies home alone, 5 to 6 waves instead of minutes (2.7), the last picture is only the window and the ship (2.10), no victory sting, playful music with Barrow (2.2). |

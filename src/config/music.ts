@@ -62,6 +62,7 @@ export const STORY_CUES = {
   hunted: { song: 'hunted', level: 0.55, fadeIn: 0.3, fadeOut: 0.8, next: 'signal' },
   home: { song: 'home', level: 0.55, fadeIn: 0.4, fadeOut: 0.9 },
   hangar: { song: 'hangar', level: 0.42, fadeIn: 2, fadeOut: 1.5, next: 'yard' },
+  banter: { song: 'yard', level: 0.36, fadeIn: 1.2, fadeOut: 1.2, next: 'hangar' },
   yard: { song: 'yard', level: 0.4, fadeIn: 0.8, fadeOut: 1.5, next: 'alone' },
   alone: { song: 'alone', level: 0.6, fadeIn: 1, fadeOut: 0.8, next: 'home' },
   bill: { song: 'home', level: 0.36, fadeIn: 2, fadeOut: 1.5 },

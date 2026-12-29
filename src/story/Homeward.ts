@@ -21,6 +21,8 @@ const BEHIND = 1.1;
 /** Final approach: just out of view on every screen. */
 const ARRIVAL = 2200;
 const UNITS_PER_KM = 100;
+/** How fast the base comes to meet a player who never flies there, units/s. */
+const PATIENCE = 60;
 
 /** A flight home: how far it is at first, the least it gets while there is story left, and how fast it goes by. */
 export interface Journey {
@@ -34,6 +36,8 @@ export class Homeward {
   y: number;
   private left: number;
   private landed = false;
+  /** The furthest it can be, once the player is sent there. */
+  private furthest: number | null = null;
 
   constructor(private readonly world: World, private readonly journey: Journey = { start: START, hold: HOLD, pace: PACE }) {
     this.left = journey.start;
@@ -57,8 +61,19 @@ export class Homeward {
 
   update(dt: number): void {
     if (this.landed) return;
+    if (this.furthest !== null) {
+      this.furthest = Math.max(0, this.furthest - PATIENCE * dt);
+      this.place(Math.min(this.distance, this.furthest));
+      return;
+    }
     this.left = Math.max(this.journey.hold, this.left - this.journey.pace * dt);
     this.place(clamp(this.distance, this.left * AHEAD, this.left * BEHIND));
+  }
+
+  /** The player steers there alone: this far, and however they fly they will arrive. */
+  approach(distance: number): void {
+    this.place(distance);
+    this.furthest = distance * BEHIND;
   }
 
   /** The last stretch: from here on the station stays where it is. */

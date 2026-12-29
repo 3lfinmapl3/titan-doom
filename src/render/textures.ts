@@ -64,7 +64,6 @@ export const TEX = {
   barrowBill: 'story-barrow-bill',
   helmet: 'story-helmet',
   gate: 'story-gate',
-  signalWreck: 'story-signal-wreck',
   juggernautCracked: 'alien-juggernaut-cracked',
   juggernautBare: 'alien-juggernaut-bare',
   /** The Wreckers, their weapons, and the pictures that came with them (assets/v4). */
@@ -169,7 +168,6 @@ function preloadV3(scene: Phaser.Scene): void {
   load(TEX.helmet, 'helmet_frame.png');
   for (let i = 0; i < PRACTICE_DRONES; i++) load(practiceLook(i), `practice_${i}.png`);
   load(TEX.gate, 'yard_gate.png');
-  load(TEX.signalWreck, 'signal_wreck.png');
 }
 
 /** Made by tools/process-art-v5.ps1. */

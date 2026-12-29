@@ -26,6 +26,7 @@ const WAVS = {
   title_reveal: { from: 'game_title_reveal.wav', peak: 0.85, out: 1 },
   door_close_2: { from: 'Hangar_Door_Close_2.wav', peak: 0.75, out: 0.3 },
   launch: { from: 'Launch_And_Advance.wav', peak: 0.7, out: 0.08, mono: true },
+  level_end: { from: 'Level_End_Landing.wav', peak: 0.8, out: 1.2 },
   error: { from: 'Multiplayer_Error.wav', peak: 0.55, out: 0.08, mono: true },
   critical: { from: 'Player_Critical.wav', peak: 0.6, out: 0.25, mono: true },
   power_up: { from: 'Power_Up_1.wav', peak: 0.65, out: 0.3 },
@@ -46,12 +47,6 @@ const MP3S = {
 const MUSIC_SOURCE = join(root, '..', 'music_v2');
 const MUSIC_DEST = join(root, 'public', 'assets', 'v2', 'music');
 const MUSIC = ['menu_theme', 'menu_theme_2', 'fight_1', 'fight_2', 'fight_3', 'boss_2', 'titan', 'a1_dread', 'a1_escape', 'a1_signal', 'a1_hunted', 'a1_home', 'a1_hangar', 'a1_yard', 'a1_alone'];
-/**
- * Pieces cut out of long recordings, for things that must hit on the spot. Cut between MP3 frames, so nothing is
- * encoded twice. `lead` seconds come along in front: the first frames lean on earlier ones and may not decode cleanly.
- * src/audio/Samples.ts starts after them.
- */
-const CUTS = { sting_victory: { from: 51.72, to: 60.2, lead: 0.2 } };
 /** Anything quieter than this share of the peak counts as silence. */
 const SILENCE = 0.012;
 const FADE_IN = 0.004;
@@ -121,44 +116,9 @@ function convert(name, spec) {
   process.stdout.write(`  ${name}.wav  ${(n / rate).toFixed(2)} s  (cut ${(a / rate).toFixed(2)} s from the start)` + '\n');
 }
 
-/** Bitrates (kbit/s) and sample rates of MPEG-1 Layer III. */
-const KBITS = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
-const RATES = [44100, 48000, 32000];
-const FRAME = 1152;
-
-function cutMp3(name, { from, to, lead }) {
-  const path = join(MUSIC_SOURCE, `${name}.mp3`);
-  const b = readFileSync(path);
-  let p = 0;
-  if (b.toString('latin1', 0, 3) === 'ID3') p = 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]);
-  const kept = [];
-  let t = 0;
-  while (p + 4 <= b.length && t < to) {
-    // Sync, MPEG-1, Layer III.
-    if (b[p] !== 0xff || (b[p + 1] & 0xfe) !== 0xfa) {
-      p++;
-      continue;
-    }
-    const kbits = KBITS[b[p + 2] >> 4];
-    const rate = RATES[(b[p + 2] >> 2) & 3];
-    if (!kbits || !rate) throw new Error(`${path}: unreadable frame`);
-    const size = Math.floor((144000 * kbits) / rate) + ((b[p + 2] >> 1) & 1);
-    const table = b.subarray(p, p + 200).toString('latin1');
-    // The first frame may be a table of contents of the whole recording.
-    const info = t === 0 && (table.includes('Xing') || table.includes('Info'));
-    if (!info && t >= from - lead) kept.push(b.subarray(p, p + size));
-    if (!info) t += FRAME / rate;
-    p += size;
-  }
-  if (kept.length === 0) throw new Error(`${path}: nothing between ${from} and ${to} s`);
-  writeFileSync(join(DEST, `${name}.mp3`), Buffer.concat(kept));
-  process.stdout.write(`  ${name}.mp3  ${kept.length} frames` + '\n');
-}
-
 mkdirSync(DEST, { recursive: true });
 mkdirSync(MUSIC_DEST, { recursive: true });
 for (const [name, spec] of Object.entries(WAVS)) convert(name, spec);
 for (const [name, from] of Object.entries(MP3S)) copyFileSync(join(SOURCE, from), join(DEST, `${name}.mp3`));
 for (const name of MUSIC) copyFileSync(join(MUSIC_SOURCE, `${name}.mp3`), join(MUSIC_DEST, `${name}.mp3`));
-for (const [name, spec] of Object.entries(CUTS)) cutMp3(name, spec);
 process.stdout.write('Done.' + '\n');
