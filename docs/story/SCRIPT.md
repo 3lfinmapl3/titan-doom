@@ -1,7 +1,25 @@
 # TITAN DOOM: the story script
 
-Everything the story shows and says, in the order the player meets it. This file and the game
-always match.
+Everything the story shows and says, in the order the player meets it.
+
+## For your next review
+
+**Not in the game yet.** This version is the plan. The game still plays the older mission 2, and will be
+brought up to date with this file.
+
+**Lines I added or changed.** Everything else is yours, with only typing errors fixed and long lines split in two:
+
+| Where | Line | Why |
+|---|---|---|
+| 1.9 | Voss: "Welcome back home... {PILOT}." | "See you at the Hangar" is gone, because Voss isn't there |
+| 2.2 | Barrow: "I've fixed ships since before you could fly one. The flying part is new." | Veteran mechanic, new pilot |
+| 2.2 | Pilot: "...I am still your senior **up there**." | The same reason |
+| 2.3 | Pilot: "Each ship had its own colour. Lark's was gold." | Prepares the golden light |
+| 2.7 | Barrow: "I assembled these on my own, from enemy scraps. You like?" | Your line, placed at the start of the second wave |
+| 2.8 | Barrow: "...Captain I-am-your-senior." | Fits every player |
+| 2.11 | Barrow's profile | Level and numbers are proposals |
+
+---
 
 ## How to use this file
 
@@ -15,13 +33,18 @@ always match.
 |---|---|
 | `> **VOSS** (stern): Cadet.` | A spoken line. The word in brackets is the mood: the light behind the visor. |
 | `(pause)` inside a line | The speaker stops for 1.4 seconds, then goes on |
+| `(pause 0.5 s)` inside a line | The same, for as long as it says |
+| `(thinking)` as the mood | The pilot's own thought: slanted text, no voice. Nobody else hears it. |
+| `NOTE TO CLAUDE: ...` | A note for me. It never appears in the game. |
 | *(pause 1.5 s)* on its own | Nobody speaks for that long |
 | `> **SHIP** (alert): ...` | The Falcon's computer, on the painted comms panel |
 | *Italic text* | What is seen and heard |
 | `{PILOT}` | The name the player chose |
 
 **Moods:** *calm* is a steady light. *stern* is full and hard. *alert* is a quick shimmer. *grief* burns
-down to embers.
+down to embers. *panicky* flickers fast. *disappointed* sinks slowly. *defensive* flares up and pulls back.
+*shocked* is one bright flash. *offended* is hard and pulsing. *confused* wavers. *scoffing* gives one short blink.
+*laughing* bounces. *thinking* is dim and calm.
 
 **Pace of the text:** about 16 letters a second. A comma or a broken-off word takes 0.35 s, a full stop, `!`
 or `?` 0.8 s, and every dot of a "..." 0.3 s. A finished line stays for 1.8 s plus 0.03 s per letter.
@@ -36,9 +59,9 @@ mornings. A line may be up to 100 letters long.
 | Name | Who |
 |---|---|
 | **{PILOT}** | The player. A cadet, flies the Falcon. |
-| **VOSS** | Commander Halcyon Voss. Leads the station. Wears one bead for every pilot lost. |
-| **BARROW** | Onyx Barrow. Flies the Hammer, repairs everything, cooks. |
-| **Lark, Sable, Dace, Corin** | The player's team in the raid on the Titan. Lost. Never seen. |
+| **VOSS** | Commander Halcyon Voss. Leads the station. Wears one bead for every pilot lost. Only heard on the comms in missions 1 and 2. |
+| **BARROW** | Onyx Barrow. The squad's chief mechanic for ages, but new as a pilot. Flies the Hammer, cooks soup. |
+| **Lark, Sable, Dace, Corin** | The player's team in the raid on the Titan. Lost. Never seen. Lark wired the blinking lamps into every ship. Lark's colour is gold. |
 
 ---
 
@@ -49,7 +72,7 @@ mornings. A line may be up to 100 letters long.
 *About 8 to 9 minutes.*
 
 ## 1.1 Film: over the Titan
-*26 seconds, in 3D. Can be skipped once it has been seen.*
+*29 seconds, in 3D. Can be skipped once it has been seen.*
 
 *Darkness and a low hum. The words **ACT - I : The Escape** appear and melt away.*
 
@@ -60,8 +83,9 @@ red lamps, guns. The hull ahead starts to tremble. Small bursts run through it, 
 the Falcon is thrown out of the fire, tumbling between torn plates. The pilot catches her.*
 
 *Full speed again. The camera falls in behind her for a chase between the towers. Three alien
-Stingers follow, guns on the hull fire. Two hunters crash. The Faclon releases Hell Fire Salvo on the last one, completely obliterating it in a dramatic slow-mo and the camera panning throught the explosion of the last stinger as the camera then climbs until it looks straight
-down, and that picture is the game itself.*
+Stingers follow, guns on the hull fire. Two hunters crash. The Falcon releases a
+Hellfire Salvo on the last one and obliterates it in dramatic slow motion. The camera flies through the explosion, then
+climbs until it looks straight down, and that picture is the game itself.*
 
 ## 1.2 The call
 *Seen from above. The Titan's hull slides away below, and its torn edge passes. The autopilot flies. The
@@ -75,7 +99,7 @@ hull is at 50%. Quiet, worried music.*
 
 *The large hologram panel opens at the top.*
 
-> **VOSS** (panicky excitement): ...I think I got a line, (Pause 0.5s) I am connected to someone on the team !
+> **VOSS** (panicky): ...I think I got a line, (pause 0.5 s) I am connected to someone on the team!
 > **VOSS** (alert): This is Commander Voss on the line, pl-
 
 *(Hologram glitches for 1s)*
@@ -93,7 +117,7 @@ hull is at 50%. Quiet, worried music.*
 *The player types a name. This happens only the first time.*
 
 > **{PILOT}** (calm): Commander Voss... it's me, {PILOT}...
-> **VOSS** (alert): {PILOT}, what's your status ?
+> **VOSS** (alert): {PILOT}, what's your status?
 
 *The panel closes.*
 
@@ -111,11 +135,18 @@ hull is at 50%. Quiet, worried music.*
 the base. First there is open space, then wreckage and slow mines. Nobody speaks for about 40 seconds.*
 
 ## 1.5 Bad news
-> **VOSS** (stern): Were you able to procure the artifact, Cadet?
+> **VOSS** (stern): What about the artifact?
 
 *(pause 1.5 s)*
 
-> **{PILOT}** (grief): Unfortunately, no...
+> **{PILOT}** (grief): I was close.
+
+> **VOSS** (disappointed): Close is not why we sent you on this mission, Cadet. We have put lives at risk here.
+
+> **{PILOT}** (defensive): There was an unexplainable energy field in the area.
+> **{PILOT}** (defensive): Last I know, we were all separated from each other and-
+
+> **VOSS** (disappointed): I did not ask for justification.
 
 *(pause 1.5 s)*
 
@@ -123,10 +154,12 @@ the base. First there is open space, then wreckage and slow mines. Nobody speaks
 
 *(pause 2.3 s)*
 
-> **VOSS** (grief): I think it is better if you made it to base safely first, Cadet.
-> **{PILOT}** (grief): Commander....
+> **VOSS** (calm): Their comms are dead, it was only you who we were able to reach.
+> **{PILOT}** (grief): Wha- (pause 0.5 s) What do you mean?
 
 > **SHIP** (alert): Enemy mob inbound...
+
+> **VOSS** (stern): I can see enemy mobs inbound at your location, fight safe, Cadet!
 
 *The music turns into the hunt.*
 
@@ -139,16 +172,16 @@ more follow, with everything the player has learned.*
 
 ## 1.7 Understood
 > **VOSS** (stern): Careful, Cadet. There might be more where those came from.
-> **{PILOT}** (alert): Commander... about the team. Please....
-> **VOSS** (grief): {PILOT}....
+> **{PILOT}** (alert): Commander... what happened to the rest of the team, I need to know...
+> **VOSS** (grief): {PILOT}... I really do not have an answer to that.
 
 *(pause 4.5 s)*
 
-> **{PILOT}** (grief): Understood.
+> **{PILOT}** (grief): Oh... Understood.
 
 *(pause 2 s)*
 
-> **{PILOT}** (grief): Lark. Sable. Dace. Corin... All of them... gone?
+> **{PILOT}** (grief): Lark. Sable. Dace. Corin... All of them... gone? Disappeared? Dea-
 
 *(pause 3 s. Voss doesn't answer.)*
 
@@ -179,171 +212,143 @@ beside her. She comes in low over the deck and settles on her pad. The picture g
 
 ## 1.10 Debrief
 *The green console. Title: **ACT I · THE ESCAPE**. The numbers of the flight. The first medal.*
-"You brought her home." *300 EXP and the Falcon.*
+"Held strong in chaos. Commendable indeed!" *300 EXP and the Falcon.*
 
 ---
 
 # Mission 2: Three Blinks
 
-*About 11 minutes: 4 in the hangar, 6 flying, 1 back home.*
+*About 17 minutes: 4 in the hangar, 12 flying, 1 back home. A retry after a defeat adds about 8.*
 
 ## 2.1 The hangar
-*Black. Metal taps on metal. The pilot's visor flickers on, and the hangar appears through it. Tilting the
-phone looks around. Very quiet music.*
+*Black. Hammering, welding and drilling in the background. The pilot's visor flickers on, and the hangar appears
+through it. Tilting the phone looks around. Very quiet music.*
 
-*The battered Falcon stands on her pad. Four things glow. They can be tapped in any order, and tapping one walks up
-to it. The Falcon moves the story on; the other three are optional.*
+*The battered Falcon stands on her pad, and the damage shows: torn plates, burn marks, a gash in the wing. Four things
+glow. They can be tapped in any order, and tapping one walks up to it. The Falcon moves the story on; the other three
+are optional.*
 
 **The empty pads** *(four pads with dark lamps, one for each of the team)*
 
 > **{PILOT}** (grief): ...
-> **{PILOT}** (grief): Someone still sweeps them.
 
-**The window** *(stars, and the station's ring)*
+*(pause 3 s)*
 
-> **{PILOT}** (calm): I keep waiting for the landing. As if I never came down.
+> **{PILOT}** (grief): Had they made it back with me, these pads would have been occupied today.
+> **{PILOT}** (grief): Someone still sweeps them... (pause 1.5 s) good to see that they still get their due homages.
+
+**The window** *(alive: stars and the station's ring, a few ships passing, now and then a shooting star)*
+
+> **{PILOT}** (calm): The usual view again. (pause 3 s) Or maybe I am expecting to see a familiar sign?
 
 **A drinking cup on a crate** *(a bird is scratched into it)*
 
-> **{PILOT}** (grief): Lark's cup. Nobody has the heart to move it.
+> **{PILOT}** (grief): Sad to know how Lark did not even get to finish his last cup of coffee.
+
+*(pause 2 s)*
+
+> **{PILOT}** (grief): I should probably not touch this...
 
 ## 2.2 Barrow
-**The Falcon.** *Picture: two big boots stick out from under her, and sparks fly.*
+**The Falcon.** *Picture: two big boots stick out from under her, and sparks fly. A steaming bowl of soup stands
+beside them. The soup is in every picture of this scene, except when Barrow stands up.*
 
+> **{PILOT}** (calm): ... (pause 2 s) What the-
 > **BARROW** (calm): Don't touch that. Or that. Definitely not that.
-> **{PILOT}** (calm): ...That's my ship.
-> **BARROW** (calm): That WAS your ship. Right now it's a very expensive puzzle.
+> **{PILOT}** (calm): What are you even doing? (pause 2 s) ...That's my ship... SIR.
+> **BARROW** (calm): That WAS your ship. Right now it's a very expensive puzzle. Which is now...
 
-*Paper rustles. Picture: Barrow sits in front of the ship with a very long bill.*
+*Picture: Barrow has slid out from below and sits upright, a drill in one hand. No bill yet.*
 
-> **BARROW** (calm): Onyx Barrow. I fly the Hammer. Well... I flew the Hammer. Half of her is in your wing now.
-> **{PILOT}** (alert): You took your own ship apart for mine?
+> **BARROW** (calm): FIXED...
+
+*A loud thud. A metal part has fallen off the ship.*
+
+*(pause 1.5 s)*
+
+> **BARROW** (calm): ... "Almost" fixed, I mean.
+> **{PILOT}** (calm): I am sorry, who even are you- (pause 1 s) Wait- I know you. You were there at the training camp.
+> **{PILOT}** (calm): I remember your name... Arr- Arrow? Bone Marrow?
+
+*Picture: Barrow stands, head hanging in a funny, disappointed way. The fallen part lies on the floor.*
+
+*(pause 1.5 s)*
+
+> **BARROW** (disappointed): It's Barrow... Onyx... Barrow. Nice to meet you too, {PILOT}.
+> **{PILOT}** (calm): Barrow... so apart from your desperate attempt at making jokes... you also fix ships, I see.
+> **{PILOT}** (calm): Speaking of which, did Voss not assign you a ship yet?
+> **BARROW** (calm): Oh yeah, I fly the Hammer. Well... I flew the Hammer. Half of her... is in your wing now.
+> **BARROW** (calm): I've fixed ships since before you could fly one. The flying part is new.
+> **{PILOT}** (alert): You took your own ship apart to fix mine?
+> **{PILOT}** (thinking): He reminds me so much of Lark...
 > **BARROW** (calm): Relax, I'm writing it all down.
 
-*(pause 1.5 s)*
+*Paper rustles. Picture: Barrow sits in front of the ship and pulls out a very long bill.*
 
-> **{PILOT}** (calm): Is that... soup?
-> **BARROW** (calm): The soup is free. Eat. You look like you haven't.
+> **{PILOT}** (shocked): What the heck is that?
+> **BARROW** (calm): The co-ordinates of all the places I installed detonators. I keep forgetting them.
+> **{PILOT}** (shocked): HUH?
+> **BARROW** (calm): Relax, it's just your bill for the fix.
+> **{PILOT}** (shocked): THE BILL?
+> **BARROW** (calm): What, you thought I would just rip off stuff outta my own ship cuz you fly like a beginner?
 
-*(pause 1.5 s)*
+*Picture: the boots again. Barrow has slid back under and fixes the fallen part. The drill runs.*
 
-> **{PILOT}** (grief): ...Thanks, Barrow.
-
-*(pause 1 s)*
-
-## 2.3 The Commander
-*The music fades out. Slow, heavy steps on metal, coming closer.*
-
-> **BARROW** (calm): Don't mention it. Really, don't. I have a reputation to ke-
-
-*Barrow breaks off in the middle of the word. A tool is put down.*
-
-*Picture: Commander Voss stands in the hangar in full armour and cape, taller than everything around.
-Barrow has stood up beside the ship, straight as a post, fist on the chest. The steps stop.*
-
-*(pause 1.6 s)*
-
-> **BARROW** (stern): Commander.
-
-*The pilot salutes: a fist hits the chest plate.*
-
-> **{PILOT}** (stern): Commander.
-
-*(pause 2.2 s. Nobody moves.)*
-
-> **VOSS** (stern): At ease.
-
-*(pause 1 s)*
-
-> **VOSS** (stern): Cadet. You are grounded until that ship passes a test flight.
-> **{PILOT}** (calm): Yes, Commander.
-> **VOSS** (stern): And Cadet... you still owe me a report. About the artifact.
-> **{PILOT}** (calm): I told you everything I know, Commander.
-> **VOSS** (stern): ...Very well.
-
-*(pause 2 s)*
-
-> **{PILOT}** (grief): Are we going to ignore the obvious.... Commander...?
-
-*(pause 1 s)*
-
-> **VOSS** (grief): ....
+> **{PILOT}** (offended): HEY! You cannot talk to me like that. Last time I checked, I am still your senior up there.
+> **{PILOT}** (offended): And also... (pause 2 s) IS THAT SOUP!!!
 
 *(pause 1.5 s)*
 
-> **{PILOT}** (grief): Lark. Sable. Dace. Corin...
+> **BARROW** (scoffing): The soup is free. Eat. You need it more, at least for someone who flies like that.
+> **{PILOT}** (offended): Okay, that's it... I am reporting you to Voss. What's your Base ID...
+> **BARROW** (calm): Dude, chill, will you... alright, here is the deal.
+> **BARROW** (calm): Fly this Falcon around the testing yard and bring her back without a scratch.
+> **BARROW** (calm): Do that, and the fixes are on the house.
+> **{PILOT}** (thinking): Well, I don't have anything to pay him. This is my only option...
+> **{PILOT}** (calm): Fine, let's do it.
 
-*(pause 1.5 s)*
+*The screen fades to black.*
 
-*Picture: close up. Voss's glove touches the row of beads across the chest armour. The last four are new and still
-bright. They click softly.*
-
-*(pause 2 s)*
-
-> **VOSS** (grief): They... served us well, Cadet. They will always be on the wall of fame... (pause) and right here.
-
-*(pause 3.5 s. Both lights burn low.)*
-
-> **{PILOT}** (grief): Lark would have hated being a bead.
-
-*(pause 1.2 s)*
-
-> **VOSS** (grief): ...Yes. Loudly.
-
-*(pause 2.5 s)*
-
-*Picture: Voss and Barrow in the hangar again.*
-
-> **VOSS** (stern): Carry on. Both of you.
-
-*The steps walk away and fade. Nobody speaks until they are gone (3 s). The music comes back, very quietly.*
-
-*Picture: Barrow with the bill again.*
-
-> **BARROW** (calm): The Commander never comes down here. Must think a lot of you, kid.
-
-*(pause 1.2 s)*
-
-> **BARROW** (calm): Hm. Come on. Let's see if she still remembers how to fly.
-
-## 2.4 Start engines
+## 2.3 Start engines
 *The hangar again. A big button: **START ENGINES**. The player presses it.*
 
-*The engines cough, cough again, catch, and rise. Then the Falcon's lamps blink by themselves. Once. Twice.
-Three times.*
+*The engines cough, cough again, catch, and rise. Then the Falcon's lamps blink by themselves, brightly, in light neon
+cyan. Once. Twice. Three times. Every ship of the squad has one colour of its own, always the same: the Falcon cyan,
+Lark's gold.*
 
-> **BARROW** (calm): Huh. I didn't wire that.
-> **{PILOT}** (calm): No... Lark did. Every ship in our squad does it. Before every flight.
+> **BARROW** (confused): Huh? That is weird, I did not wire it to blink like that...
+> **{PILOT}** (calm): No... Lark did. Every ship in our squad had it.
+> **{PILOT}** (grief): Each ship had its own colour. Lark's was gold.
 > **BARROW** (calm): What does it mean?
 
 *(pause 3 s)*
 
-> **{PILOT}** (grief): "Still here."
+> **{PILOT}** (grief): "Still here." A sort of a distress signal originally.
+> **{PILOT}** (grief): Lark wired it so that we could never tell when it would blink. It was an internal joke we had.
 
 *(pause 1.5 s)*
 
-> **BARROW** (grief): ...Then I'm not fixing it. Off you go, kid.
+> **BARROW** (grief): ...Then I'm not fixing it.
 
-## 2.5 Film: the way out
-*18 seconds, in 3D. Can be skipped once it has been seen.*
+## 2.4 Film: the way out
+*16 seconds, in 3D. Can be skipped once it has been seen.*
 
 *Seen from the cockpit: the engines build up, the bay shakes, she lets go, and the hangar rushes past into
 the light.*
 
 *Outside. The camera is behind the Falcon as she shoots out of the bay, low over the runway lamps. The deck
-streaks past. She drops over the station's edge, banks hard, and the station turns away behind her with all its
-lights.*
+streaks past. She drops over the station's edge into open space.*
 
 *Ahead: the scrapyard, and in it the hollow wreck of a huge old ship. She dives straight in. Broken ribs fly past
 on every side, sparks rain from torn cables, and there is bright starlight at the far end.*
 
 *She bursts out. The camera climbs until it looks straight down, and the player has the controls. No cut.*
 
-## 2.6 The scrapyard
+## 2.5 The scrapyard
 *Music: the yard, relaxed. The player steers and has no weapons yet. Fourteen rings of old hull plates light up,
 one after the other. Flying through one chimes. A knock against the wreckage adds a line to the bill in the
-corner: WING PAINT 40, BENT ANTENNA 65, MY FEELINGS 10, ONE HINGE 30, THE GOOD BOLT 15, HULL PLATE 80. Being
-shot down later adds NEARLY EVERYTHING 900.*
+corner. The first one costs 2000, whatever it was. After that: WING PAINT 40, BENT ANTENNA 65, MY FEELINGS 10,
+ONE HINGE 30, THE GOOD BOLT 15, HULL PLATE 80.*
 
 > **BARROW** (calm): Rule one. Every scratch goes on the bill.
 > **{PILOT}** (calm): How long is the bill?
@@ -351,7 +356,7 @@ shot down later adds NEARLY EVERYTHING 900.*
 
 *After the first knock:*
 
-> **BARROW** (grief): I felt that. In my heart. And in my wallet.
+> **BARROW** (grief): +2000...
 
 *After four rings in a row without a knock:*
 
@@ -359,139 +364,164 @@ shot down later adds NEARLY EVERYTHING 900.*
 
 *If the player hits nothing at all:*
 
-> **BARROW** (calm): Not a scratch. I'm almost disappointed.
+> **BARROW** (calm): Not a scratch. I am supposed to be impressed, but I could really use the extra bucks, you know.
 
-## 2.7 Target practice
-*Weapons on. Three tricks, each pointed out by an arrow and never explained.*
+## 2.6 Target practice
+*Weapons on. Three tricks, one at a time. Each is pointed out by an arrow and stays until the player has tried it. If
+nobody tries it for 45 seconds, the mission goes on by itself. After every trick there are 3 quiet seconds.*
 
 > **BARROW** (calm): I put some old drones out there. They don't shoot. They barely fly. Be nice to them.
 > **{PILOT}** (calm): And if I'm not?
-> **BARROW** (calm): That's the spirit.
+> **BARROW** (calm): I was hoping you would say that!
 
-*Three old drones circle a fuel pod.*
+*(pause 1.5 s)*
 
-> **BARROW** (calm): You could shoot them one by one... or you could shoot the thing that goes BOOM.
+*Three old drones circle a fuel pod. The arrow points at the pod, and the pod pulses orange.*
+
+> **BARROW** (calm): You could shoot them one by one... or you could shoot the glowing orange thing that goes BOOM.
+
+*(3 s after the last drone)*
 
 *An old turret. Flying close to it claims it, and it shoots the next three drones.*
 
 > **BARROW** (calm): That turret is older than me. Say hello and it might like you.
 
-*A live wire between two pylons. Two drones follow the player into it.*
+*(3 s after the last drone)*
+
+*A live wire between two pylons. First one drone flies into it by itself and bursts, as an example.*
 
 > **BARROW** (calm): Don't fly into the sparkly part. That part is for them.
 
+*Two more drones follow the player. Leading them through the wire destroys them.*
+
+*(pause 3 s)*
+
+## 2.7 Barrow's simulation
+*This is the heart of the mission: the player has to prove a point. Barrow's machines look like nothing the player
+has met. Barrow built them from the wrecks of raiders' ships, so they fly and fight like the real Wreckers, who come
+later in the story.*
+
+> **SHIP** (alert): Enemy mob inbound.
+
+*(pause 1.5 s)*
+
+> **{PILOT}** (shocked): Uhhh, Barrow? These do not look friendly to me.
+
+*One of them opens fire, hard. The Falcon dodges by herself, once, in slow motion.*
+
+> **BARROW** (calm): And they are not. Have fun!
+
+**The first wave** *(at least a minute and a half). The player has full control and can be hit. Pods, turrets and
+wires stand around, and everything from the practice works.*
+
+*It gets quiet for a moment.*
+
+> **{PILOT}** (calm): You know I could just pay, without you having to send your whiny machines against me, right?
+> **BARROW** (calm): Where's the fun in that? Let me simulate a REAL BATTLE!
+
+**The second wave** *(5 to 6 minutes, depending on the player). Squadron after squadron, tougher and from
+every side, each made for how the player did in the last one. Shortly after the first of them arrives:*
+
+> **BARROW** (laughing): I assembled these on my own, from enemy scraps. You like?
+
+### If the hull falls to 15%
+*Barrow calls the machines off: they stop shooting and turn away. The flight slows down as it does at the end of
+a wave, and the defeat sting plays.*
+
+> **BARROW** (calm): Well, rush back to base. That bill ain't gonna pay itself.
+
+*The hangar doors close. The numbers of the flight, and **MISSION FAILED**. The buttons are RETRY and HANGAR.*
+
+- *RETRY starts at 2.7 with the first wave, not at the rings or the practice.*
+- *Both waves keep adapting to the player all the time.*
+- *After the third defeat in a row the simulation gets easier, and easier again after each further one.*
+- *A win, or closing the game, sets that count back to zero.*
+
+### If the last machine breaks
+*Slow motion, and the victory sting. The mission goes on.*
+
 ## 2.8 The light
-> **BARROW** (calm): Not bad, Cadet. Not bad at all. Come home, the soup's getting co-
+*The relaxed music of the yard comes back.*
 
-*The music breaks off in the middle of the word. Only the hum of the ship.*
+> **{PILOT}** (calm): Well? Call me a beginner again, Barrow, I dare ya.
+> **BARROW** (calm): Fly back to base, ya show off...
 
-*Far off, between the wrecks: a small light. Three blinks. Pause. Three blinks.*
+*The music breaks off. Only the hum of the ship.*
+
+*Between the wrecks, close enough to see at once: a small **golden** light. Three blinks. Pause. Three blinks. Nobody
+says whose colour that is.*
 
 *(7 s without a word)*
 
-> **{PILOT}** (alert): ...Barrow. Do you see that?
+> **{PILOT}** (alert): ...Barrow. Did you see that?
 > **BARROW** (calm): See what?
 
-*The arrow points home. The light is the other way. The player decides where to fly. The light grows brighter but
-always stays out of reach.*
+*The arrow doesn't point home yet. A soft golden shimmer at the edge of the screen shows where the light is, and pulses
+with it. As the player flies towards it, it grows brighter.*
 
 *(pause 4 s)*
 
 > **{PILOT}** (alert): Three blinks. It's three blinks, Barrow!
-> **BARROW** (grief): ...That's not possible, kid.
+> **BARROW** (scoffing): ...{PILOT}, it is an open space, it could be anything.
+
+*The player is nearly there. In that very moment, the comms panel opens, and **the light goes out**. If the player
+doesn't follow the light, the same happens after 20 seconds.*
+
+> **VOSS** (stern): {PILOT}, come in...
 
 *(pause 1.5 s)*
 
-> **VOSS** (stern): Cadet. Turn around.
-> **{PILOT}** (alert): Commander, there's a signal, it's one of ours-
-> **VOSS** (stern): There is nothing out there. Come home. That is an order.
+> **{PILOT}** (alert): Yes, Commander Voss.
+> **VOSS** (stern): I need to brief you at the base.
+> **BARROW** (laughing): Well, guess you are needed elsewhere, Captain I-am-your-senior.
+> **VOSS** (stern): You too, Barrow.
 
 *(pause 1.5 s)*
 
-> **{PILOT}** (calm): ...How do you know what I'm looking at?
+*Voss never mentions the light. Where it was, there is only dark wreckage. The yellow arrow points home, the autopilot turns the
+Falcon around, and the picture fades.*
 
-*(pause 4 s. Voss's light burns full and still.)*
-
-> **VOSS** (stern): ...
-
-*The light goes out.*
-
-> **SHIP** (alert): Enemy mob inbound.
-
-## 2.9 The Wreckers
-*Music: alone. Raiders in ships welded together from stolen wreckage come for the scrap. No insects here: these are
-rusty, lopsided machines with sickly yellow-green lights.*
-
-> **BARROW** (alert): Wreckers! They've come for the scrap. And you're parked in it!
-> **{PILOT}** (alert): Can you get out here?
-> **BARROW** (alert): In what? You're WEARING my ship!
-> **BARROW** (calm): Listen. Everything I just showed you... it works on them too.
-
-*First Rippers with flying saw blades, coming straight through fuel pods. Then squadrons from every side, with
-Hookjaws, Slingers, Magpies and Welders among them. Turrets, wires and pods stand ready. This lasts about 1 minute 45.*
-
-*Then the Crusher tears through the wreckage. It pulls everything towards its jaws, and its shell shrugs off
-bullets. A fuel pod in its mouth is another matter.*
-
-> **BARROW** (alert): Oh, that's a big one. It eats anything, kid... so feed it the pods. ALL the pods!
-
-*It breaks up in stages, and its pieces take the last Wreckers with it.*
-
-*(5 s of silence)*
-
-> **BARROW** (grief): ...Cadet? Talk to me.
-
-*(pause 1.5 s)*
-
-> **{PILOT}** (calm): ...
-> **{PILOT}** (calm): Put it on the bill.
-> **BARROW** (alert): Ha... haha... HAHAHA! HAHAHAHAHA!
-
-*The autopilot turns the Falcon towards home. The picture fades.*
-
-## 2.10 The bill
+## 2.9 The bill
 *Music: home. The hangar again.*
 
 *Picture: Barrow sits up on the Falcon's wing, legs hanging down, with the bill in one hand and a second bowl of soup
-held out to the pilot in the other.*
+held out to the pilot in the other. Nobody speaks.*
 
 *The bill writes itself: everything the player really hit, then SOUP: FREE, then the total. A line goes through the
-total, and by hand: **PAID IN FULL. ONE GOOD LAUGH.** If the player hit nothing: NOT A SCRATCH.*
+total, and by hand: **PAID IN FULL. A DEAL IS A DEAL.** If the player hit nothing: **NOT A SCRATCH. COMPLIMENTARY BOWL
+OF SOUP.***
 
-> **BARROW** (calm): You fly like someone who's angry at the sky.
-> **{PILOT}** (calm): Is that bad?
-> **BARROW** (calm): Not out there.
+## 2.10 Last picture
+*No music. In the top right corner, small and green: **BARROW'S SHIP MONITOR**, with a slowly blinking dot. The picture has
+faint scan lines and pans slowly by itself. The pilot isn't there: only the player sees this.*
 
-*(pause 1 s)*
+*The hangar with its lights low. Everyone is gone. Lark's cup, still on its crate.*
 
-*Voss, on the hologram panel. If the player turned home when ordered:*
+*The window: far away, three golden blinks.*
 
-> **VOSS** (stern): You came back when I called, Cadet.
+*The hangar again. The Falcon's lamps answer by themselves in cyan. Once. Twice. Three times. Black.*
 
-*If the player followed the light:*
+## 2.11 Debrief
+*The green console. Title: **ACT I · THREE BLINKS**. The numbers of the flight.* "Paid in full. A deal is a deal."
+*300 EXP.*
 
-> **VOSS** (stern): ...You disobeyed a direct order, Cadet.
+***NEW FRIEND**, with Barrow's portrait and this profile:*
 
-*Then, either way:*
+| | |
+|---|---|
+| **Name** | ONYX BARROW |
+| **Post** | CHIEF MECHANIC. EVERY SHIP OF THE SQUAD GOES THROUGH THESE HANDS. |
+| **Ship** | THE HAMMER (HALF OF HER IS IN YOUR WING) |
+| **Level** | 42 |
+| **Experience** | 1,306 SHIPS REPAIRED. 9 MISSIONS FLOWN. |
+| **Known for** | SOUP. LONG BILLS. |
 
-> **VOSS** (stern): You are cleared to fly. Get some rest.
-> **{PILOT}** (alert): Commander. That signal...
-> **VOSS** (stern): There was no signal.
+---
 
-*(pause 2.1 s)*
+# What comes next
 
-> **BARROW** (grief): ...I saw it too, kid.
-
-## 2.11 Last picture
-*No music. The hangar with its lights low. Everyone is gone. The player can look around.*
-
-*Lark's cup, still on its crate. The window: far away, three blinks.*
-
-*The hangar again. The Falcon's lamps answer by themselves. Once. Twice. Three times. Black.*
-
-## 2.12 Debrief
-*The green console. Title: **ACT I · THREE BLINKS**. The numbers of the flight. **NEW FRIEND**, with Barrow's portrait.*
-"Paid in full. One good laugh." *300 EXP. Crew: Onyx Barrow.*
+*The scenes that moved out of mission 2 are kept word for word in [LATER.md](LATER.md): Voss in the hangar with the beads,
+which opens mission 3 as the briefing, and the attack of the real Wreckers with the Crusher.*
 
 ---
 
@@ -507,16 +537,18 @@ total, and by hand: **PAID IN FULL. ONE GOOD LAUGH.** If the player hit nothing:
 | Here | Later |
 |---|---|
 | Three blinks, "Still here." | ACT III: the Titan's core blinks three times before it dies. ACT IV: the player learns who it was. |
-| The four names, and four new beads | One of them is the Titan of ACT III. Nobody ever mentions finding a body. |
+| "Lark's was gold", and the light in the yard is golden | The player can work it out alone. Nobody says it. |
+| An energy field separated the team, and only the comms are dead | Nobody saw anyone die. One of the four is the Titan of ACT III. |
+| Voss calls in the very moment the player reaches the light | Voss knows more. Not suspicious yet, only odd. |
 | Voss asks for the artifact first | Voss asks again and again, a little less patient each time |
-| Voss knows what the player is looking at | ACT IV |
-| "There was no signal." | Voss recognised it and never admits it |
+| Barrow reminds the pilot of Lark | The friendship of ACT II, and what it costs in ACT IV |
+| Barrow's machines are built from raiders' wrecks | The real Wreckers, in a later mission |
 | The bill | A running joke in every act |
-| Barrow saw it too | The first ally who doubts, and still follows orders |
 
 # History
 
 | When | What changed |
 |---|---|
-| 2026-12-29 | First version of this file, with missions 1 and 2. New: the names after "Understood.", Voss in the hangar (2.3), the film on the way out (2.5), the Wreckers and the Crusher (2.9), Barrow on the wing (2.10). Slower text everywhere. |
-| 2026-12-29 | Left out because of 2.3: Barrow's "You're the only one who came home, and THAT'S what you get asked?" |
+| 2026-12-29 | First version of this file, with missions 1 and 2. |
+| 2026-12-29 | Mission 1: new lines for Voss and the pilot in 1.2, 1.5 and 1.7, and a new medal text. |
+| 2026-12-29 | Mission 2 rebuilt: the new scene with Barrow and the deal, Barrow's simulation with a defeat and a retry, Lark's golden light. Voss is only heard on the comms. The scene with the beads and the attack of the Wreckers moved to [LATER.md](LATER.md). |

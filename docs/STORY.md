@@ -35,10 +35,10 @@ everything around them looks like an enemy.
 | Character | Role | Status |
 |---|---|---|
 | **The player** | Cadet, Falcon pilot. Named by the player during the first call. | Decided |
-| **Cmdr. Halcyon Voss** | High commander of the station. Stern, tired, carries every loss, one bead each on the chest armour. Comes to the hangar in person in mission 2. Secretly sent the first squad after the Alien Tech. | Decided |
+| **Cmdr. Halcyon Voss** | High commander of the station. Stern, tired, carries every loss, one bead each on the chest armour. Only heard on the comms at first; comes to the hangar in person in mission 3. Secretly sent the first squad after the Alien Tech. | Decided |
 | **Zephyr Rook** | The most experienced pilot, and a mentor. Flies beside the player, and faces them at the end. | Decided (ship: Tempest, proposed) |
 | **The lifeform** | Hides aboard the Titan mothership. Came to kill the Titan and destroy the tech. Has lost all its companions. | Decided (name open) |
-| **Onyx Barrow** | Hammer pilot. Big laugh, steady hands, cooks for the squad. | Proposed |
+| **Onyx Barrow** | The squad's veteran mechanic, new as a pilot. Flies the Hammer, jokes about everything, cooks. Reminds the player of Lark. | Decided |
 | **Cinder Quayle** | Viper pilot. Reckless, competitive, keeps score against the player. | Proposed |
 | **Lumen Ash** | Lancer pilot. Quiet and exact. Says little, notices everything. | Proposed |
 | **Pip Marlow** | Hornet pilot. The youngest. Looks up to the player. | Proposed |
@@ -131,6 +131,8 @@ few people from start to end before ACT II is built.
 - **Story and Endless are the game.** The story replaces the campaign.
 - **Two mobs.** The Wreckers, scavengers in welded ships, are the everyday enemy. The insects belong to
   the Titans and appear with them, from the search for the Alien Tech onward, and in the opening.
+  In mission 2 Barrow sends machines built from their wrecks; the real Wreckers follow in a later mission.
+- **Every ship of the lost squad blinks three times in its own colour:** the Falcon cyan, Lark's gold.
 - **The lost team is Lark, Sable, Dace and Corin.** The pilot names them; Voss never explains, and the
   player must not grow suspicious this early.
 - **Alien Tech stays the currency** of the Store and Endless. The story doesn't explain it
@@ -197,7 +199,8 @@ doubt: the player never gets proof that it is telling the truth.
 1. Is the mothership in the opening the **same** one as the Titan's? *Suggested: yes, so the
    returning scene makes sense. The Titan drove the first squad out.*
 2. Does Voss know what the station is for, or are they also being used?
-3. Which member of the lost squad became the Titan of ACT III?
+3. Which member of the lost squad became the Titan of ACT III? *Suggested: Lark, whose golden blinks are seen in
+   mission 2.*
 4. The lifeform's name and look.
 5. Are the ally names and personalities right?
 6. How does the story branch after the returning scene, beyond section 6?
