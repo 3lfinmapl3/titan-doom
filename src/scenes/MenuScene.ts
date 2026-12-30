@@ -21,8 +21,7 @@ import { callsign, cleanName, defaultCallsign } from '../platform/pilot';
 import { isNewcomer } from '../platform/profile';
 import { loadShipModel } from '../render/ship3d/ShipModel';
 import { TEX } from '../render/textures';
-import { ACTS, actTitle } from '../story/acts';
-import { MISSIONS, storyWaits } from '../story/missions';
+import { chapterTitle, MISSIONS, storyWaits } from '../story/missions';
 import { showAdvice } from '../ui/AdviceCard';
 import { GlitchTitle } from '../ui/GlitchTitle';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
@@ -101,7 +100,7 @@ export class MenuScene extends Phaser.Scene {
 
     this.buildLaunch(data, newcomer);
     this.buildSide(data, newcomer);
-    text(this, 40, height - 24, 'v0.21.0  ·  ELFINMAPLE ENTERTAINMENT', 15, COLORS.uiDim).setOrigin(0, 0.5);
+    text(this, 40, height - 24, 'v0.23.0  ·  ELFINMAPLE ENTERTAINMENT', 15, COLORS.uiDim).setOrigin(0, 0.5);
 
     if (reveal) {
       this.input.enabled = false;
@@ -147,7 +146,7 @@ export class MenuScene extends Phaser.Scene {
     new MetalButton(this, x, y, 'LAUNCH', () => (newcomer ? this.playStory(data) : this.launch(data)), { ...LAUNCH, fontSize: 76, accent: 0xffc21a, sound: launchSound });
 
     if (newcomer) {
-      text(this, left + 8, top - 30, actTitle(ACTS[0]!), 30, COLORS.comm).setOrigin(0, 0.5);
+      text(this, left + 8, top - 30, chapterTitle(0), 30, COLORS.comm).setOrigin(0, 0.5);
       return;
     }
     text(this, left + 8, top - lines + 36, ahead(p), 34, COLORS.warn).setOrigin(0, 0.5);

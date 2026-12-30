@@ -27,9 +27,30 @@ function cue(name: SampleName, fallback?: () => void, o?: PlayOptions): void {
 
 const either = <T>(a: T, b: T): T => (Math.random() < 0.5 ? a : b);
 
-/** A ship rushing past: one of two recordings, never quite the same twice. */
+/** A stretch of a recording: which one, and from when to when in it. */
+interface Slice {
+  clip: SampleName;
+  from: number;
+  dur: number;
+  k?: number;
+}
+
+/** Plays one of several stretches at a slightly different speed, never the same one twice running. */
+function mixed(slices: readonly Slice[]): (k: number, fallback: () => void) => void {
+  let last = -1;
+  return (k, fallback) => {
+    const ready = slices.map((s, i) => ({ s, i })).filter(({ s, i }) => samples.has(s.clip) && (i !== last || slices.length === 1));
+    const pick = ready[Math.floor(Math.random() * ready.length)];
+    if (!pick) return fallback();
+    last = pick.i;
+    const { clip, from, dur, k: own = 1 } = pick.s;
+    samples.play(clip, { k: k * own, from, dur, fadeOut: Math.min(0.25, dur / 3), rate: 0.93 + Math.random() * 0.14 });
+  };
+}
+
+/** A ship rushing past: one of four recordings, never quite the same twice. */
 function whoosh(k: number, fallback?: () => void): void {
-  cue(either<SampleName>('whoosh1', 'whoosh2'), fallback, { k, rate: 0.9 + Math.random() * 0.2 });
+  cue(either(either<SampleName>('whoosh1', 'whoosh2'), either<SampleName>('whoosh3', 'whoosh4')), fallback, { k, rate: 0.9 + Math.random() * 0.2 });
 }
 
 // ---------------------------------------------------------------- hero weapons
@@ -207,7 +228,7 @@ const DEATH: Record<AlienId, Recipe> = {
   ripper: (t, k) => clatter(t, k, 620, 0.22),
   slinger: (t, k) => clatter(t, k, 340, 0.36),
   hookjaw: (t, k) => clatter(t, k, 420, 0.34),
-  magpie: (t, k) => clatter(t, k, 760, 0.28),
+  snatcher: (t, k) => clatter(t, k, 760, 0.28),
   welder: (t, k) => clatter(t, k, 250, 0.5),
   crusher: (t, k) => {
     clatter(t, k, 130, 0.9);
@@ -252,20 +273,31 @@ export const hooked = (): void =>
     audio.noise(t, { filter: 'lowpass', freq: 2200, to: 200, dur: 0.14, gain: 0.4 });
     audio.tone(t, { type: 'triangle', freq: 210, to: 150, dur: 0.5, gain: 0.16 });
   });
-export const cableCut = (): void =>
+const sparks = mixed([
+  { clip: 'spark1', from: 0, dur: 1.1 },
+  { clip: 'spark1', from: 2.4, dur: 1.2 },
+  { clip: 'spark1', from: 4.6, dur: 1.3 },
+  { clip: 'spark2', from: 0, dur: 1.4 },
+  { clip: 'spark2', from: 2.8, dur: 1.4 },
+]);
+export const cableCut = (): void => {
   play('cable', 0.2, 0.5, (t) => {
     audio.tone(t, { type: 'triangle', freq: 1500, to: 260, dur: 0.28, gain: 0.14 });
     audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.08, gain: 0.2 });
   });
+  sparks(0.8, () => undefined);
+};
 export const looted = (): void =>
   play('looted', 0.2, 0.4, (t) => [980, 740, 520].forEach((f, i) => audio.tone(t, { type: 'square', freq: f, at: i * 0.07, dur: 0.07, gain: 0.05, lowpass: 2400 })));
 export const rockThrown = (): void =>
   play('rock-thrown', 0.15, 0.4, (t) => audio.tone(t, { type: 'sine', freq: 90, to: 240, dur: 0.3, gain: 0.28 }));
-export const swallowed = (): void =>
+export const swallowed = (): void => {
+  cue('crusherJaws');
   play('swallowed', 0.3, 0.9, (t) => {
     audio.noise(t, { filter: 'lowpass', freq: 500, to: 60, dur: 0.7, gain: 0.6 });
     audio.tone(t, { type: 'sine', freq: 95, to: 30, dur: 0.7, gain: 0.5 });
   });
+};
 
 export const alienHit = (shielded: boolean): void =>
   shielded
@@ -485,7 +517,15 @@ export const billed = (): void =>
   });
 
 /** Someone at work on a hull, not far away. */
-export const tapMetal = (k = 1): void =>
+export const tapMetal = (k = 1): void => hammering(k, () => tapSynth(k));
+const hammering = mixed([
+  { clip: 'hammer2', from: 0.35, dur: 1 },
+  { clip: 'hammer3', from: 0.15, dur: 1 },
+  { clip: 'hammerRow', from: 0, dur: 1.2 },
+  { clip: 'hammerRow', from: 2.1, dur: 1.6 },
+  { clip: 'hammerRow', from: 4.6, dur: 1.9 },
+]);
+const tapSynth = (k: number): void =>
   play('tap-metal', 0.08, 0.5, (t) => {
     const f = 1400 + Math.random() * 500;
     audio.tone(t, { type: 'triangle', freq: f, dur: 0.28, gain: 0.07 * k });
@@ -493,7 +533,15 @@ export const tapMetal = (k = 1): void =>
     audio.noise(t, { filter: 'highpass', freq: 3000, dur: 0.03, gain: 0.08 * k });
   });
 /** A drill: it runs up, bites, and labours. */
-export const drill = (k = 1): void =>
+export const drill = (k = 1): void => drilling(k, () => drillSynth(k));
+const drilling = mixed([
+  { clip: 'drill', from: 0.5, dur: 1.6 },
+  { clip: 'drill', from: 2.3, dur: 2 },
+  { clip: 'drill', from: 5, dur: 1.4 },
+  { clip: 'drill', from: 7, dur: 2.4 },
+  { clip: 'drill', from: 9.8, dur: 2 },
+]);
+const drillSynth = (k: number): void =>
   play('drill', 0.3, 1.1, (t) => {
     const f = 118 + Math.random() * 24;
     audio.tone(t, { type: 'sawtooth', freq: f * 0.6, to: f * 1.5, dur: 0.24, gain: 0.06 * k, attack: 0.04, lowpass: 1900 });
@@ -502,13 +550,23 @@ export const drill = (k = 1): void =>
     audio.noise(t, { filter: 'bandpass', freq: 2500, to: 1800, q: 3, at: 0.24, dur: 0.55, gain: 0.06 * k });
   });
 /** A welding torch: crackle after crackle. */
-export const weld = (k = 1): void =>
+export const weld = (k = 1): void => welding(k, () => weldSynth(k));
+const welding = mixed([
+  { clip: 'weld', from: 0.5, dur: 1.8 },
+  { clip: 'weld', from: 2.4, dur: 2 },
+  { clip: 'weld', from: 6.5, dur: 2.2 },
+  { clip: 'weld', from: 8.8, dur: 2 },
+  { clip: 'weld', from: 12.5, dur: 2.5 },
+  { clip: 'weld', from: 15.4, dur: 2.4 },
+]);
+const weldSynth = (k: number): void =>
   play('weld', 0.3, 0.9, (t) => {
     audio.noise(t, { filter: 'bandpass', freq: 5200, q: 1.4, dur: 0.75, gain: 0.035 * k, attack: 0.05 });
     for (let i = 0; i < 7; i++) audio.noise(t, { filter: 'highpass', freq: 2800 + Math.random() * 2400, at: Math.random() * 0.7, dur: 0.025 + Math.random() * 0.04, gain: 0.1 * k });
   });
 /** Something heavy has come off. It rolls a little. */
-export const thud = (): void =>
+export const thud = (): void => cue('metalFall', thudSynth, { from: 0.6, dur: 3 });
+const thudSynth = (): void =>
   play('thud', 0.4, 1.3, (t) => {
     audio.tone(t, { type: 'sine', freq: 92, to: 34, dur: 0.42, gain: 0.6 });
     audio.noise(t, { filter: 'lowpass', freq: 1300, to: 140, dur: 0.24, gain: 0.45 });
@@ -517,6 +575,28 @@ export const thud = (): void =>
       audio.noise(t, { filter: 'bandpass', freq: 2100, q: 2, at, dur: 0.05, gain: 0.16 / (i + 1) });
     });
   });
+/** A heavy boot against a hull: dull, short, and nothing falls off. */
+export const boot = (): void =>
+  play('boot', 0.3, 0.5, (t) => {
+    audio.tone(t, { type: 'sine', freq: 120, to: 44, dur: 0.2, gain: 0.55 });
+    audio.noise(t, { filter: 'lowpass', freq: 900, to: 160, dur: 0.1, gain: 0.35 });
+    audio.tone(t, { type: 'triangle', freq: 240, to: 180, dur: 0.12, gain: 0.08 });
+  });
+/** The tail of a ship swings into something: a hard, short crunch. */
+export const crunch = (): void =>
+  play('crunch', 0.12, 0.5, (t) => {
+    const k = 0.92 + Math.random() * 0.16;
+    audio.tone(t, { type: 'sine', freq: 150 * k, to: 38, dur: 0.24, gain: 0.6 });
+    audio.noise(t, { filter: 'lowpass', freq: 2600 * k, to: 220, dur: 0.13, gain: 0.42 });
+    for (const at of [0.03, 0.07, 0.12]) audio.noise(t, { filter: 'bandpass', freq: (1100 - at * 3000) * k, q: 1.2, at, dur: 0.05, gain: 0.2 - at });
+  });
+/** Light shoots up from the floor, and stays there humming. */
+export const beamsUp = (): void =>
+  play('beams', 0.5, 3, (t) => {
+    for (let i = 0; i < 6; i++) audio.tone(t, { type: 'sine', freq: 420 + i * 130, to: 760 + i * 190, at: i * 0.1, dur: 0.26, gain: 0.035, attack: 0.02 });
+    audio.noise(t, { filter: 'bandpass', freq: 900, to: 4200, q: 1.4, dur: 0.75, gain: 0.05, attack: 0.2 });
+    for (const freq of [110, 220.6]) audio.tone(t, { type: 'sine', freq, at: 0.7, dur: 2.2, gain: 0.05, attack: 0.5 });
+  });
 /** A very long bill comes out. */
 export const paper = (): void =>
   play('paper', 0.4, 1, (t) => {
@@ -524,7 +604,7 @@ export const paper = (): void =>
   });
 /** She throws herself aside. */
 export const dodge = (): void => {
-  cue('whoosh1');
+  whoosh(1);
   play('dodge', 0.5, 1.6, (t) => audio.tone(t, { type: 'sine', freq: 150, to: 46, dur: 1.4, gain: 0.3 }));
 };
 
@@ -541,13 +621,6 @@ export const visorOn = (): void =>
     audio.tone(t, { type: 'sine', freq: 240, to: 720, dur: 0.5, gain: 0.05, at: 0.12 });
   });
 
-/** Boots of black steel on the hangar floor. `k`: how near. */
-export const footstep = (k: number): void =>
-  play('step', 0.2, 0.7, (t) => {
-    audio.tone(t, { type: 'sine', freq: 78, to: 40, dur: 0.26, gain: 0.5 * k });
-    audio.noise(t, { filter: 'lowpass', freq: 420 + 900 * k, to: 120, dur: 0.12, gain: 0.3 * k });
-    audio.tone(t, { type: 'triangle', freq: 620, to: 560, at: 0.09, dur: 0.16, gain: 0.02 * k });
-  });
 /** Two fists on two chest plates. */
 export const salute = (): void =>
   play('salute', 0.3, 0.6, (t) => {
@@ -564,6 +637,43 @@ export const beads = (): void =>
       audio.noise(t, { filter: 'bandpass', freq: 3400, q: 6, at: i * 0.46, dur: 0.03, gain: 0.06 });
     }
   });
+
+/** Something enormous bends, slowly. */
+export const groan = (k = 1): void => {
+  if (samples.has('groan1') && Math.random() < 0.5) samples.play('groan1', { k, from: 1.2, dur: 3.6, fadeOut: 1 });
+  else cue('groan2', undefined, { k });
+};
+/** Loose pieces go by the glass. */
+export const debrisPast = (k = 1): void => cue('debrisWhoosh', undefined, { k, rate: 0.9 + Math.random() * 0.25 });
+/** Down the runway and out: it builds until it is all there is. */
+export const launchPass = (k = 1): void => cue('launchPass', () => liftOff(), { k, from: 2, dur: 8, fadeOut: 3 });
+/** A door that has been welded on twice. */
+export const doorSqueak = (): void => cue('doorSqueak');
+
+/** Letters scratched into metal: the Wreckers' way of talking. A big one takes longer over it. */
+export const scratchSigns = (big = false): void =>
+  cue(big ? 'signsBig' : either<SampleName>('signs1', 'signs3'), () => drillSynth(0.6), { dur: big ? 2.6 : 1.8, fadeOut: 0.5, rate: 0.95 + Math.random() * 0.1 });
+
+/** The cable takes the weight. */
+export const cableTaut = (k = 1): void => cue('cableTow', () => tapSynth(k), { k, dur: 3, fadeOut: 1 });
+
+/** The translator has something to say. */
+export const boxBeep = (): void =>
+  play('box', 0.2, 0.5, (t) => [1560, 1180, 1760].forEach((f, i) => audio.tone(t, { type: 'square', freq: f, at: i * 0.11, dur: 0.07, gain: 0.04, lowpass: 3600 })));
+
+/** One small click of metal on metal, and nothing after it. */
+export const buckle = (): void =>
+  play('buckle', 0.5, 0.3, (t) => {
+    audio.noise(t, { filter: 'highpass', freq: 3600, dur: 0.012, gain: 0.32 });
+    audio.tone(t, { type: 'triangle', freq: 2350, dur: 0.05, gain: 0.12 });
+    audio.noise(t, { filter: 'bandpass', freq: 1500, q: 3, at: 0.055, dur: 0.03, gain: 0.3 });
+    audio.tone(t, { type: 'triangle', freq: 1280, at: 0.055, dur: 0.11, gain: 0.1 });
+  });
+
+/** The Hammer is asked to start: it turns over, bangs and gives up. */
+export const engineFails = (): void => cue('engineFail', engineCough, { dur: 5, fadeOut: 0.8 });
+/** ...and after the right kick it does. */
+export const engineCatches = (): void => cue('engineStart', () => shipZoom(), { from: 8.4, dur: 5.4, fadeOut: 1.5 });
 
 /** An old engine that would rather not. */
 export const engineCough = (): void =>

@@ -1,6 +1,6 @@
 /**
  * The Wreckers' tools: saws and hooks in flight, cables, magnets, welding beams,
- * the pull of a Crusher's jaws and the loot a Magpie carries. Each one shows
+ * the pull of a Crusher's jaws and the loot a Snatcher carries. Each one shows
  * whom it threatens and where it can be stopped.
  */
 import Phaser from 'phaser';
@@ -45,6 +45,7 @@ export class WreckerRenderer {
 
   private wrecker(a: Alien, t: number): void {
     const { g, world } = this;
+    if (a.def.wild) this.trophies(a, t);
     if (a.ward > 0) {
       g.lineStyle(5, SICKLY, 0.45 + 0.2 * Math.sin(t * 9));
       g.strokeCircle(a.x, a.y, a.def.radius * 1.5);
@@ -84,6 +85,30 @@ export class WreckerRenderer {
       g.lineStyle(16, SICKLY, 0.22).lineBetween(a.x, a.y, o.x, o.y);
       g.lineStyle(5, 0xf4ffc0, 0.75 + 0.2 * Math.sin(t * 40));
       this.bolt(a, o, t);
+    }
+  }
+
+  /** War paint, an extra plate, and things that used to belong to somebody, on short cables. No two alike. */
+  private trophies(a: Alien, t: number): void {
+    const { g } = this;
+    const r = a.def.radius;
+    const at = (along: number, across: number): Point => ({ x: a.x + (Math.cos(a.angle) * along - Math.sin(a.angle) * across) * r, y: a.y + (Math.sin(a.angle) * along + Math.cos(a.angle) * across) * r });
+    const side = a.id % 2 ? 1 : -1;
+    const stripe = (along: number): void => {
+      const [p, q] = [at(along, side * 0.15), at(along - 0.3, side * 0.85)];
+      g.lineStyle(Math.max(3, r * 0.11), SICKLY, 0.6).lineBetween(p.x, p.y, q.x, q.y);
+    };
+    stripe(0.35);
+    if (a.id % 3 > 0) stripe(0.05);
+    const plate = at(-0.1, -side * 0.6);
+    g.fillStyle([0x7a5a3a, 0x4a5a6a, 0x6a3a34][a.id % 3]!, 0.92).fillCircle(plate.x, plate.y, r * 0.3).lineStyle(2, 0x1a1612, 0.9).strokeCircle(plate.x, plate.y, r * 0.3);
+    for (let i = 0; i < 1 + (a.id % 2); i++) {
+      const from = at(-0.6, (i ? 0.45 : -0.45) * side);
+      const swing = Math.sin(t * 2.4 + a.id + i * 2) * 0.35;
+      const to = at(-1.35 - i * 0.25, (i ? 0.6 : -0.55) * side + swing);
+      g.lineStyle(3, STEEL, 0.9).lineBetween(from.x, from.y, to.x, to.y);
+      if ((a.id + i) % 3 === 0) g.fillStyle(0xb8a070, 1).fillRect(to.x - 9, to.y - 5, 18, 10);
+      else g.fillStyle((a.id + i) % 3 === 1 ? 0xffd9a0 : 0x9fd0ff, 0.95).fillCircle(to.x, to.y, 6);
     }
   }
 

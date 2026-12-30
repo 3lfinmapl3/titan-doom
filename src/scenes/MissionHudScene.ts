@@ -1,6 +1,6 @@
 /**
  * MissionHudScene: the screen layer over a story mission. Controls appear only
- * when the mission hands them over, an arrow shows what to do with them,
+ * when the mission hands them over, a hint shows what to do with them,
  * the GPS points home, the call panel carries the dialogue and the comms panel
  * the ship's own messages.
  */
@@ -22,14 +22,15 @@ import { showDebrief, showDefeat } from '../ui/debrief';
 import { PlaceMark } from '../ui/PlaceMark';
 import { StoryComm } from '../ui/StoryComm';
 import { StoryHint } from '../ui/StoryHint';
+import { WingOrders } from '../ui/WingOrders';
 import { finishMission } from '../meta/story';
 import { COMPUTER_VOICE } from '../story/cast';
 import type { RadioNote } from '../story/StoryMission';
 import type { MissionSession } from './MissionScene';
 
 const COVER_DEPTH = 200;
-/** How slowly the last picture fades. */
-const DARK_MS = 2600;
+/** How slowly the last picture fades, while the ships fly on in it. */
+const DARK_MS = 4200;
 
 export class MissionHudScene extends Phaser.Scene {
   private session!: MissionSession;
@@ -45,6 +46,7 @@ export class MissionHudScene extends Phaser.Scene {
   private pointers!: EdgePointers;
   private gps!: GpsPointer;
   private mark!: PlaceMark;
+  private orders!: WingOrders;
   private ticker: BillTicker | null = null;
   private hull!: Phaser.GameObjects.Graphics;
   private pauseBtn!: Phaser.GameObjects.Text;
@@ -70,6 +72,7 @@ export class MissionHudScene extends Phaser.Scene {
     this.pointers = new EdgePointers(this, HUD_DEPTH.pointers);
     this.gps = new GpsPointer(this, HUD_DEPTH.pointers);
     this.mark = new PlaceMark(this, HUD_DEPTH.pointers);
+    this.orders = new WingOrders(this, HUD_DEPTH.controls, (o) => session.mission.command(o));
     this.ticker = session.mission.bill && new BillTicker(this, session.mission.bill, HUD_DEPTH.panels);
     this.hull = this.add.graphics().setDepth(HUD_DEPTH.panels);
     this.joystick = new VirtualJoystick(this, HUD_DEPTH.controls);
@@ -116,12 +119,15 @@ export class MissionHudScene extends Phaser.Scene {
     this.joystick.setEnabled(mission.controls.stick);
     this.fire.setEnabled(mission.controls.fire);
     this.fire.update(time / 1000);
-    this.pointers.draw(world, camera.worldView, width, height);
-    drawHullBar(this.hull, mission.naming || mission.landing !== null ? null : world.player.hull / world.player.maxHull);
+    this.pauseBtn.setVisible(mission.seat === null);
+    if (mission.seat === null) this.pointers.draw(world, camera.worldView, width, height);
+    else this.pointers.clear();
+    drawHullBar(this.hull, mission.naming || mission.landing !== null || mission.seat !== null ? null : world.player.hull / world.player.maxHull);
     if (paused) return;
     const { home } = mission;
     this.gps.update(deltaMs / 1000, mission.gps && !this.over, home.bearing, home.distance, home.km, width, height);
     this.mark.update(deltaMs / 1000, this.over ? null : mission.mark, camera, width, height);
+    this.orders.update(deltaMs / 1000, this.over ? null : mission.orders, this.fire);
     this.ticker?.update();
     this.comm.setVisible(!this.naming && !this.over);
     this.comm.setHeld(mission.calling);
@@ -180,7 +186,7 @@ export class MissionHudScene extends Phaser.Scene {
   // ---------------------------------------------------------------- pause
 
   private pause(): void {
-    if (this.pauseMenu || this.over || this.naming) return;
+    if (this.pauseMenu || this.over || this.naming || this.session.mission.seat !== null) return;
     this.session.paused = true;
     const { width, height } = this.scale;
     this.pauseMenu = this.add.container(width / 2, height / 2, [
@@ -243,7 +249,7 @@ export class MissionHudScene extends Phaser.Scene {
         samples.fadeStage();
         new Doors(this, COVER_DEPTH + 10).close(360, then);
       };
-      const boot = showDefeat(this, COVER_DEPTH, { world: session.world, profile: session.profile, onRetry: leaveBy(session.retry), onLeave: leaveBy(session.leave) });
+      const boot = showDefeat(this, COVER_DEPTH, { world: session.world, profile: session.profile, index: session.index, part: session.mission.part, onRetry: leaveBy(session.retry), onLeave: leaveBy(session.leave) });
       doors.open(640, 220, () => {
         this.input.enabled = true;
         boot();

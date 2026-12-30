@@ -104,3 +104,36 @@ describe('pressure range', () => {
     expect(d.budgetMultiplier).toBeLessThanOrEqual(1 + MODES.adaptive.ceiling);
   });
 });
+
+describe('the strain loop', () => {
+  /** `waves` waves that cost this share of the hull each. */
+  const cost = (share: number, waves: number, d = new ThreatDirector(newSkillRecord(), 'adaptive', DAY)): number[] =>
+    Array.from({ length: waves }, () => {
+      d.beginSegment(10, 12, 100);
+      Object.assign(d.current, { seconds: 20, damageTaken: share * 100, playerMaxHull: 100, hitsTaken: 4 });
+      d.judgeSegment();
+      return d.pressure;
+    });
+
+  it('pushes a pilot who is hardly touched, and eases off one who is torn apart', () => {
+    const easy = cost(0.03, 10);
+    const hard = cost(1.1, 10);
+    expect(easy.at(-1)!).toBeGreaterThan(easy[0]! + 0.3);
+    expect(hard.at(-1)!).toBeLessThan(easy[0]!);
+  });
+
+  it('never leaps: between two waves the threat moves by one step at most', () => {
+    for (const share of [0, 0.36, 1.5]) {
+      const p = cost(share, 12);
+      for (let i = 1; i < p.length; i++) expect(Math.abs(p[i]! - p[i - 1]!)).toBeLessThanOrEqual(DIRECTOR.waveStep + 1e-9);
+    }
+  });
+
+  it('gets cleverer from a low threat on, and is as clever as it gets before the threat is at its highest', () => {
+    const d = new ThreatDirector(newSkillRecord(), 'adaptive', DAY);
+    const before = d.cunning;
+    cost(0.03, 14, d);
+    expect(d.cunning).toBeGreaterThan(before);
+    expect(DIRECTOR.cunning.from + DIRECTOR.cunning.span).toBeLessThan(MODES.adaptive.ceiling);
+  });
+});

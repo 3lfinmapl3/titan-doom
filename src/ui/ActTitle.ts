@@ -1,5 +1,5 @@
 /**
- * The name of an act, shown before its first scene. The green light of the
+ * The name of a chapter, shown before its first scene. The green light of the
  * Alien Tech follows the outline of every letter (no blob behind the word).
  * Letters come up one after another; at the end they drift apart and melt into
  * the scene that is already fading in behind them.

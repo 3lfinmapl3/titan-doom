@@ -21,11 +21,11 @@ export interface ModeDef {
 export const MODES: Readonly<Record<DifficultyMode, ModeDef>> = {
   learner: { name: 'Learner', floor: -0.6, ceiling: 0.3, emergency: 'always', emergencyToggle: false,
     blurb: 'Gentler waves; your squad always answers a mayday.' },
-  adaptive: { name: 'Adaptive', floor: -0.3, ceiling: 1.2, emergency: 'director', emergencyToggle: true,
+  adaptive: { name: 'Adaptive', floor: -0.3, ceiling: 1.8, emergency: 'director', emergencyToggle: true,
     blurb: 'The Threat Director tunes every wave to how you play.' },
-  lieutenant: { name: 'Lieutenant', floor: 0, ceiling: 1.3, emergency: 'oncePerLevel', emergencyToggle: true,
+  lieutenant: { name: 'Lieutenant', floor: 0, ceiling: 1.9, emergency: 'oncePerLevel', emergencyToggle: true,
     blurb: 'Tougher floor; one emergency call per level.' },
-  commander: { name: 'Commander', floor: 0.25, ceiling: 1.6, emergency: 'never', emergencyToggle: false,
+  commander: { name: 'Commander', floor: 0.25, ceiling: 2.1, emergency: 'never', emergencyToggle: false,
     blurb: 'Never eases off. No emergency calls. For veterans.' },
 };
 
@@ -36,6 +36,19 @@ export const DIRECTOR = {
   tick: 10,
   /** Max pressure change per tick. */
   maxStep: 0.06,
+  /**
+   * The strain loop: how much of the hull a wave costs, healed or not, is
+   * compared with what a good fight should cost, and the next one is that much
+   * harder or easier. A wreck counts as `wreck` more hull.
+   */
+  strain: { target: 0.36, wreck: 0.8, most: 1.6, gain: 0.3, up: 0.07, down: 0.26, least: -0.5, highest: 1.6 },
+  /** After this many waves in a row above `hard`, one that lets the player breathe. */
+  rest: { hard: 0.62, after: 2, ease: 0.25 },
+  /** How far the pressure may move at once between two waves. */
+  waveStep: 0.22,
+  /** Aliens get cleverer first, then more, and tougher last: pressure where each begins, and the span of the first. */
+  cunning: { from: -0.15, span: 0.75 },
+  hull: { from: 0.9, per: 0.5 },
   /** Rating model (Elo/Glicko-style). */
   startRating: 1000,
   startUncertainty: 350,

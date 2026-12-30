@@ -9,7 +9,7 @@ import type { Alien, Drop } from '../types';
 import type { World } from '../World';
 import { canAttack, cooldown, fire, holdRange, steer, type AIContext, type Routine } from './alienMoves';
 
-type WreckerBehaviour = Extract<AlienBehaviour, 'ripper' | 'hookjaw' | 'magpie' | 'slinger' | 'welder' | 'crusher'>;
+type WreckerBehaviour = Extract<AlienBehaviour, 'ripper' | 'hookjaw' | 'snatcher' | 'slinger' | 'welder' | 'crusher'>;
 
 /** Counts a windup down. True once, when it is over. */
 function ready(a: Alien, c: AIContext): boolean {
@@ -24,7 +24,7 @@ function windUp(a: Alien, seconds: number): void {
   a.actionTimer = seconds;
 }
 
-/** What a Magpie would like: power-ups, but never the repairs somebody may need, and guns that are lying about. */
+/** What a Snatcher would like: power-ups, but never the repairs somebody may need, and guns that are lying about. */
 function nearestLoot(world: World, a: Alien): { x: number; y: number; take: () => void } | null {
   let best: number = LOOT.sight;
   let found: { x: number; y: number; take: () => void } | null = null;
@@ -73,7 +73,7 @@ export const WRECKER_ROUTINES: Record<WreckerBehaviour, Routine> = {
   },
 
   // Steals first, shoots when there is nothing to steal, and keeps away once it has something.
-  magpie: (a, c) => {
+  snatcher: (a, c) => {
     const loot = a.cargo.length < LOOT.hold ? nearestLoot(c.world, a) : null;
     if (loot) {
       steer(a, Math.atan2(loot.y - a.y, loot.x - a.x), a.def.speed * 1.3, c.dt, 4);

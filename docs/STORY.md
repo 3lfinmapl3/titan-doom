@@ -20,7 +20,7 @@ change. **Open** items need an answer before the mission that uses them is built
 
 ## 2. Premise (decided)
 
-A space station hangs in space. Nobody knows who built it, or why. It is set on
+A space station hangs in space. Its people call it **The Base**, because it is the only one they have. Nobody knows who built it, or why. It is set on
 destroying the growing number of alien stations and motherships. The player starts there
 as a cadet, learns to fly, climbs the ranks, and grows close to the squad and commanders.
 
@@ -35,7 +35,7 @@ everything around them looks like an enemy.
 | Character | Role | Status |
 |---|---|---|
 | **The player** | Cadet, Falcon pilot. Named by the player during the first call. | Decided |
-| **Cmdr. Halcyon Voss** | High commander of the station. Stern, tired, carries every loss, one bead each on the chest armour. Only heard on the comms at first; comes to the hangar in person in mission 3. Secretly sent the first squad after the Alien Tech. | Decided |
+| **Cmdr. Halcyon Voss** | High commander of the station. Stern, tired, carries every loss, one bead each on the chest armour. Only heard on the comms at first; comes to the hangar in person in mission 3. Strictly professional with the player until the truth comes out; the beads are never explained, only seen. Secretly sent the first squad after the Alien Tech. | Decided |
 | **Zephyr Rook** | The most experienced pilot, and a mentor. Flies beside the player, and faces them at the end. | Decided (ship: Tempest, proposed) |
 | **The lifeform** | Hides aboard the Titan mothership. Came to kill the Titan and destroy the tech. Has lost all its companions. | Decided (name open) |
 | **Onyx Barrow** | The squad's veteran mechanic, new as a pilot. Flies the Hammer, jokes about everything, cooks. Reminds the player of Lark. | Decided |
@@ -131,8 +131,15 @@ few people from start to end before ACT II is built.
 - **Story and Endless are the game.** The story replaces the campaign.
 - **Two mobs.** The Wreckers, scavengers in welded ships, are the everyday enemy. The insects belong to
   the Titans and appear with them, from the search for the Alien Tech onward, and in the opening.
-  In mission 2 Barrow sends machines built from their wrecks; the real Wreckers follow in a later mission.
-- **Every ship of the lost squad blinks three times in its own colour:** the Falcon cyan, Lark's gold.
+  In mission 2 Barrow sends practice machines of the same kinds; the real Wreckers follow in mission 3.
+- **The Wreckers have their own language.** Barrow's translator shows their messages in unreadable signs that turn into
+  English letters, and sends ours back in theirs. Pip Marlow made it; the name is first said when Marlow comes for the soup.
+- **The Wreckers are runaways of Barrow's first practice machines.** The pilot keeps that from Voss.
+- **About four thousand live on The Base**, little ones among them. All lost their worlds to motherships. The Watch guards it.
+- **Mission 3 is "Violet":** the player and Barrow recover a flight recorder of the lost team. Voss lets the player
+  lead without saying so, and the player gets to know the station and its people. The Hammer is rebuilt from scrap.
+  Every line is in [story/SCRIPT.md](story/SCRIPT.md).
+- **Every ship of the lost squad blinks three times in its own colour:** the Falcon cyan, Lark's gold, Sable's violet, Dace's green, Corin's white.
 - **The lost team is Lark, Sable, Dace and Corin.** The pilot names them; Voss never explains, and the
   player must not grow suspicious this early.
 - **Alien Tech stays the currency** of the Store and Endless. The story doesn't explain it
@@ -204,3 +211,4 @@ doubt: the player never gets proof that it is telling the truth.
 4. The lifeform's name and look.
 5. Are the ally names and personalities right?
 6. How does the story branch after the returning scene, beyond section 6?
+7. The lamp in mission 3 floats to the player by itself. If that doesn't convince, a Snatcher could carry it off instead.

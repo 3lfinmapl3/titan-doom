@@ -29,9 +29,10 @@ export const MAX_ACTIVE_POWERUPS = 2;
 export const DROP_CHANCE = 0.047;
 /**
  * Repairs are rolled apart from the other power-ups, by need. A big alien
- * always leaves one for a ship below `hurt`; at most `max` lie around at once.
+ * always leaves one for a ship below `hurt`; at most `max` lie around at once, and `perLevel`
+ * is all a level gives. Only a player who is nearly down gets one beyond that.
  */
-export const REPAIR_DROP = { small: 0.045, big: 0.35, hurt: 0.5, hurtMul: 2, max: 3 } as const;
+export const REPAIR_DROP = { small: 0.045, big: 0.35, hurt: 0.5, hurtMul: 2, max: 2, perLevel: 5 } as const;
 export const DROP_LIFETIME = 14;
 export const PICKUP_RADIUS = 70;
 /** Drops drift toward the player inside this radius. */

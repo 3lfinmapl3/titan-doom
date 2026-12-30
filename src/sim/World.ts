@@ -27,7 +27,7 @@ import { HazardDirector } from './director/HazardDirector';
 import type { SkillRecord } from './director/SkillRecord';
 import type { SimEvents } from './events';
 import { createAlien, createProjectile, createShip, type ProjectileSpec } from './factory';
-import { HazardField } from './hazards/HazardField';
+import { HazardField, type Device } from './hazards/HazardField';
 import { SpecialSystem } from './specials';
 import { AlienAISystem } from './systems/alienAI';
 import { CleanupSystem } from './systems/cleanup';
@@ -127,6 +127,10 @@ export class World {
   emergencyCalls: boolean;
   /** Story missions: the player's hull never falls below this share of full. */
   hullFloor = 0;
+  /** The same for a wingman, who can then never be lost. */
+  wingFloor = 0;
+  /** The pod or mine the player's next tap would set off (systems/detonators.ts). */
+  detonator: Device | null = null;
   /** Alien Tech available to spend (starts with the profile balance). */
   tech: number;
   /** Player power-ups: kind -> seconds left. */
@@ -200,7 +204,7 @@ export class World {
     this.director.markNewShip(shipLevels < 3);
 
     this.level = {
-      number: opts.level, waves: wavesInLevel(opts.level), boss: null, phase: 'combat', timer: 0, breakReason: null,
+      number: opts.level, waves: wavesInLevel(opts.level), boss: null, phase: 'combat', timer: 0, breakReason: null, repairs: 0,
     };
     const boss = this.training ? null : this.director.pickBoss(opts.level);
     if (boss) this.level.boss = boss;
@@ -245,7 +249,8 @@ export class World {
   /** Advance the simulation by `dt` seconds. Call with a fixed dt. */
   step(ctx: StepContext): void {
     if (this.outcome !== 'running' || this.revive.decision) return;
-    if (this.level.phase === 'complete' || this.level.phase === 'failed') return;
+    // A story flight goes on while its last picture fades.
+    if (this.level.phase === 'failed' || (this.level.phase === 'complete' && !this.scripted)) return;
     this.time += ctx.dt;
     this.calm = Math.max(0, this.calm - ctx.dt);
     for (const system of this.systems) system.update(this, ctx);
@@ -493,6 +498,7 @@ export class World {
     this.revive.paid = 0;
     this.team = emptyTeam(this.ships.filter((s) => s !== this.player && s.status !== 'wrecked' && s.status !== 'scrapped').length);
     this.result = null;
+    l.repairs = 0;
     this.squad.emergenciesThisLevel = 0;
     this.squad.emergencyArmed = true;
     this.squad.sendBackLocked = false;

@@ -7,7 +7,8 @@
 import Phaser from 'phaser';
 import { music } from '../audio/Music';
 import { COLORS } from '../config/display';
-import { ACT_TITLE_SECONDS, ACTS, actTitle } from '../story/acts';
+import { ACT_TITLE_SECONDS } from '../story/acts';
+import { chapterTitle } from '../story/missions';
 import { ActTitle } from '../ui/ActTitle';
 import { goTo, text, type MenuData } from '../ui/screen';
 import { escapeReel, launchReel, pixelReel, type Reel } from './reels';
@@ -42,7 +43,7 @@ export class CutsceneScene extends Phaser.Scene {
     if (opening) {
       music.play('void');
       // Over the darkness the film opens on, so the name melts into the scene.
-      new ActTitle(this, actTitle(ACTS[0]!), 20, () => undefined);
+      new ActTitle(this, chapterTitle(0), 20, () => undefined);
     }
 
     // Skippable once it has been seen.

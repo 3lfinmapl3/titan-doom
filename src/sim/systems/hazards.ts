@@ -194,7 +194,7 @@ export class HazardSystem implements System {
 
   /** Shots spent on the scenery don't count against the pilot's aim. */
   private stop(world: World, p: Projectile): void {
-    if (p.ownerId === world.player.id && p.hitIds.length === 0 && p.kind === world.player.def.weapon.kind) world.stats.shotsFired = Math.max(0, world.stats.shotsFired - 1);
+    if (p.ownerId === world.player.id && p.hitIds.length === 0 && (p.kind === 'pulse' || p.kind === world.player.def.weapon.kind)) world.stats.shotsFired = Math.max(0, world.stats.shotsFired - 1);
     p.life = 0;
   }
 

@@ -99,7 +99,7 @@ export class OpeningMission extends StoryMission {
     yield wait(1.9);
     this.radio = null;
     yield wait(0.5);
-    yield this.voss('panicky', '...I think I got a line, |0.5|I am connected to someone on the team!', 'call');
+    yield this.voss('panicky', '...I think I got a line, |0.2|I am connected to someone on the team!', 'call');
     // The signal breaks up in the middle of the word.
     const said = this.voss('alert', 'This is Commander Voss on the line, pl-', 'call');
     yield until(() => this.dialogue.spoken || said(0));
@@ -111,7 +111,7 @@ export class OpeningMission extends StoryMission {
     yield this.voss('alert', 'Please come in, I repeat please come in.', 'call');
     yield this.pilot('Falcon reporting on the line, Commander!', 'call', 'alert');
     yield this.voss('alert', 'Falcon...? Good gracious....', 'call');
-    yield wait(PAUSE);
+    yield wait(1);
     yield this.voss('stern', 'Please confirm your identity, Falcon....', 'call');
     if (this.name === null) {
       this.naming = true;
@@ -133,7 +133,7 @@ export class OpeningMission extends StoryMission {
     const damage = p.hull - p.maxHull * HULL_AFTER_MINE;
     p.hull -= damage;
     world.bus.emit('shipHit', { id: p.id, x: p.x, y: p.y, damage });
-    yield wait(1.8);
+    yield wait(1.5);
     this.radio = { text: 'Critical Health. Disabling auto-pilot.', waiting: false, alert: true };
     yield wait(3.4);
     this.radio = null;

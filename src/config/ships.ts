@@ -67,6 +67,8 @@ export interface ShipDef {
   name: string;
   role: string;
   color: number;
+  /** A friend that could be taken for an enemy: a glow and a ring in this colour. */
+  aura?: number;
   hull: number;
   speed: number;
   /** Acceleration rate constant (higher = snappier). */
@@ -74,6 +76,8 @@ export interface ShipDef {
   radius: number;
   /** Sprite draw size relative to radius. */
   drawScale: number;
+  /** Texture to draw in place of the usual one (story). */
+  look?: string;
   price: number;
   /** Upgrade tier 0..3 (picks the T0-T3 art). Set by the fleet; 0 in the base table. */
   tier?: number;

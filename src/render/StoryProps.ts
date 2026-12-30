@@ -13,6 +13,8 @@ const EDGE = { x: 165, y: 72 } as const;
 const LIGHT = 210;
 /** Lark's colour. Nobody says so. */
 const GOLD = { glow: 0xffb82e, core: 0xfff0c4 } as const;
+/** Sable's. */
+const VIOLET = { glow: 0xa050ff, core: 0xeadcff } as const;
 const LURE = 0xff8a1e;
 
 interface Ring {
@@ -89,9 +91,12 @@ export class StoryProps {
     const { signal } = this.mission;
     for (const o of [this.light, this.core]) o.setVisible(signal !== null);
     if (!signal) return;
+    const color = signal.color === 'violet' ? VIOLET : GOLD;
+    this.light.setTint(color.glow);
+    this.core.setTint(color.core);
     const x = Phaser.Math.Clamp(signal.x, view.left + EDGE.x, view.right - EDGE.x);
     const y = Phaser.Math.Clamp(signal.y, view.top + EDGE.y, view.bottom - EDGE.y);
-    this.light.setPosition(x, y).setDisplaySize(LIGHT, LIGHT).setAlpha(signal.lit * 0.8);
-    this.core.setPosition(x, y).setDisplaySize(LIGHT * 0.24, LIGHT * 0.24).setAlpha(signal.lit);
+    this.light.setPosition(x, y).setDisplaySize(LIGHT * signal.power, LIGHT * signal.power).setAlpha(signal.lit * 0.8);
+    this.core.setPosition(x, y).setDisplaySize(LIGHT * 0.24 * signal.power, LIGHT * 0.24 * signal.power).setAlpha(signal.lit);
   }
 }

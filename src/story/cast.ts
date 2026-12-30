@@ -6,11 +6,12 @@
  * painting with a dark visor; what a character feels shows in the light behind
  * it (see visor.ts and ui/SuitPortrait.ts).
  */
-export type CastId = 'pilot' | 'voss' | 'barrow';
+export type CastId = 'pilot' | 'voss' | 'barrow' | 'watch' | 'little' | 'hauler' | 'wrecker';
 
 /** What the light in a visor shows. */
 export type Mood = 'calm' | 'stern' | 'alert' | 'panicky' | 'disappointed' | 'grief'
-  | 'defensive' | 'shocked' | 'offended' | 'confused' | 'scoffing' | 'laughing' | 'thinking';
+  | 'defensive' | 'shocked' | 'offended' | 'confused' | 'scoffing' | 'laughing' | 'thinking'
+  | 'respectful' | 'mockery' | 'sighing';
 
 /** Thought, not said: slanted text without a voice. */
 export const silent = (mood: Mood): boolean => mood === 'thinking';
@@ -60,7 +61,29 @@ export const CAST: Readonly<Record<CastId, CastMember>> = {
     name: 'BARROW', title: 'ONYX BARROW', color: 0xffc46b, light: 0xffa02e,
     voice: { type: 'square', pitch: 172, spread: 0.3, dur: 0.07, every: 2, gain: 0.05, lowpass: 720, growl: 0.2 },
   },
+  // Stiff and flat, behind a mask.
+  watch: {
+    name: 'WATCH', title: 'THE WATCH', color: 0xd8dde6, light: 0xff8a5c,
+    voice: { type: 'square', pitch: 132, spread: 0.06, dur: 0.06, every: 3, gain: 0.045, lowpass: 620, growl: 0.3 },
+  },
+  little: {
+    name: 'LITTLE ONE', title: 'LITTLE ONE', color: 0xffe08a, light: 0xffd45a,
+    voice: { type: 'triangle', pitch: 760, spread: 0.32, dur: 0.045, every: 2, gain: 0.07, lowpass: 4200, growl: 0 },
+  },
+  // An old freight pilot who has seen every lane twice.
+  hauler: {
+    name: 'HAULER', title: 'PATIENT MULE', color: 0xe8c08a, light: 0xffb45a,
+    voice: { type: 'sawtooth', pitch: 150, spread: 0.22, dur: 0.08, every: 3, gain: 0.05, lowpass: 800, growl: 0.35 },
+  },
+  // No voice at all: their words are scratched (see audio scratchSigns).
+  wrecker: {
+    name: 'WRECKER', title: 'WRECKER', color: 0xd6e85a, light: 0xd6e85a,
+    voice: { type: 'sawtooth', pitch: 96, spread: 0.6, dur: 0.05, every: 2, gain: 0.03, lowpass: 1600, growl: 0.8 },
+  },
 };
+
+/** A name for the panel, since the pilot's is the player's own. */
+export const nameOf = (who: CastId, pilot: string): string => (who === 'pilot' ? pilot : CAST[who].name);
 
 /** The ship's own computer, on the comms panel. */
 export const COMPUTER_VOICE: Voice = { type: 'square', pitch: 1180, spread: 0, dur: 0.022, every: 2, gain: 0.022, lowpass: 2600, growl: 0 };

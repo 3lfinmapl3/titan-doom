@@ -19,7 +19,7 @@ export function createShip(id: EntityId, def: ShipDef, x: number, y: number, slo
     hull: def.hull, maxHull: def.hull, alive: false, flash: 0,
     status: 'docked', firing: false, fireTimer: 0, charge: 0, heavyCooldown: 0,
     aim: 0, targetId: null, fleetUid, travel: null, depart: null, emergency: false, slot, shield: 0,
-    thrustX: 0, thrustY: 0, specials: loadSpecials(def.specials ?? []), guard: 0, jam: 0, surge: null, dash: null,
+    thrustX: 0, thrustY: 0, specials: loadSpecials(def.specials ?? []), guard: 0, jam: 0, surge: null, dash: null, decoy: 0, boost: 0, order: null, stall: 0,
     loads: { untilShell: 1, last: '' },
   };
 }

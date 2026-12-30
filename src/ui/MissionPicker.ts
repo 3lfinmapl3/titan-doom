@@ -1,7 +1,7 @@
 /** Which story mission to fly: the next one stands out, the ones already flown can be flown again. */
 import Phaser from 'phaser';
 import { COLORS } from '../config/display';
-import { ACTS, actTitle } from '../story/acts';
+import { ACTS } from '../story/acts';
 import { MISSIONS, storyWaits } from '../story/missions';
 import { MetalButton } from './MetalButton';
 import { panel, text } from './screen';
@@ -21,7 +21,7 @@ export function pickMission(scene: Phaser.Scene, completed: number, depth: numbe
   const card = panel(scene, x - W / 2, top, W, h, 0xff9a3c);
   const hold = scene.add.zone(x, y, W, h).setInteractive();
   shade.on('pointerup', close);
-  root.add([shade, card, hold, text(scene, x, top + 56, actTitle(ACTS[0]!), 34, COLORS.comm).setOrigin(0.5)]);
+  root.add([shade, card, hold, text(scene, x, top + 56, `ACT  ${ACTS[0]!.number}`, 34, COLORS.comm).setOrigin(0.5)]);
   // Newest first: that is what the player came for.
   [...open].reverse().forEach((m, i) => {
     const index = open.length - 1 - i;

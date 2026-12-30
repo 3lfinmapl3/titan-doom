@@ -16,6 +16,8 @@ export interface Line {
   speaker: Speaker;
   text: string;
   layout: CommLayout;
+  /** Through the translator: their signs that turn into letters, or our letters that turn into signs. */
+  box?: 'in' | 'out';
 }
 
 const TYPE_RATE = 16;
@@ -80,6 +82,13 @@ export class Dialogue {
     if (!this.current) return 0;
     if (this.skipped) return this.current.text.length;
     const next = this.timing.findIndex((at) => at > this.age);
+    return next < 0 ? this.current.text.length : next;
+  }
+
+  /** Letters that had been said this many seconds ago. */
+  shownBefore(seconds: number): number {
+    if (!this.current) return 0;
+    const next = this.timing.findIndex((at) => at > this.age - seconds);
     return next < 0 ? this.current.text.length : next;
   }
 

@@ -1,24 +1,21 @@
 /**
- * Points out a place in the world: the retro arrow bobbing over it while it is
- * on screen, a small yellow one at the edge while it isn't.
+ * Points out a place in the world: a ring that pulses round it while it is on
+ * screen, a small yellow arrow at the edge while it isn't.
  */
 import type Phaser from 'phaser';
-import { ARROW_PIXEL, arrowTexture } from './StoryHint';
 import { GpsPointer } from './GpsPointer';
+import { pulse } from './pulse';
 
-const STEP_SECONDS = 0.13;
-const STEPS = 5;
-/** Height over the place, in screen pixels. */
-const OVER = 120;
+const RADIUS = 78;
 const MARGIN = 90;
 
 export class PlaceMark {
-  private readonly arrow: Phaser.GameObjects.Image;
+  private readonly ring: Phaser.GameObjects.Graphics;
   private readonly edge: GpsPointer;
   private clock = 0;
 
   constructor(scene: Phaser.Scene, depth: number) {
-    this.arrow = scene.add.image(0, 0, arrowTexture(scene)).setScale(ARROW_PIXEL).setAngle(180).setDepth(depth).setVisible(false);
+    this.ring = scene.add.graphics().setDepth(depth);
     this.edge = new GpsPointer(scene, depth);
   }
 
@@ -28,8 +25,8 @@ export class PlaceMark {
     const x = place ? ((place.x - view.x) / view.width) * width : 0;
     const y = place ? ((place.y - view.y) / view.height) * height : 0;
     const seen = place !== null && x > MARGIN && x < width - MARGIN && y > MARGIN && y < height - MARGIN;
-    const step = Math.floor(this.clock / STEP_SECONDS) % (STEPS + 2);
-    this.arrow.setVisible(seen && step < STEPS).setPosition(x, y - OVER + step * ARROW_PIXEL);
+    this.ring.clear();
+    if (seen) pulse(this.ring, x, y, RADIUS, this.clock);
     this.edge.update(dt, place !== null && !seen, Math.atan2(y - height / 2, x - width / 2), Infinity, null, width, height);
   }
 }

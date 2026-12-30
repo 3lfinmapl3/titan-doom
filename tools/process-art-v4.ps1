@@ -106,7 +106,7 @@ $standIns = @{
     Add-Shape $g @(160, 120, 215, 85, 224, 100, 168, 142) $rust; Add-Saw $g 238 78 56 }
   wrecker_hookjaw = { param($g)
     Add-Parts $g @(@('yard_2', 85, 225, 150, 90), @('yard_2', 235, 215, 180, 90), @('well', 160, 165, 170, 0)); Add-Hook $g 160 60 105 }
-  wrecker_magpie = { param($g)
+  wrecker_snatcher = { param($g)
     Add-Parts $g @(@('yard_2', 115, 245, 110, 90), @('yard_2', 160, 255, 120, 90), @('yard_2', 205, 245, 110, 90), @('yard_3', 125, 140, 170, 80), @('yard_3', 200, 140, 170, 100), @('fuel', 160, 150, 90, 90))
     Add-Shape $g @(110, 70, 90, 20, 120, 38, 128, 78) $steel; Add-Shape $g @(210, 70, 232, 14, 202, 34, 192, 78) $steel; Add-Light $g 160 95 9 }
   wrecker_slinger = { param($g)
@@ -125,7 +125,7 @@ $standIns = @{
 }
 
 Write-Host 'Wreckers'
-foreach ($name in 'wrecker_ripper', 'wrecker_hookjaw', 'wrecker_magpie', 'wrecker_slinger', 'wrecker_welder', 'wrecker_crusher', 'wrecker_crusher_open') {
+foreach ($name in 'wrecker_ripper', 'wrecker_hookjaw', 'wrecker_snatcher', 'wrecker_slinger', 'wrecker_welder', 'wrecker_crusher', 'wrecker_crusher_open') {
   $size = if ($name -like '*crusher*') { 512 } else { 256 }
   if (Test-Art $name) { $b = Open-Cutout $name; Save-Pieces $b 1 1 $size "$name.png"; $b.Dispose() }
   else { Save-StandIn "$name.png" $size $standIns[$name] }

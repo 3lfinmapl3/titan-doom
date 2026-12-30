@@ -1,12 +1,14 @@
 /**
  * Turns the joystick intent into player ship movement and keeps the guns
  * locked onto the nearest alien in range (auto-aim). Firing itself happens in
- * WeaponSystem; this only records that FIRE is held.
+ * WeaponSystem; this only records that FIRE is held. The one shot after a tap
+ * that belongs to a fuel pod is fired from detonators.ts.
  */
 import { turnToward } from '../../core/math';
 import { PROTECT_FIRE_GRACE, PROTECT_SECONDS } from '../../config/squad';
 import { findAlien, isTargetable, nearestAlien } from '../queries';
 import type { Ship } from '../types';
+import { DetonatorAim } from './detonators';
 import { fly } from './flight';
 import type { StepContext, System, World } from '../World';
 
@@ -35,11 +37,14 @@ export function steerAim(world: World, s: Ship, dt: number): void {
 }
 
 export class PlayerControlSystem implements System {
+  private readonly detonators = new DetonatorAim();
+
   update(world: World, { dt, intent }: StepContext): void {
     const s = world.player;
     if (s.flash > 0) s.flash -= dt;
     if (s.status !== 'active') {
       s.firing = false;
+      this.detonators.reset(world);
       return;
     }
 
@@ -59,6 +64,8 @@ export class PlayerControlSystem implements System {
       else if (s.firing) s.shield = 0;
     }
 
+    // Whoever taps wants the nearest one, not the one from before.
+    if (this.detonators.update(world, s, dt)) s.targetId = null;
     acquireTarget(world, s, s.def.weapon.range);
     steerAim(world, s, dt);
   }

@@ -54,6 +54,7 @@ export class HazardRenderer {
     this.lines.clear();
     for (const r of hazards.rocks) this.rock(r, dt);
     for (const d of hazards.devices) this.device(d);
+    if (this.world.detonator) this.brackets(this.world.detonator);
     this.bodies.end();
     this.glows.end();
   }
@@ -129,6 +130,16 @@ export class HazardRenderer {
     const flicker = 0.75 + 0.25 * Math.sin(this.clock * 40) * Math.sin(this.clock * 23);
     this.lines.lineStyle(12, LIGHT.wire, live ? 0.2 * flicker : 0.03).lineBetween(a.x, a.y, b.x, b.y);
     this.lines.lineStyle(3, live ? 0xfff3b0 : LIGHT.wire, live ? 0.85 * flicker : 0.12).lineBetween(a.x, a.y, b.x, b.y);
+  }
+
+  /** Thin corners around what the next tap will set off. */
+  private brackets(d: Device): void {
+    const half = 46 + 4 * Math.sin(this.clock * 6);
+    this.lines.lineStyle(3, 0xffd23c, 0.95);
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+      const [x, y] = [d.x + sx * half, d.y + sy * half];
+      this.lines.lineBetween(x, y, x - sx * 17, y).lineBetween(x, y, x, y - sy * 17);
+    }
   }
 
   private dust(x: number, y: number, look: string, count: number): void {

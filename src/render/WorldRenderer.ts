@@ -49,6 +49,9 @@ const PROJECTILE_LOOK: Record<ProjectileKind, ProjectileLook> = {
   needle: { tex: TEX.streak, color: 0xffffff, stretch: 1.5, scale: 1.1 },
 };
 
+/** The share of a bullet's flight over which it fades. */
+const FADE_OUT = 0.18;
+
 export class WorldRenderer {
   private readonly shipBodies: SpritePool;
   private readonly shipGlows: SpritePool;
@@ -120,8 +123,16 @@ export class WorldRenderer {
       glow.setPosition(s.x, s.y).setTint(s.def.color).setDisplaySize(size * 1.3, size * 1.3)
         .setAlpha((travelling ? 0.55 : 0.32) + 0.06 * Math.sin(t * 9));
 
-      const body = this.shipBodies.get(s.id, TEX.ship(s.def.id, s.def.tier ?? 0)).img;
-      body.setTexture(TEX.ship(s.def.id, s.def.tier ?? 0)).setPosition(s.x, s.y).setRotation(s.angle + UP_OFFSET).setDisplaySize(size * width, size).setAlpha(1);
+      const { aura } = s.def;
+      if (aura !== undefined) {
+        const beat = Math.sin(t * 2.6);
+        glow.setTint(aura).setDisplaySize(size * 1.9, size * 1.9).setAlpha(0.7 + 0.08 * beat);
+        this.overlay.lineStyle(3, aura, 0.55 + 0.15 * beat).strokeCircle(s.x, s.y, size * 0.66);
+      }
+
+      const key = s.def.look ?? TEX.ship(s.def.id, s.def.tier ?? 0);
+      const body = this.shipBodies.get(s.id, key).img;
+      body.setTexture(key).setPosition(s.x, s.y).setRotation(s.angle + UP_OFFSET).setDisplaySize(size * width, size).setAlpha(1);
       this.flash(body, s.flash > 0);
 
       if (s.status === 'returning') this.drawAfterburner(s, size, t);
@@ -285,6 +296,8 @@ export class WorldRenderer {
       const color = p.tint ?? look.color;
       const img = this.shots.get(p.id, look.tex).img;
       const d = p.radius * 2 * look.scale;
+      // Bullets thin out over the last stretch of their range. What goes off at the end of it stays bright.
+      const fade = p.splash > 0 ? 1 : Math.min(1, p.life / (p.maxLife * FADE_OUT));
       img.setTexture(look.tex).setPosition(p.x, p.y).setRotation(Math.atan2(p.vy, p.vx));
       if (p.kind === 'flame') {
         // Hot core turning to fading green smoke.
@@ -292,9 +305,9 @@ export class WorldRenderer {
         img.setTint(k < 0.3 ? 0xeaff9a : 0x4dff88).setDisplaySize(d * 1.6, d * 1.6).setAlpha(0.85 * (1 - k));
       } else if (look.tex === TEX.glow) {
         const pulse = p.kind === 'stormOrb' || p.kind === 'breaker' ? 1 + 0.15 * Math.sin(t * 30) : 1;
-        img.setTint(color).setDisplaySize(d * pulse, d * pulse).setAlpha(1);
+        img.setTint(color).setDisplaySize(d * pulse, d * pulse).setAlpha(fade);
       } else {
-        img.setTint(color).setDisplaySize(d * 2.4 * look.stretch, d).setAlpha(1);
+        img.setTint(color).setDisplaySize(d * 2.4 * look.stretch, d).setAlpha(fade);
       }
     }
     this.shots.end();

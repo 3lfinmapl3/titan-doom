@@ -8,6 +8,7 @@
 import { audio } from './AudioEngine';
 
 interface Clip {
+  /** Under assets/, its folder first. */
   file: string;
   /** Loudness correction between recordings. */
   gain: number;
@@ -17,26 +18,48 @@ interface Clip {
 }
 
 const CLIPS = {
-  titleReveal: { file: 'title_reveal.wav', gain: 0.9, stage: true },
-  levelEnd: { file: 'level_end.wav', gain: 0.8, gap: 2, stage: true },
-  critical: { file: 'critical.wav', gain: 0.6, gap: 2, stage: true },
-  superBoss: { file: 'super_boss.wav', gain: 0.8, gap: 5, stage: true },
-  bossSignal: { file: 'boss_signal.wav', gain: 0.75, gap: 3, stage: true },
-  waveIncoming: { file: 'wave_incoming.mp3', gain: 3, gap: 1, stage: true },
-  shipUpgrade: { file: 'ship_upgrade.wav', gain: 0.75, gap: 0.3, stage: true },
-  shipZoom: { file: 'ship_zoom.wav', gain: 0.6, gap: 0.2 },
-  shipSurf: { file: 'ship_surf.wav', gain: 0.6, gap: 0.06 },
-  buyPowerUp: { file: 'buy_powerup.wav', gain: 0.7, gap: 0.08 },
-  error: { file: 'error.wav', gain: 0.7, gap: 0.25 },
-  launch: { file: 'launch.wav', gain: 0.8, gap: 0.2 },
-  techPickup: { file: 'tech_pickup.wav', gain: 0.55, gap: 0.08 },
-  powerUp: { file: 'power_up.wav', gain: 0.6, gap: 0.15 },
-  doorOpen1: { file: 'door_open_1.mp3', gain: 0.6 },
-  doorOpen2: { file: 'door_open_2.mp3', gain: 1.1 },
-  doorClose1: { file: 'door_close_1.mp3', gain: 0.9 },
-  doorClose2: { file: 'door_close_2.wav', gain: 0.75 },
-  whoosh1: { file: 'whoosh_1.wav', gain: 1, gap: 0.3 },
-  whoosh2: { file: 'whoosh_2.wav', gain: 1, gap: 0.3 },
+  titleReveal: { file: 'v1/sfx/title_reveal.wav', gain: 0.9, stage: true },
+  levelEnd: { file: 'v1/sfx/level_end.wav', gain: 0.8, gap: 2, stage: true },
+  critical: { file: 'v1/sfx/critical.wav', gain: 0.6, gap: 2, stage: true },
+  superBoss: { file: 'v1/sfx/super_boss.wav', gain: 0.8, gap: 5, stage: true },
+  bossSignal: { file: 'v1/sfx/boss_signal.wav', gain: 0.75, gap: 3, stage: true },
+  waveIncoming: { file: 'v1/sfx/wave_incoming.mp3', gain: 3, gap: 1, stage: true },
+  shipUpgrade: { file: 'v1/sfx/ship_upgrade.wav', gain: 0.75, gap: 0.3, stage: true },
+  shipZoom: { file: 'v1/sfx/ship_zoom.wav', gain: 0.6, gap: 0.2 },
+  shipSurf: { file: 'v1/sfx/ship_surf.wav', gain: 0.6, gap: 0.06 },
+  buyPowerUp: { file: 'v1/sfx/buy_powerup.wav', gain: 0.7, gap: 0.08 },
+  error: { file: 'v1/sfx/error.wav', gain: 0.7, gap: 0.25 },
+  launch: { file: 'v1/sfx/launch.wav', gain: 0.8, gap: 0.2 },
+  techPickup: { file: 'v1/sfx/tech_pickup.wav', gain: 0.55, gap: 0.08 },
+  powerUp: { file: 'v1/sfx/power_up.wav', gain: 0.6, gap: 0.15 },
+  doorOpen1: { file: 'v1/sfx/door_open_1.mp3', gain: 0.6 },
+  doorOpen2: { file: 'v1/sfx/door_open_2.mp3', gain: 1.1 },
+  doorClose1: { file: 'v1/sfx/door_close_1.mp3', gain: 0.9 },
+  doorClose2: { file: 'v1/sfx/door_close_2.wav', gain: 0.75 },
+  whoosh1: { file: 'v1/sfx/whoosh_1.wav', gain: 1, gap: 0.3 },
+  whoosh2: { file: 'v1/sfx/whoosh_2.wav', gain: 1, gap: 0.3 },
+  whoosh3: { file: 'v6/sfx/whoosh_3.mp3', gain: 0.8, gap: 0.3 },
+  whoosh4: { file: 'v6/sfx/whoosh_4.mp3', gain: 0.8, gap: 0.3 },
+  debrisWhoosh: { file: 'v6/sfx/debris_whoosh.mp3', gain: 0.6, gap: 0.5, stage: true },
+  launchPass: { file: 'v6/sfx/launch_pass.mp3', gain: 0.6, gap: 1, stage: true },
+  groan1: { file: 'v6/sfx/groan_1.mp3', gain: 0.6, gap: 1, stage: true },
+  groan2: { file: 'v6/sfx/groan_2.mp3', gain: 0.6, gap: 1, stage: true },
+  spark1: { file: 'v6/sfx/spark_1.mp3', gain: 0.5, gap: 0.2, stage: true },
+  spark2: { file: 'v6/sfx/spark_2.mp3', gain: 0.8, gap: 0.2, stage: true },
+  drill: { file: 'v6/sfx/drill.mp3', gain: 0.4, gap: 0.3, stage: true },
+  weld: { file: 'v6/sfx/weld.mp3', gain: 0.5, gap: 0.3, stage: true },
+  hammerRow: { file: 'v6/sfx/hammer_row.mp3', gain: 0.5, gap: 0.1, stage: true },
+  hammer2: { file: 'v6/sfx/hammer_2.mp3', gain: 0.5, gap: 0.1 },
+  hammer3: { file: 'v6/sfx/hammer_3.mp3', gain: 0.5, gap: 0.1 },
+  metalFall: { file: 'v6/sfx/metal_fall.mp3', gain: 0.8, gap: 0.4 },
+  engineFail: { file: 'v6/sfx/engine_fail.mp3', gain: 0.7, gap: 0.5, stage: true },
+  engineStart: { file: 'v6/sfx/engine_start.mp3', gain: 0.7, gap: 0.5, stage: true },
+  doorSqueak: { file: 'v6/sfx/door_squeak.mp3', gain: 0.6, gap: 1, stage: true },
+  signs1: { file: 'v6/sfx/signs_1.mp3', gain: 0.5, gap: 0.4, stage: true },
+  signs3: { file: 'v6/sfx/signs_3.mp3', gain: 0.5, gap: 0.4, stage: true },
+  signsBig: { file: 'v6/sfx/signs_big.mp3', gain: 0.6, gap: 0.4, stage: true },
+  cableTow: { file: 'v6/sfx/cable_tow.mp3', gain: 0.7, gap: 0.5, stage: true },
+  crusherJaws: { file: 'v6/sfx/crusher_jaws.mp3', gain: 0.8, gap: 0.3 },
 } satisfies Record<string, Clip>;
 
 export type SampleName = keyof typeof CLIPS;
@@ -50,7 +73,12 @@ export interface PlayOptions {
   dur?: number;
   fadeOut?: number;
   rate?: number;
+  /** Goes round until it is stopped. */
+  loop?: boolean;
 }
+
+/** A loop counts against the voice budget for this long, seconds: after that it is part of the room. */
+const LONGEST_VOICE = 20;
 
 interface Playing {
   src: AudioBufferSourceNode;
@@ -67,7 +95,7 @@ export class Samples {
   load(): Promise<void> {
     this.loading ??= Promise.all((Object.entries(CLIPS) as [SampleName, Clip][]).map(async ([name, clip]) => {
       try {
-        const r = await fetch(`assets/v1/sfx/${clip.file}`);
+        const r = await fetch(`assets/${clip.file}`);
         if (!r.ok || !audio.ctx) return;
         this.buffers.set(name, await audio.ctx.decodeAudioData(await r.arrayBuffer()));
       } catch {
@@ -88,12 +116,13 @@ export class Samples {
     if (!buffer || !ctx) return;
     const rate = o.rate ?? 1;
     const from = Math.min(o.from ?? 0, buffer.duration - 0.05);
-    const dur = Math.min(o.dur ?? Infinity, (buffer.duration - from) / rate);
-    const t = audio.voice(name, clip.gap ?? 0.1, dur, clip.stage);
+    const dur = Math.min(o.dur ?? Infinity, o.loop ? Infinity : (buffer.duration - from) / rate);
+    const t = audio.voice(name, clip.gap ?? 0.1, Math.min(dur, LONGEST_VOICE), clip.stage);
     if (t === null) return;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = rate;
+    src.loop = o.loop ?? false;
     const gain = ctx.createGain();
     const level = clip.gain * (o.k ?? 1);
     gain.gain.setValueAtTime(from > 0 ? 0 : level, t);
@@ -104,7 +133,7 @@ export class Samples {
     }
     src.connect(gain).connect(audio.sfx);
     src.start(t, from);
-    src.stop(t + dur + 0.02);
+    if (dur < Infinity) src.stop(t + dur + 0.02);
     const p: Playing = { src, gain, stage: clip.stage ?? false };
     this.playing.set(name, p);
     src.onended = () => {

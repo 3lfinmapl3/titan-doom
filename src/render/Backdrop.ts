@@ -24,7 +24,7 @@ const STAR_LAYERS = [
 ] as const;
 
 /** What of a camera the sky needs to know. */
-export type SkyView = Pick<Phaser.Cameras.Scene2D.Camera, 'scrollX' | 'scrollY'> & { readonly midPoint: { readonly x: number; readonly y: number } };
+export type SkyView = Pick<Phaser.Cameras.Scene2D.Camera, 'scrollX' | 'scrollY'> & { readonly midPoint: { readonly x: number; readonly y: number }; readonly zoom?: number };
 
 /** How a sky's painting lies behind the battle, for films that end on it. */
 export function skyCover(scene: Phaser.Scene, index: number): { width: number; height: number; scale: number; tint: number; rate: number; drift: number } {
@@ -37,6 +37,8 @@ export class Backdrop {
   private readonly painting: Phaser.GameObjects.Image;
   private readonly stars: { sprite: Phaser.GameObjects.TileSprite; rate: number }[] = [];
   private readonly drift = COMMS_RANGE * PAINTING_RATE;
+  /** What it covers beyond the screen right now, on every side. */
+  private spare = SPARE;
 
   constructor(private readonly scene: Phaser.Scene, private index: number) {
     const backgroundIndex = index;
@@ -61,8 +63,18 @@ export class Backdrop {
   }
 
   resize(width: number, height: number): void {
-    for (const l of this.stars) l.sprite.setPosition(-width * SPARE, -height * SPARE).setSize(width * (1 + 2 * SPARE), height * (1 + 2 * SPARE));
-    this.painting.setScale(skyCover(this.scene, this.index).scale);
+    const { spare } = this;
+    for (const l of this.stars) l.sprite.setPosition(-width * spare, -height * spare).setSize(width * (1 + 2 * spare), height * (1 + 2 * spare));
+    this.painting.setScale(skyCover(this.scene, this.index).scale * ((1 + 2 * spare) / (1 + 2 * SPARE)));
+  }
+
+  /** A camera that pulls back further than usual sees more sky, not its edges. */
+  private cover(zoom: number): void {
+    const spare = Math.max(SPARE, (1 / zoom - 1) / 2 + 0.01);
+    if (Math.abs(spare - this.spare) < 0.002 && spare !== SPARE) return;
+    if (spare === this.spare) return;
+    this.spare = spare;
+    this.resize(this.scene.scale.width, this.scene.scale.height);
   }
 
   destroy(): void {
@@ -72,6 +84,7 @@ export class Backdrop {
 
   update(camera: SkyView): void {
     const { width, height } = this.scene.scale;
+    this.cover(camera.zoom ?? 1);
     const cx = camera.midPoint.x;
     const cy = camera.midPoint.y;
     this.painting.setPosition(
@@ -79,8 +92,8 @@ export class Backdrop {
       height / 2 - clamp(cy * PAINTING_RATE, -this.drift, this.drift),
     );
     for (const l of this.stars) {
-      l.sprite.tilePositionX = camera.scrollX * l.rate;
-      l.sprite.tilePositionY = camera.scrollY * l.rate;
+      l.sprite.tilePositionX = camera.scrollX * l.rate - (this.spare - SPARE) * width;
+      l.sprite.tilePositionY = camera.scrollY * l.rate - (this.spare - SPARE) * height;
     }
   }
 }

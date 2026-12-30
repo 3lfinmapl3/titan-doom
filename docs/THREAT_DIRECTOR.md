@@ -217,3 +217,14 @@ runs at level 6 and none at 7 and 8. Now `effectiveLevel` flattens after level 3
 13), waves grow by one every 6 levels up to 11, and every failure at the same level lowers
 pressure by 8%, up to 28%. The bot wins 13 of 20 at level 6, 3 of 20 at 7 and 8 with Mk I, and
 9 and 6 of 20 with Mk II: an upgrade is worth it, but not required.
+
+## v0.22: the strain loop
+Good pilots found the fights too easy, because the rating alone moves slowly. Now each wave is also weighed by what it cost:
+hull lost, healed or not, plus 0.8 for every death (`ThreatDirector.weigh`, numbers in `DIRECTOR.strain`). A good fight costs about
+a third of the hull. Less adds up to 0.07 to `drive`, more takes off up to 0.26, so it eases off faster than it pushes. `drive` is saved
+with the Skill Record; older saves start at 0.
+
+- Between two waves the pressure moves by 0.22 at most (`waveStep`).
+- After two waves in a row that cost more than 62%, the next one lets the player breathe (`rest`).
+- Aliens get cleverer first, more numerous next, and tougher last (`cunning`): they spread out around the player instead of
+  coming from one side.

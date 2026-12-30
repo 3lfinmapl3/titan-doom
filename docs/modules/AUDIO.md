@@ -85,3 +85,8 @@ The soundtrack is copied from `ClaudeAssets/music_v2` by the same tool; the cutt
   `stage` clips are exempt from the limit, so a busy fight can't swallow them.
 - **Background:** the app going to the background suspends the audio context;
   the songs pause with it.
+
+## The recordings of v0.22
+They come from `ClaudeAssets/sfx_v2`. Where there are several takes of one sound, `sounds.ts` picks one at random and never the same
+twice in a row; long ones are cut short with a fade. The click of the harness buckle in mission 3 is synthesized, because
+there was no recording of it. So are the tail hitting something (`crunch`), the beams of the map (`beamsUp`) and the kick (`boot`).

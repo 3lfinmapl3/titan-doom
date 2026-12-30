@@ -17,7 +17,7 @@ export const HOOK = {
   short: 150, wind: 130, drag: 210,
 } as const;
 
-/** Magpie: what it can see to steal, and how much it carries. */
+/** Snatcher: what it can see to steal, and how much it carries. */
 export const LOOT = { sight: 1300, hold: 3, grab: 34 } as const;
 
 /** Slinger: its magnet picks up loose pieces up to this size. */

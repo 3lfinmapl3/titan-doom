@@ -11,8 +11,14 @@ import { PIECES } from '../sim/hazards/HazardField';
 import { shieldStrength } from '../sim/combat';
 import { jawsOpen } from '../sim/systems/wreckers';
 import type { Alien } from '../sim/types';
+import { BARROW_POSES, VOSS_POSES, type Pose } from '../story/poses';
 import { PRACTICE_DRONES, practiceLook } from '../story/practice';
 import { DEVICE_KINDS, ROCK_LOOKS, deviceTexture, rockTexture } from './hazardTextures';
+
+export const DECK_PICTURES = ['hub', 'voss', 'barrow', 'table', 'ship', 'wall', 'recorder'] as const;
+export type DeckPicture = (typeof DECK_PICTURES)[number];
+export const GALLERY_PICTURES = ['hub', 'glass', 'gate', 'little'] as const;
+export type GalleryPicture = (typeof GALLERY_PICTURES)[number];
 
 export const TEX = {
   glow: 'fx-glow',
@@ -38,8 +44,7 @@ export const TEX = {
   studioLogo: 'studio-logo',
   commPanel: 'comm-panel',
   commander: 'commander',
-  /** Suited pilots standing, by rank: 1..3. */
-  portrait: (who: 'pilot' | 'voss' | 'barrow') => `portrait-${who}`,
+  portrait: (who: 'pilot' | 'voss' | 'barrow' | 'watch' | 'hauler' | 'little') => `portrait-${who}`,
   titanHull: 'titan-hull',
   titanWound: 'titan-wound',
   titanFull: 'titan-full',
@@ -73,6 +78,22 @@ export const TEX = {
   barrowDrill: 'story-barrow-drill',
   barrowStanding: 'story-barrow-standing',
   barrowWing: 'story-barrow-wing',
+  /** ACT I, mission 3 (assets/v6): the deck, the gallery, the Hammer, Sable's ship and the violet lamp. */
+  barrowUpright: 'story-barrow-upright',
+  deck: (part: DeckPicture) => `story-deck-${part}`,
+  gallery: (part: GalleryPicture) => `story-gallery-${part}`,
+  hammerPads: 'story-hammer-pads',
+  sablePass: 'story-sable-pass',
+  sableSeat: 'story-sable-seat',
+  sableBuckle: 'story-sable-buckle',
+  sableTail: 'story-sable-tail',
+  lampViolet: 'story-lamp-violet',
+  /** Assets/v7: people in poses, and what is left of Sable's ship. */
+  pose: (pose: Pose) => `story-pose-${pose}`,
+  sableNose: 'story-sable-nose',
+  sablePad: 'story-sable-pad',
+  hammerScrap: 'ship-hammer-scrap',
+  trophyWrecker: 'wrecker-trophy',
   wreckRib: (i: 1 | 2) => `film-wreck-rib-${i}`,
   wreckMouth: 'film-wreck-mouth',
   hiveQueen: 'boss-hive-queen',
@@ -93,7 +114,7 @@ const ALIEN_ART: Partial<Record<AlienId, string>> = {
   leviathanTail: TEX.leviathan('tail'),
   ripper: 'wrecker-ripper',
   hookjaw: 'wrecker-hookjaw',
-  magpie: 'wrecker-magpie',
+  snatcher: 'wrecker-snatcher',
   slinger: 'wrecker-slinger',
   welder: 'wrecker-welder',
   crusher: 'wrecker-crusher',
@@ -128,6 +149,8 @@ export function preloadAssets(scene: Phaser.Scene, ships: readonly ShipId[], ali
   preloadV3(scene);
   preloadV4(scene);
   preloadV5(scene);
+  preloadV6(scene);
+  preloadV7(scene);
   for (let t = 0; t < RANK_TIERS.length; t++) scene.load.image(TEX.medal(t), `assets/v1/medal_${t + 1}.png`);
   scene.load.image(TEX.revive, 'assets/v1/revive.png');
   scene.load.image(TEX.statsPanel, 'assets/v1/stats_panel.png');
@@ -176,10 +199,36 @@ function preloadV5(scene: Phaser.Scene): void {
   scene.load.image(TEX.barrowStanding, 'assets/v5/barrow_standing.jpg');
 }
 
+/** Made by tools/process-art-v6.ps1. */
+function preloadV6(scene: Phaser.Scene): void {
+  const load = (key: string, file: string): void => void scene.load.image(key, `assets/v6/${file}`);
+  for (const who of ['watch', 'hauler', 'little'] as const) load(TEX.portrait(who), `portrait_${who}.jpg`);
+  for (const part of DECK_PICTURES) if (part !== 'voss') load(TEX.deck(part), `deck_${part}.jpg`);
+  for (const part of GALLERY_PICTURES) load(TEX.gallery(part), `gallery_${part}.jpg`);
+  load(TEX.barrowUpright, 'barrow_upright.jpg');
+  load(TEX.sablePass, 'sable_pass.png');
+  load(TEX.sableSeat, 'sable_seat.jpg');
+  load(TEX.sableBuckle, 'sable_buckle.jpg');
+  load(TEX.sableTail, 'sable_tail.png');
+  load(TEX.lampViolet, 'lamp_violet.png');
+  load(TEX.hammerScrap, 'ship_hammer_scrap.png');
+  load(TEX.trophyWrecker, 'wrecker_trophy.png');
+}
+
+/** Made by tools/process-art-v7.ps1. */
+function preloadV7(scene: Phaser.Scene): void {
+  const load = (key: string, file: string): void => void scene.load.image(key, `assets/v7/${file}`);
+  for (const pose of [...BARROW_POSES.map((p) => `barrow_${p}` as const), ...VOSS_POSES.map((p) => `voss_${p}` as const)]) load(TEX.pose(pose), `${pose}.png`);
+  load(TEX.deck('voss'), 'deck_window.jpg');
+  load(TEX.hammerPads, 'hammer_pads_empty.jpg');
+  load(TEX.sablePad, 'sable_pad.jpg');
+  load(TEX.sableNose, 'sable_nose.png');
+}
+
 /** Made by tools/process-art-v4.ps1, which puts stand-ins in for paintings that aren't there yet. */
 function preloadV4(scene: Phaser.Scene): void {
   const load = (key: string, file: string): void => void scene.load.image(key, `assets/v4/${file}`);
-  for (const id of ['ripper', 'hookjaw', 'magpie', 'slinger', 'welder', 'crusher'] as const) load(ALIEN_ART[id]!, `wrecker_${id}.png`);
+  for (const id of ['ripper', 'hookjaw', 'snatcher', 'slinger', 'welder', 'crusher'] as const) load(ALIEN_ART[id]!, `wrecker_${id}.png`);
   load(TEX.crusherOpen, 'wrecker_crusher_open.png');
   load(TEX.saw, 'wrecker_saw.png');
   load(TEX.hook, 'wrecker_hook.png');

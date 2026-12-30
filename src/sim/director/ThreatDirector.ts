@@ -3,6 +3,7 @@
  *
  * Two loops (docs/THREAT_DIRECTOR.md):
  * - Pressure loop every DIRECTOR.tick seconds: short-term mercy and tension.
+ * - Strain loop per wave segment: what it cost the player decides how hard the next one is.
  * - Skill loop per wave segment: rating update and boss readiness.
  * - Per level: the segments become a level report, which the rank ladder judges (rank.ts).
  *
@@ -39,6 +40,9 @@ export class ThreatDirector {
   mercyRequested = false;
 
   private segment: SegmentStats = emptySegment();
+  /** Hard waves in a row, and the relief for the one after them. */
+  private hard = 0;
+  private rest = 0;
   private tickTimer = 0;
   private shortTerm = 0;
   private modeChanged = false;
@@ -113,6 +117,16 @@ export class ThreatDirector {
     return 1 + this.pressure;
   }
 
+  /** 0..1: how well the enemies aim ahead, spread out around the player and gang up. */
+  get cunning(): number {
+    return clamp((this.pressure - DIRECTOR.cunning.from) / DIRECTOR.cunning.span, 0, 1);
+  }
+
+  /** Multiplier on hulls: only when more and cleverer enemies aren't enough. */
+  get hullMultiplier(): number {
+    return 1 + Math.max(0, this.pressure - DIRECTOR.hull.from) * DIRECTOR.hull.per;
+  }
+
   /** Multiplier on alien attack cooldowns (lower = more aggressive). */
   get cooldownMultiplier(): number {
     return clamp(1 - this.pressure * 0.4, 0.45, 1.5);
@@ -170,6 +184,7 @@ export class ThreatDirector {
     const r = this.record;
     if (s.alienCount === 0 || s.seconds < 3) return null;
 
+    this.weigh(s);
     const comps = scoreComponents(s, r.streak);
     this.segments.push({ stats: s, parts: comps });
     const perf = performance(comps);
@@ -235,9 +250,24 @@ export class ThreatDirector {
 
   // ---------------------------------------------------------------- internals
 
+  /** The strain loop: compares what the wave cost with what a good fight should. */
+  private weigh(s: SegmentStats): void {
+    const r = this.record;
+    if (r.rustWavesLeft > 0) return;
+    const { target, wreck, most, gain, up, down, least, highest } = DIRECTOR.strain;
+    const cost = Math.min(most, s.damageTaken / s.playerMaxHull + s.deaths * wreck);
+    r.drive = clamp((r.drive ?? 0) + clamp(gain * (target - cost), -down, up), least, highest);
+    this.hard = cost > DIRECTOR.rest.hard ? this.hard + 1 : 0;
+    this.rest = this.hard >= DIRECTOR.rest.after ? DIRECTOR.rest.ease : 0;
+    if (this.rest > 0) this.hard = 0;
+    const m = MODES[this.mode];
+    const goal = clamp(this.targetPressure() + this.shortTerm, m.floor, m.ceiling);
+    this.pressure = clamp(this.pressure + clamp(goal - this.pressure, -DIRECTOR.waveStep, DIRECTOR.waveStep), m.floor, m.ceiling);
+  }
+
   private targetPressure(): number {
     const r = this.record;
-    let t = ((r.rating - DIRECTOR.startRating) / 1000) * DIRECTOR.pressurePerRating;
+    let t = ((r.rating - DIRECTOR.startRating) / 1000) * DIRECTOR.pressurePerRating + (r.drive ?? 0) - this.rest;
     t -= Math.min(DIRECTOR.failReliefMax, r.failStreak * DIRECTOR.failRelief);
     t -= Math.min(0.1, r.rageQuits * 0.02);
     if (r.rustWavesLeft > 0) t += DIRECTOR.rustPressure;
@@ -259,10 +289,8 @@ export class ThreatDirector {
     }
 
     const m = MODES[this.mode];
-    let target = this.targetPressure() + this.shortTerm;
-    // At a plateau, stop raising the bar: hold the player in a winnable band.
-    if (this.plateaued) target = Math.min(target, this.pressure);
-    target = clamp(target, m.floor, m.ceiling);
+    const wanted = this.targetPressure() + this.shortTerm;
+    const target = clamp(wanted, m.floor, m.ceiling);
     const step = clamp(target - this.pressure, -DIRECTOR.maxStep, DIRECTOR.maxStep);
     this.pressure = clamp(this.pressure + step, m.floor, m.ceiling);
   }

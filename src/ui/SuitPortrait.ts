@@ -6,7 +6,7 @@
  */
 import Phaser from 'phaser';
 import { CAST, type CastId, type Mood } from '../story/cast';
-import { moodLight, settle, type VisorLight } from '../story/visor';
+import { lean, moodLight, settle, type VisorLight } from '../story/visor';
 import { TEX } from '../render/textures';
 
 type Point = readonly [x: number, y: number];
@@ -35,6 +35,20 @@ const BUSTS: Readonly<Record<CastId, Bust>> = {
     key: TEX.portrait('barrow'), crop: { x: 80, y: 0, size: 500 }, thick: 13,
     lamps: [[[262, 196], [284, 212], [318, 214]], [[446, 192], [424, 210], [388, 214]]],
   },
+  watch: {
+    key: TEX.portrait('watch'), crop: { x: 0, y: 0, size: 512 }, thick: 10,
+    lamps: [[[194, 166], [212, 181], [241, 187]], [[322, 166], [304, 181], [275, 187]]],
+  },
+  hauler: {
+    key: TEX.portrait('hauler'), crop: { x: 0, y: 0, size: 512 }, thick: 11,
+    lamps: [[[228, 160], [246, 174], [272, 178]], [[350, 160], [334, 174], [306, 178]]],
+  },
+  little: {
+    key: TEX.portrait('little'), crop: { x: 0, y: 0, size: 512 }, thick: 14,
+    lamps: [[[186, 252], [206, 270], [234, 272]], [[326, 252], [306, 270], [278, 272]]],
+  },
+  // Never seen on the panel: see ui/ScratchPanel.
+  wrecker: { key: TEX.trophyWrecker, crop: { x: 0, y: 0, size: 512 }, thick: 1, lamps: [] },
 };
 
 type Layer = 'lamp' | 'spill';
@@ -66,6 +80,16 @@ export class SuitPortrait {
     this.clock = clock;
     this.layers.lamp.setAlpha(this.light.lamp);
     this.layers.spill.setAlpha(this.light.spill);
+    this.sway(lean(mood, clock));
+  }
+
+  /** Mockery: the light leans over to one side and back, while the lamps stay where they are. */
+  private sway(by: number): void {
+    for (const img of [this.layers.lamp, this.layers.spill]) {
+      const a = img.alpha;
+      const [left, right] = [a * (1 - Math.max(0, by)), a * (1 - Math.max(0, -by))];
+      if (by !== 0) img.setAlpha(left, right, left, right);
+    }
   }
 
   private show(who: CastId): void {

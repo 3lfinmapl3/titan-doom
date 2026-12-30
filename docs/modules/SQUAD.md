@@ -31,7 +31,7 @@ Escalating from 15% to 5% counts as the same emergency.
 
 ## Companion pilots
 `config/pilots.ts` holds what a wingman can do at each Mk of its ship: how much of a hit gets
-through (55% at Mk I, 30% at Mk IV), how early and how many shots it sees coming, how many
+through (95% at Mk I, 50% at Mk IV), how early and how many shots it sees coming, how many
 specials it uses and how fast they recharge, and whether it flies around shields.
 
 | File | Job |
@@ -42,6 +42,13 @@ specials it uses and how fast they recharge, and whether it flies around shields
 
 Below 45% hull a wingman keeps its distance; below 20% it flies home to be repaired, unless the
 player is in more trouble than that. In a two-player match nobody gets this armour.
+
+A wingman helps itself to repairs (below 65% hull) and power-ups (faster guns for a while), but never to one that lies near the
+player, that the player is flying at (`playersOwn` in `drops.ts`), or that lies beyond its leash. Whoever has just been called in
+draws the hunters away from the player for a few seconds (`decoy`).
+
+In the story the player can give orders (`Ship.order`): `with` keeps the wingman at the player's side, `on` sends it at the enemy.
+`Ship.stall` turns its engines off for a while, and `World.wingFloor` keeps it from being lost.
 
 ## Player ship destroyed
 The battle freezes and the SHIP DOWN panel (`ui/ShipDownPanel.ts`) opens:

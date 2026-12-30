@@ -21,6 +21,13 @@ const GIFTS: readonly { rows: Row[]; picture: string; head: string; profile?: re
     ['EXPERIENCE', '1,306 SHIPS REPAIRED. 9 MISSIONS FLOWN.'],
     ['KNOWN FOR', 'SOUP. LONG BILLS.'],
   ] },
+  { rows: [['LANE', 'OPEN', COLORS.comm]], picture: TEX.trophyWrecker, head: 'NEW ENTRY', profile: [
+    ['NAME', 'THE WRECKERS'],
+    ['ORIGIN', "UNKNOWN (ASK BARROW. BETTER DON'T.)"],
+    ['NUMBER', 'ELEVEN. OFFICIALLY.'],
+    ['LAW', 'FINDERS KEEPERS'],
+    ['KNOWN FOR', '"TWO ARM BETTER."'],
+  ] },
 ];
 
 /** `paid` is null when it has been flown before. */
@@ -43,14 +50,19 @@ export function showDebrief(scene: Phaser.Scene, depth: number, o: { world: Worl
   screen.boot();
 }
 
+/** Where the next try at mission 3 begins (story/Violet.ts, PART). */
+const VIOLET_PARTS = ['THE FIRST WAVE', 'AFTER THE MAKER', 'THE BIG ONE'] as const;
+
 /** The figures of a flight that was called off. Returns what switches the screen on. */
-export function showDefeat(scene: Phaser.Scene, depth: number, o: { world: World; profile: Profile; onRetry: () => void; onLeave: () => void }): () => void {
+export function showDefeat(scene: Phaser.Scene, depth: number, o: { world: World; profile: Profile; index: number; part: number; onRetry: () => void; onLeave: () => void }): () => void {
   const screen = new ConsoleDisplay(scene, depth, 0xd6483f);
   fillResults(scene, screen, o.world, o.profile, {
     title: 'MISSION FAILED', good: false, stars: null,
     story: {
-      rewards: [['STARTS WITH', "BARROW'S MACHINES", COLORS.comm], ['THE BILL', 'STILL OPEN', COLORS.warn]],
-      medal: TEX.portrait('barrow'), head: 'ONCE MORE', line: 'The rings and the practice are done. Only the machines are left.',
+      ...(o.index === 2
+        ? { rewards: [['FROM', VIOLET_PARTS[o.part] ?? VIOLET_PARTS[0]!, COLORS.comm], ['THE LANE', 'STILL CLOSED', COLORS.warn]], line: 'I welded the door back on. Twice. Let\'s go.' }
+        : { rewards: [['FROM', "BARROW'S MACHINES", COLORS.comm], ['THE BILL', 'STILL OPEN', COLORS.warn]], line: 'The rings and the practice are done. Only the machines are left.' }),
+      medal: TEX.portrait('barrow'), head: 'ONCE MORE',
     },
     buttons: [
       { label: 'HANGAR', accent: 0x44556a, onClick: o.onLeave },

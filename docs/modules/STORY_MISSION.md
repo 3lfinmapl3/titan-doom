@@ -156,3 +156,31 @@ to meet anyone who doesn't.
 
 To add a mission: extend `StoryMission`, list it in `MISSIONS`, and give it rewards in
 `meta/story.ts` and a line in `ui/debrief.ts`.
+
+## Mission 3: "Violet"
+
+| File | Job |
+|---|---|
+| `story/Room.ts` | A place to look around in: things to tap, BACK, SKIP, questions to pick |
+| `story/StationVisit.ts`, `VioletHome.ts` | The scripts before and after the flight, shown by `scenes/StationScene.ts` (`after` in its data means the return) |
+| `story/WaveMission.ts` | What missions 2 and 3 share: waves made for the player, defeat and retry, the way home |
+| `story/Violet.ts` | The flight: runway, lane, the box, the violet light, the battle, the tail, the Crusher, the empty seat, the way home |
+| `story/Tow.ts` | The tail on its cable: it swings, and smashes what it hits hard |
+| `story/Stage.ts`, `render/StageProps.ts` | Runway, haulers, eyes in the dark, the lamp, smoke; and how they are drawn |
+| `story/Trail.ts` | Where the one arrow points while there is nowhere special to go: always the same way, onwards |
+| `story/poses.ts`, `ui/Figure.ts` | The poses of Barrow and Voss, and how one fades into the next |
+| `ui/Hologram.ts` | The map on beams of green light |
+| `ui/pulse.ts`, `PlaceMark.ts` | The ring around a button or a place; past the edge of the screen it becomes the arrow |
+| `ui/ScratchPanel.ts`, `scratch.ts` | Barrow's translator: signs that turn into letters, and the other way round for the pilot |
+| `ui/WingOrders.ts` | WITH ME and ON THEM |
+
+- `held` keeps everyone who isn't fighting where the script puts them. `letGo` sends them off into the dark.
+- Two ships fight, so the waves are larger than in mission 2 and `HARDER` than the player alone could handle.
+- Barrow can't be lost: at 12% hull she stalls for 4 s, then comes back with 65%.
+- New enemies come from `spawnAt`, outside the widest picture. `gather` lets the crowd fly in slowly from all sides.
+- `glide` steers the ship while the player can't: the start of the lane, and the end, when both ships fly on under a slow fade. The world keeps
+  running after a scripted level is complete for that reason.
+- RETRY begins at `part`: the first battle, the waves after the talk about the Maker, or the Crusher.
+- The Crusher shrugs off bullets, gives up after five pods (`FEAST`) and spits scrap between two bites (`TEMPER`). Nothing is given away; help
+  comes from `defeats.ease` only.
+- `tests/violet.test.ts` and `tests/station.test.ts` fly and walk through all of it with simulated players.

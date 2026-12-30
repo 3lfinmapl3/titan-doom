@@ -35,6 +35,7 @@ export class Homeward {
   x = 0;
   y: number;
   private left: number;
+  /** It stays where it is. */
   private landed = false;
   /** The furthest it can be, once the player is sent there. */
   private furthest: number | null = null;
@@ -74,6 +75,14 @@ export class Homeward {
   approach(distance: number): void {
     this.place(distance);
     this.furthest = distance * BEHIND;
+  }
+
+  /** It is there, this far off that way, and doesn't move any more. */
+  settle(distance: number, bearing: number): void {
+    const p = this.world.player;
+    this.x = p.x + Math.cos(bearing) * distance;
+    this.y = p.y + Math.sin(bearing) * distance;
+    this.landed = true;
   }
 
   /** The last stretch: from here on the station stays where it is. */

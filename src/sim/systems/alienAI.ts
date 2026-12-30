@@ -17,7 +17,7 @@
 import { ALIENS, type AlienBehaviour } from '../../config/aliens';
 import { ALIEN_LEASH, WARP_IN_SECONDS } from '../../config/arena';
 import { SERPENT_SPACING } from '../../config/bosses';
-import { approach, dist, turnToward } from '../../core/math';
+import { angleDiff, approach, dist, turnToward } from '../../core/math';
 import { blastHeroes, damageAlien, explode, killAlien } from '../combat';
 import type { Alien, Ship } from '../types';
 import type { StepContext, System, World } from '../World';
@@ -25,7 +25,13 @@ import { canAttack, cooldown, fire, holdRange, steer, type AIContext, type Routi
 import { WRECKER_ROUTINES } from './wreckerAI';
 
 const CATCH_UP_DISTANCE = 1150;
+/** How many go for the player at once: from 4, up to this many more for a clever wave. */
 const MAX_HUNTERS = 4;
+const MORE_HUNTERS = 2;
+/** How hard clever hunters spread out around their target, units/s². */
+const SPREAD = 420;
+/** A wingman who has just arrived keeps the hunters within this reach busy. */
+const DECOY_REACH = 1300;
 const FLEE_HULL = 0.35;
 const FLEE_CHANCE = 0.4;
 
@@ -302,7 +308,7 @@ export class AlienAISystem implements System {
       }
 
       // Hunter cap: a few aliens always go for the player.
-      if (!a.hunter && hunters < MAX_HUNTERS && a.def.damage > 0 && !a.def.boss && !a.def.bossOnly) {
+      if (!a.hunter && hunters < MAX_HUNTERS + Math.round(world.director.cunning * MORE_HUNTERS) && a.def.damage > 0 && !a.def.boss && !a.def.bossOnly) {
         a.hunter = true;
         hunters++;
       }
@@ -326,6 +332,7 @@ export class AlienAISystem implements System {
       }
 
       ROUTINES[a.def.behaviour](a, ctx);
+      if (a.hunter && a.stagger <= 0) this.surround(a, ctx);
 
       // Catch-up so a wave can't be beaten by running away.
       const catchUp = a.def.chaser ? (d > 700 ? 1.7 : 0) : d > CATCH_UP_DISTANCE ? 2.2 : 0;
@@ -370,8 +377,24 @@ export class AlienAISystem implements System {
     }
   }
 
+  /** Clever hunters don't queue up: each drifts to its own side of the target. */
+  private surround(a: Alien, { world, target, d, dt }: AIContext): void {
+    const { cunning } = world.director;
+    if (cunning < 0.3 || d > 900) return;
+    // The golden angle spreads any number of them evenly.
+    const want = (a.id * 2.39996) % (Math.PI * 2);
+    const now = Math.atan2(a.y - target.y, a.x - target.x);
+    const push = Math.sign(angleDiff(now, want)) * SPREAD * cunning * dt;
+    a.vx -= Math.sin(now) * push;
+    a.vy += Math.cos(now) * push;
+  }
+
   private pickTarget(world: World, a: Alien, heroes: Ship[], dt: number): Ship {
-    if (a.hunter && world.player.status === 'active') return world.player;
+    if (a.hunter && world.player.status === 'active') {
+      // Whoever has just come in takes the heat off the player for a while.
+      const decoy = heroes.find((s) => s.decoy > 0 && s.status === 'active' && dist(a.x, a.y, s.x, s.y) < DECOY_REACH);
+      return decoy ?? world.player;
+    }
     a.retarget -= dt;
     const current = heroes.find((s) => s.id === a.targetId);
     if (current && a.retarget > 0) return current;

@@ -63,3 +63,8 @@ Ground paintings must be a power of two in size (1024) and repeat without a seam
 - The opening's music is written to `BOOM_AT` (11 s). Move one and the other must follow;
   `tests/score.test.ts` checks it.
 - Paintings come from `ClaudeAssets/art_v2` through `tools/process-art-v2.ps1`.
+
+## The scene behind the visor
+`story/film/SeatFilm.ts` is a small film of its own in mission 3 (26.4 s): what is where, at any time, in shares of the screen. `scenes/SeatScene.ts` lays it
+over the flight, with flat paintings that are moved and scaled, and a shake at each of the two sudden looks. Her lamp is fixed to the cockpit
+and blinks three times while it crosses the view. The mission's dialogue runs above it (`Violet.think`). The scene can only be skipped once it has been seen.

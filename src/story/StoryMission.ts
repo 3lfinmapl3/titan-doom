@@ -18,16 +18,20 @@ import { Dialogue, type CommLayout } from './Dialogue';
 import { Homeward, type Journey } from './Homeward';
 import { PilotMonitor } from './PilotMonitor';
 import { ScriptRunner, until, type Script, type Wait } from './script';
+import type { WingOrder } from '../sim/types';
+import type { Stage } from './Stage';
 import type { Signal } from './Signal';
+import { Trail } from './Trail';
 
 /** What the player is being shown how to do. */
-export type Hint = 'steer' | 'fire' | 'charge';
+export type Hint = 'steer' | 'fire' | 'charge' | 'tap';
 /** What the scene should play underneath. */
 export type Score = 'calm' | 'hunted' | 'home' | 'yard' | 'alone';
 /** How the camera should frame the ship. */
-export type Shot = 'flight' | 'fight' | 'arrival';
+export type Shot = 'flight' | 'fight' | 'arrival' | 'close' | 'wide';
 /** Something worth a sound. */
-export type StoryMoment = 'gate' | 'billed' | 'dodge' | 'won' | 'lost';
+export type StoryMoment = 'gate' | 'billed' | 'dodge' | 'won' | 'lost'
+  | 'runway' | 'takeoff' | 'box' | 'stall' | 'restart' | 'hook' | 'taut' | 'smash' | 'huge' | 'hurl' | 'spit' | 'greet';
 
 /** What the ship's computer puts on the comms panel. `waiting` keeps it there, with running dots. */
 export interface RadioNote {
@@ -40,13 +44,12 @@ export interface RadioNote {
 export const HULL_FLOOR = 0.15;
 /** The ship patches itself up: seconds without a hit, share of hull per second, and the most it can do. */
 const REPAIR = { after: 4, rate: 0.022, upTo: 0.5 } as const;
-const SPAWN_AT = 1150;
 /**
  * Hunters may not circle out of gun range for ever, or fall behind a ship that
  * runs. Each is drawn in: seconds after it appears, how near it gets, and how
- * the pull (units/s) grows.
+ * the pull (units/s) grows. One that keeps running away with its loot is drawn in harder.
  */
-const PULL = { after: 3, reach: 480, growth: 60, max: 340 } as const;
+const PULL = { after: 3, reach: 480, growth: 60, max: 340, runner: { after: 25, max: 760 } } as const;
 
 export abstract class StoryMission {
   readonly dialogue = new Dialogue();
@@ -84,6 +87,14 @@ export abstract class StoryMission {
   mark: { x: number; y: number } | null = null;
   /** Something that pulses until it is shot. */
   lure: { x: number; y: number } | null = null;
+  /** The runway, haulers, lights and the cable. */
+  readonly stage: Stage | null = null;
+  /** Orders for the wingman are on the screen; `hint` points them out. */
+  orders: { now: WingOrder; hint: boolean } | null = null;
+  /** Seconds into the look through the pilot's visor (film/SeatFilm.ts), or null. */
+  seat: number | null = null;
+  /** The last part of the mission that was reached: the next try begins there. */
+  part = 0;
   /** Lost: the scene closes the doors and offers another try. */
   failed = false;
   /** Set by the scene, which plays the sounds. */
@@ -98,10 +109,18 @@ export abstract class StoryMission {
   protected repairing = false;
   /** The most the ship can patch up by itself, share of full hull. */
   protected repairTo = REPAIR.upTo as number;
+  /** How far away new enemies are: out of the picture. */
+  protected spawnAt = 1150;
   /** Enemies that hang back are drawn in. */
   protected pulling = true;
   protected flown = 0;
   protected clock = 0;
+  /** Somewhere to go while there is talk. */
+  protected trail: Trail | null = null;
+  /** Where onwards is, radians: the way the ship was flying when it was first led on. */
+  protected onward: number | null = null;
+  /** The ship flies this way by itself: while there is nothing to steer yet, and when it is over. */
+  protected glide: { x: number; y: number } | null = null;
   private untouched = 0;
   private runner: ScriptRunner;
   private readonly offs: (() => void)[];
@@ -143,9 +162,18 @@ export abstract class StoryMission {
     return this.name ?? 'CADET';
   }
 
+  /** An order for the wingman. */
+  command(_order: WingOrder): void {}
+
+  /** Whoever has seen it before may pass over the look through the visor. */
+  skipSeat(): void {
+    if (this.seat !== null) this.seat = Infinity;
+  }
+
   /** What the ship does with the player's input: only the controls handed over. */
   steer(input: ControlIntent): ControlIntent {
     const { stick, fire } = this.controls;
+    if (this.glide) return { moveX: this.glide.x, moveY: this.glide.y, fire: false };
     return { moveX: stick ? input.moveX : 0, moveY: stick ? input.moveY : 0, fire: fire && input.fire };
   }
 
@@ -166,6 +194,10 @@ export abstract class StoryMission {
     // Nothing to collect in the story.
     world.drops.length = 0;
     if (this.pulling) this.drawIn(dt);
+    if (this.trail) {
+      this.trail.step();
+      this.mark = this.trail.at;
+    }
     // Until the burst is handed over, holding FIRE only fires the cannons.
     if (!this.charging) p.charge = 0;
   }
@@ -175,6 +207,7 @@ export abstract class StoryMission {
     this.dialogue.update(dt);
     this.runner.update(dt);
     if (this.landing !== null) this.landing += dt;
+    if (this.seat !== null) this.seat += dt;
   }
 
   // ---------------------------------------------------------------- lines
@@ -206,13 +239,33 @@ export abstract class StoryMission {
     const side = (speed > 40 ? Math.atan2(p.vy, p.vx) : p.angle) + from;
     defs.forEach((def, i) => {
       const a = side + (i - (defs.length - 1) / 2) * Math.min(0.35, 1.9 / defs.length);
-      const d = SPAWN_AT + (i % 3) * 90;
+      const d = this.spawnAt + (i % 3) * 90;
       this.world.spawnAlien(def, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { waveId: null, warping: false, angle: a + Math.PI });
     });
   }
 
-  /** The mission is over; the world announces it as a completed level. */
+  /** The arrow leads on, until something is ready to happen where it points. */
+  protected lead(): void {
+    this.trail ??= new Trail(this.world, this.heading);
+  }
+
+  private get heading(): number {
+    const p = this.world.player;
+    return (this.onward ??= Math.hypot(p.vx, p.vy) > 40 ? Math.atan2(p.vy, p.vx) : p.angle);
+  }
+
+  /** The trail ends. Returns where. */
+  protected arrive(): { x: number; y: number } {
+    const at = (this.trail ?? new Trail(this.world, this.heading)).end();
+    this.trail = null;
+    this.mark = null;
+    return at;
+  }
+
+  /** The mission is over; the world announces it as a completed level. The ships fly on while the picture fades. */
   protected end(): void {
+    const { angle } = this.world.player;
+    this.glide = { x: Math.cos(angle), y: Math.sin(angle) };
     this.world.level.phase = 'victory';
     this.world.level.timer = 0.1;
   }
@@ -221,7 +274,7 @@ export abstract class StoryMission {
     const { player: p, aliens } = this.world;
     if (p.status !== 'active') return;
     for (const a of aliens) {
-      const pull = Math.min(PULL.max, (a.age - PULL.after) * PULL.growth);
+      const pull = Math.min(a.age > PULL.runner.after ? PULL.runner.max : PULL.max, (a.age - PULL.after) * PULL.growth);
       const d = Math.hypot(p.x - a.x, p.y - a.y);
       if (pull <= 0 || !a.alive || d <= PULL.reach) continue;
       a.x += ((p.x - a.x) / d) * pull * dt;

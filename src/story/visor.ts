@@ -13,8 +13,10 @@ interface MoodLight {
   period: number;
   /** Fast, uneven shimmer: share of the brightness. */
   shimmer: number;
-  /** What it does as the line begins: flares up, or goes dark for a moment. */
-  onset?: 'flare' | 'blink';
+  /** What it does as the line begins: flares up, goes dark for a moment, or swells once and sinks. */
+  onset?: 'flare' | 'blink' | 'swell';
+  /** How far the light leans from one side to the other and back, -1..1. */
+  sway?: number;
 }
 
 const MOODS: Readonly<Record<Mood, MoodLight>> = {
@@ -35,10 +37,14 @@ const MOODS: Readonly<Record<Mood, MoodLight>> = {
   scoffing: { lamp: 0.86, spill: 0.45, breath: 0, period: 1, shimmer: 0, onset: 'blink' },
   // Bounces along with it.
   laughing: { lamp: 0.95, spill: 0.85, breath: 0.45, period: 0.42, shimmer: 0 },
+  // Full, and perfectly still.
+  respectful: { lamp: 1, spill: 0.6, breath: 0, period: 1, shimmer: 0 },
+  mockery: { lamp: 0.9, spill: 0.6, breath: 0, period: 1.7, shimmer: 0, sway: 0.75 },
+  sighing: { lamp: 0.5, spill: 0.22, breath: 0.1, period: 4, shimmer: 0, onset: 'swell' },
   thinking: { lamp: 0.42, spill: 0.2, breath: 0.12, period: 5, shimmer: 0 },
 };
 
-const ONSET = { flare: 0.7, blinkAt: 0.25, blinkFor: 0.3 } as const;
+const ONSET = { flare: 0.7, blinkAt: 0.25, blinkFor: 0.3, swell: 1.6 } as const;
 
 /** Seconds for the light to settle into a new mood: it sinks slowly and flares up fast. */
 const SINK = 0.9;
@@ -57,12 +63,22 @@ export function moodLight(mood: Mood, clock: number, talking: boolean, age = Inf
     return { lamp: m.lamp + (1 - m.lamp) * k, spill: m.spill + (1 - m.spill) * k };
   }
   if (m.onset === 'blink' && age > ONSET.blinkAt && age < ONSET.blinkAt + ONSET.blinkFor) return { lamp: 0.08, spill: 0.02 };
+  if (m.onset === 'swell' && age < ONSET.swell) {
+    const k = Math.sin((age / ONSET.swell) * Math.PI);
+    return { lamp: m.lamp + (1 - m.lamp) * k, spill: m.spill + (0.8 - m.spill) * k };
+  }
   const breath = 1 - m.breath * (0.5 - 0.5 * Math.cos((clock / m.period) * Math.PI * 2));
   const shimmer = 1 - m.shimmer * (0.5 + 0.5 * Math.sin(clock * 47) * Math.sin(clock * 31));
   // Speech shows on the glass, a little in the lamps.
   const voice = talking ? 0.5 + 0.5 * Math.sin(clock * 21) * Math.sin(clock * 13.3) : 0;
   const level = breath * shimmer;
   return { lamp: m.lamp * level * (1 - 0.14 * voice), spill: m.spill * level * (1 + 0.7 * voice) };
+}
+
+/** Which side the light leans to: -1 left .. 1 right. The lamps stay where they are. */
+export function lean(mood: Mood, clock: number): number {
+  const m = MOODS[mood];
+  return m.sway ? m.sway * Math.sin((clock / m.period) * Math.PI * 2) : 0;
 }
 
 /** One frame on the way from `now` to `goal`. */

@@ -34,6 +34,9 @@ export interface Body {
  */
 export type ShipStatus = 'docked' | 'inbound' | 'active' | 'returning' | 'wrecked' | 'scrapped';
 
+/** `with`: stays beside the player and covers them. `on`: charges in. */
+export type WingOrder = 'with' | 'on';
+
 export interface Ship extends Body {
   def: ShipDef;
   status: ShipStatus;
@@ -69,6 +72,12 @@ export interface Ship extends Body {
   /** From specials: top speed multiplier for a while, and a charge in progress. */
   surge: { mul: number; left: number } | null;
   dash: { vx: number; vy: number; left: number } | null;
+  /** Wingmen: seconds this one keeps the hunters busy after coming in, and seconds of faster guns from a power-up. */
+  decoy: number;
+  boost: number;
+  /** Story wingman: what it was told to do, and seconds its engine stays dead. */
+  order: WingOrder | null;
+  stall: number;
   /** Hammer's cannon: shots until the next explosive round, and the last load fired. */
   loads: { untilShell: number; last: string };
 }
@@ -270,6 +279,8 @@ export interface LevelState {
   timer: number;
   /** Why the break is happening ('boss' before a boss wave). */
   breakReason: 'boss' | 'start' | null;
+  /** Repairs dropped so far. */
+  repairs: number;
 }
 
 export interface SquadState {

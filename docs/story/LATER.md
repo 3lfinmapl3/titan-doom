@@ -3,7 +3,10 @@
 These were written for mission 2 and left it on 2026-12-29, when its story changed. Nothing here is in the script
 of a mission yet. When a scene is used, it moves to [SCRIPT.md](SCRIPT.md) and leaves this file.
 
-## Voss and the beads: opens mission 3 as the briefing
+## Voss and the beads: unused
+*Set aside on 2026-12-29. Explaining the beads makes Voss look suspicious, so they stay an Easter egg: seen, never mentioned. Voss is
+kept strictly professional until the player learns the truth.*
+
 *Paintings: `voss_hangar` and `voss_beads`. The first line of Barrow and the end of the scene need new words, because it no longer
 follows the talk about the bill.*
 
@@ -83,7 +86,9 @@ bright. They click softly.*
 
 ---
 
-## The real Wreckers and the Crusher: a later mission
+## The real Wreckers and the Crusher: replaced by mission 3
+*The draft of mission 3 in [SCRIPT.md](SCRIPT.md) uses the Crusher and the fuel pods in a new way. This first version is kept for its lines.*
+
 *By then the player knows such ships from Barrow's simulation. "Everything I just showed you" and "You're WEARING my ship"
 still have to be made to fit.*
 
@@ -96,7 +101,7 @@ rusty, lopsided machines with sickly yellow-green lights.*
 > **BARROW** (calm): Listen. Everything I just showed you... it works on them too.
 
 *First Rippers with flying saw blades, coming straight through fuel pods. Then squadrons from every side, with
-Hookjaws, Slingers, Magpies and Welders among them. Turrets, wires and pods stand ready. This lasts about 1 minute 45.*
+Hookjaws, Slingers, Snatchers and Welders among them. Turrets, wires and pods stand ready. This lasts about 1 minute 45.*
 
 *Then the Crusher tears through the wreckage. It pulls everything towards its jaws, and its shell shrugs off
 bullets. A fuel pod in its mouth is another matter.*

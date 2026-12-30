@@ -15,7 +15,9 @@ import { loadShipModel } from '../render/ship3d/ShipModel';
 import { TEX } from '../render/textures';
 import type { World } from '../sim/World';
 import type { Bill } from '../story/Bill';
+import { chapterTitle } from '../story/missions';
 import { HangarBill, HangarVisit, type HangarScript, type HangarSound, type Place, type Spot } from '../story/HangarVisit';
+import { ActTitle } from '../ui/ActTitle';
 import { BillSheet, billRows } from '../ui/BillSheet';
 import { showDebrief } from '../ui/debrief';
 import { HangarBackdrop } from '../ui/HangarBackdrop';
@@ -24,6 +26,7 @@ import { flyOut, HangarShip } from '../ui/HangarShip';
 import { HelmetView } from '../ui/HelmetView';
 import { MetalButton } from '../ui/MetalButton';
 import { goTo, text, type MenuData } from '../ui/screen';
+import { ScreenGlitch } from '../ui/ScreenGlitch';
 import { ShipMonitor } from '../ui/ShipMonitor';
 import { StoryComm } from '../ui/StoryComm';
 
@@ -41,7 +44,7 @@ const SHIP_ROOM = 820;
 const DEPTH = { close: 10, spots: 20, helmet: 40, comm: 60, over: 100 } as const;
 
 const PICTURES: Readonly<Record<Exclude<Place, 'hall'>, string>> = {
-  pads: TEX.hangarPads, window: TEX.hangarWindow, cup: TEX.hangarCup, working: TEX.barrowWorking, drill: TEX.barrowDrill, standing: TEX.barrowStanding,
+  pads: TEX.hangarPads, window: TEX.hangarWindow, cup: TEX.hangarCup, working: TEX.barrowWorking, drill: TEX.barrowDrill, standing: TEX.barrowStanding, upright: TEX.barrowUpright,
   bill: TEX.barrowBill, wing: TEX.barrowWing,
 };
 /** A picture is this much bigger than the screen, and moves this far as the player looks around (share of the screen). */
@@ -49,7 +52,7 @@ const COVER = 1.12;
 const LOOK = 0.05;
 const WALK_MS = 700;
 /** Pictures taken from the same spot: the view hardly steps between them. */
-const AT_THE_SHIP: readonly (Place | null)[] = ['working', 'drill', 'standing', 'bill'];
+const AT_THE_SHIP: readonly (Place | null)[] = ['working', 'drill', 'standing', 'upright', 'bill'];
 /** The light outside, as a share of the window's picture. */
 const STAR = { x: 0.64, y: 0.42 } as const;
 /** Where things are in the hangar, as shares of the screen. */
@@ -72,6 +75,8 @@ export class HangarStoryScene extends Phaser.Scene {
   private monitor!: ShipMonitor;
   private helmet!: HelmetView;
   private comm!: StoryComm;
+  private breakUp!: ScreenGlitch;
+  private title: ActTitle | null = null;
   private ambience!: Ambience;
   private dim!: Phaser.GameObjects.Rectangle;
   private star!: Phaser.GameObjects.Image;
@@ -108,7 +113,7 @@ export class HangarStoryScene extends Phaser.Scene {
     this.input.enabled = true;
     this.closeUps.clear();
     this.spots.clear();
-    Object.assign(this, { place: null, button: null, sheet: null, skip: null, leaving: null, over: false, woken: false, battered: null, workIn: 0.5, idle: after ? 0 : 0.02, streaks: [] });
+    Object.assign(this, { place: null, title: null, button: null, sheet: null, skip: null, leaving: null, over: false, woken: false, battered: null, workIn: 0.5, idle: after ? 0 : 0.02, streaks: [] });
     this.cameras.main.setBackgroundColor('#000000');
     music.play(null);
     this.ambience = new Ambience();
@@ -138,7 +143,9 @@ export class HangarStoryScene extends Phaser.Scene {
     this.monitor = new ShipMonitor(this, DEPTH.helmet - 1);
     this.helmet = new HelmetView(this, DEPTH.helmet);
     this.comm = new StoryComm(this, this.script.dialogue, () => callsign(profile.pilot), DEPTH.comm, true);
+    this.comm.onShock = () => this.cameras.main.shake(320, 0.006);
     this.comm.layout(width, height);
+    this.breakUp = new ScreenGlitch(this, DEPTH.over - 1);
     if (profile.story.completed > INDEX && !after) {
       this.skip = text(this, width - 70, height - 60, 'SKIP  »', 26, COLORS.uiDim).setOrigin(1, 0.5).setPadding(24).setDepth(DEPTH.comm).setInteractive({ useHandCursor: true });
       this.skip.on('pointerup', () => this.takeOff());
@@ -170,6 +177,8 @@ export class HangarStoryScene extends Phaser.Scene {
     }
     const ship = this.battered ?? this.ship;
     if (this.leaving === null && !this.over) script.update(dt);
+    this.showTitle();
+    this.breakUp.update(dt, script.glitch);
     monitor.update(dt, script.monitor && script.place !== null);
     backdrop.pan = script.monitor ? monitor.pan : null;
     backdrop.update(time, dt);
@@ -226,6 +235,13 @@ export class HangarStoryScene extends Phaser.Scene {
     }
   }
 
+  private showTitle(): void {
+    if (!this.script.title || this.title) return;
+    const before = [...this.children.list];
+    this.title = new ActTitle(this, chapterTitle(INDEX), DEPTH.comm - 1, () => undefined);
+    this.cameras.main.ignore(this.children.list.filter((o) => !before.includes(o)));
+  }
+
   // ---------------------------------------------------------------- looking around
 
   /** Up to something, back into the hall, or into the dark. */
@@ -233,11 +249,12 @@ export class HangarStoryScene extends Phaser.Scene {
     const from = this.place;
     this.place = to;
     if (to === null) {
-      this.helmet.fade(1, 1500);
+      this.helmet.fade(1, this.script.hard ? 1 : 1500, !this.script.hard);
       return;
     }
     if (from === null) {
-      if (this.data_.after || this.woken) this.helmet.fade(0, 1600, !this.script.monitor);
+      // Nobody wears it in the last picture.
+      if (this.data_.after || this.woken) this.helmet.fade(0, this.script.hard ? (to === 'hall' ? 420 : 1) : 1600, !this.script.hard);
       else this.helmet.wake();
       this.woken = true;
     }

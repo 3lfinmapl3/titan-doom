@@ -8,12 +8,12 @@
 export type AlienId =
   | 'stinger' | 'drone' | 'splitter' | 'spawn' | 'juggernaut' | 'cloaker' | 'medic' | 'titan'
   | 'leviathanHead' | 'leviathanBody' | 'leviathanTail'
-  | 'ripper' | 'hookjaw' | 'magpie' | 'slinger' | 'welder' | 'crusher';
+  | 'ripper' | 'hookjaw' | 'snatcher' | 'slinger' | 'welder' | 'crusher';
 export type AlienBehaviour =
   | 'dasher' | 'sniper' | 'gunner' | 'swarmer' | 'tank' | 'stalker' | 'healer' | 'boss'
   | 'mothership' | 'mender' | 'warlord' | 'broodmother' | 'serpent' | 'segment'
   // The Wreckers.
-  | 'ripper' | 'hookjaw' | 'magpie' | 'slinger' | 'welder' | 'crusher';
+  | 'ripper' | 'hookjaw' | 'snatcher' | 'slinger' | 'welder' | 'crusher';
 
 export interface AlienDef {
   id: AlienId;
@@ -60,6 +60,8 @@ export interface AlienDef {
   big?: boolean;
   /** One of the Wreckers (config/wreckers.ts), who fill the ordinary waves. The rest come with the Titans' bosses. */
   wrecker?: boolean;
+  /** Out of the yard for too long: extra plates, war paint and trophies on cables. */
+  wild?: boolean;
   /** At most this many in one wave. */
   most?: number;
   /** Only appears as part of a boss fight, never in regular waves. */
@@ -148,8 +150,8 @@ export const ALIENS: Readonly<Record<AlienId, AlienDef>> = {
     hull: 95, speed: 140, radius: 22, drawScale: 3.6, mass: 1.5, wrecker: true, most: 4,
     damage: 8, attackCooldown: 4.2, keepDistance: 400, cost: 2, unlockLevel: 2, techChance: 0.08,
   },
-  magpie: {
-    id: 'magpie', name: 'Magpie', behaviour: 'magpie', color: 0xe0d060,
+  snatcher: {
+    id: 'snatcher', name: 'Snatcher', behaviour: 'snatcher', color: 0xe0d060,
     hull: 70, speed: 205, radius: 20, drawScale: 3.8, mass: 0.8, wrecker: true, most: 2,
     damage: 8, attackCooldown: 1.7, keepDistance: 440, projectileSpeed: 560, cost: 2, unlockLevel: 3, techChance: 0.3,
   },

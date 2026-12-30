@@ -252,7 +252,7 @@ export class WeaponSystem implements System {
 
     const m = mods(world, s, w);
     const load = PRIMARY[w.kind](world, s, w, m) ?? undefined;
-    const rapid = s === world.player && world.hasBuff('rapidFire') ? RAPID_FIRE_COOLDOWN : 1;
+    const rapid = (s === world.player && world.hasBuff('rapidFire')) || s.boost > 0 ? RAPID_FIRE_COOLDOWN : 1;
     s.fireTimer = w.cooldown * rapid;
     world.bus.emit('shotFired', { team: 'hero', kind: w.kind, x: s.x, y: s.y, angle: s.aim, shipId: s.id, load });
   }

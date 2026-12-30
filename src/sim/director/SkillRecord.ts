@@ -12,6 +12,8 @@ export interface SkillRecord {
   history: number[];
   /** Rating after each judged wave, for plateau detection. */
   ratingHistory: number[];
+  /** What the strain loop has added to the threat so far. Missing in saves from before v0.22. */
+  drive?: number;
   /** Consecutive waves cleared without a death or revive. */
   streak: number;
   judgedWaves: number;
@@ -36,6 +38,7 @@ export const newSkillRecord = (): SkillRecord => ({
   uncertainty: DIRECTOR.startUncertainty,
   history: [],
   ratingHistory: [],
+  drive: 0,
   streak: 0,
   judgedWaves: 0,
   rank: newRankRecord(),
@@ -62,7 +65,7 @@ export function isSkillRecord(v: unknown): v is SkillRecord {
   return (
     isNum(r.rating, 0, 5000) && isNum(r.uncertainty, 0, 1000) &&
     isNumArray(r.history, 200) && isNumArray(r.ratingHistory, 200) &&
-    isNum(r.streak, 0) && isNum(r.judgedWaves, 0) && isRankRecord(r.rank) &&
+    (r.drive === undefined || isNum(r.drive, -1, 3)) && isNum(r.streak, 0) && isNum(r.judgedWaves, 0) && isRankRecord(r.rank) &&
     isNum(r.failures, 0) && isNum(r.failStreak, 0) && isNum(r.rageQuits, 0) &&
     isNum(r.lastPlayed, 0) && isNum(r.lastFailureAt, 0) && isNum(r.rustWavesLeft, 0) &&
     isCountMap(r.shipLevels) && isCountMap(r.bossBeats) && isNum(r.lastBossLevel, 0)

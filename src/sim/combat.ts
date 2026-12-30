@@ -208,7 +208,10 @@ function spawnDrops(world: World, a: Alien): void {
     world.bus.emit('dropSpawned', { id: world.drops[world.drops.length - 1]!.id, kind: 'tech', x: a.x, y: a.y });
   }
   if (a.def.id === 'spawn') return;
-  if (repairDue(world, a)) dropPowerUp(world, 'repair', a.x - 20, a.y);
+  if (repairDue(world, a)) {
+    world.level.repairs++;
+    dropPowerUp(world, 'repair', a.x - 20, a.y);
+  }
   const chance = DROP_CHANCE * (a.def.big ? 3 : 1);
   if (!world.rng.chance(chance)) return;
   const kinds = Object.values(POWERUPS);
@@ -225,7 +228,7 @@ function spawnDrops(world: World, a: Alien): void {
   dropPowerUp(world, kind, a.x + 20, a.y);
 }
 
-/** Everything a Magpie stole is back in space. */
+/** Everything a Snatcher stole is back in space. */
 function spill(world: World, a: Alien): void {
   a.cargo.splice(0).forEach((kind, i) => {
     const at = { x: a.x + Math.cos(i * 2.1) * 46, y: a.y + Math.sin(i * 2.1) * 46 };
@@ -236,6 +239,7 @@ function spill(world: World, a: Alien): void {
 
 function repairDue(world: World, a: Alien): boolean {
   if (world.drops.filter((d) => d.kind === 'repair').length >= REPAIR_DROP.max) return false;
+  if (world.level.repairs >= REPAIR_DROP.perLevel) return false;
   const hurt = world.player.hull < world.player.maxHull * REPAIR_DROP.hurt;
   if (a.def.big && hurt) return true;
   return world.rng.chance((a.def.big ? REPAIR_DROP.big : REPAIR_DROP.small) * (hurt ? REPAIR_DROP.hurtMul : 1));
@@ -295,7 +299,7 @@ export function damageShip(world: World, s: Ship, damage: number): void {
     world.stats.hitsTaken++;
     world.director.current.damageTaken += damage;
     world.director.current.hitsTaken++;
-  }
+  } else s.hull = Math.max(s.hull, s.maxHull * world.wingFloor);
   world.bus.emit('shipHit', { id: s.id, x: s.x, y: s.y, damage });
   if (s.hull > 0) return;
 

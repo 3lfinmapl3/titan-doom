@@ -101,9 +101,11 @@ describe('Act I', () => {
     expect(finishMission(p, 0)).toBeNull();
     expect(p.exp).toBe(MISSIONS[0]!.exp);
     expect(finishMission(p, 1)).toEqual({ exp: MISSIONS[1]!.exp });
-    expect([p.story.completed, p.fleet.length, nextMission(p.story.completed), storyWaits(p.story.completed)]).toEqual([2, 1, 1, false]);
+    expect([p.story.completed, p.fleet.length, nextMission(p.story.completed), storyWaits(p.story.completed)]).toEqual([2, 1, 2, true]);
+    expect(finishMission(p, 2)).toEqual({ exp: MISSIONS[2]!.exp });
+    expect([nextMission(p.story.completed), storyWaits(p.story.completed)]).toEqual([2, false]);
     // Flying the first one again takes nothing back.
     expect(finishMission(p, 0)).toBeNull();
-    expect(p.story.completed).toBe(2);
+    expect(p.story.completed).toBe(3);
   });
 });

@@ -3,6 +3,7 @@ import { COMMS_RANGE } from '../src/config/arena';
 import { COMMAND_CALL_COST, FREE_REVIVES } from '../src/config/squad';
 import { ALIENS } from '../src/config/aliens';
 import { damageShip } from '../src/sim/combat';
+import { playersOwn } from '../src/sim/systems/drops';
 import { idle, makeWorld, run, viewAround } from './helpers';
 
 describe('squad command', () => {
@@ -190,5 +191,42 @@ describe('revives, takeover and scrapping', () => {
     world.player.x = 5000;
     run(world, 11);
     expect(world.outcome).toBe('lost');
+  });
+});
+
+describe('a wingman and what lies about', () => {
+  function repairAt(away: number, hull: number): { taken: boolean; from: number } {
+    const world = makeWorld({ squad: ['hammer'], seed: 5 });
+    const hammer = world.ships.find((s) => s.def.id === 'hammer')!;
+    world.callIn(hammer.id);
+    run(world, 3);
+    const p = world.player;
+    const place = { x: p.x + away, y: p.y };
+    Object.assign(hammer, { x: p.x + 500, y: p.y, vx: 0, vy: 0, hull: hammer.maxHull * hull });
+    world.drops.push({ id: world.newId(), kind: 'repair', ...place, life: 99 });
+    for (let t = 0; t < 4; t += 1 / 60) {
+      // Nobody shoots: this is only about where she flies.
+      world.aliens.length = world.projectiles.length = 0;
+      hammer.hull = Math.min(hammer.hull, hammer.maxHull * hull);
+      world.step({ dt: 1 / 60, intent: idle, view: viewAround(world) });
+    }
+    return { taken: !world.drops.some((d) => d.kind === 'repair'), from: Math.hypot(hammer.x - p.x, hammer.y - p.y) };
+  }
+
+  it('goes for a repair when it is hurt, and only then', () => {
+    expect([repairAt(830, 0.5).taken, repairAt(830, 1).taken]).toEqual([true, false]);
+  });
+
+  it('does not wait in front of one that lies too far from the player', () => {
+    const { taken, from } = repairAt(1050, 0.5);
+    expect(taken).toBe(false);
+    expect(from).toBeLessThan(450);
+  });
+
+  it('leaves alone what lies near the player', () => {
+    const world = makeWorld();
+    const p = world.player;
+    expect(playersOwn(world, { x: p.x + 200, y: p.y })).toBe(true);
+    expect(playersOwn(world, { x: p.x + 1500, y: p.y })).toBe(false);
   });
 });

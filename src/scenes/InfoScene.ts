@@ -43,7 +43,7 @@ const HOW_TO: [string, string][] = [
   ].join('\n\n')],
   ['THE WRECKERS', [
     'Raiders in ships welded together from stolen wreckage. Rippers throw a saw that comes back. Slingers hurl rocks: shoot the rock while the magnet still holds it, or put something in between.',
-    'A Hookjaw drags you along on a cable: shoot the cable, or its owner. A Magpie steals power-ups and turrets. Shoot it down and everything is yours again.',
+    'A Hookjaw drags you along on a cable: shoot the cable, or its owner. A Snatcher steals power-ups and turrets. Shoot it down and everything is yours again.',
     'A Welder keeps a beam on a friend. Hits on that friend hardly count, and the beam burns, so take the Welder first. The Crusher shrugs off your guns until its jaws open and pull you in. Shoot into them, or let them swallow a fuel pod.',
   ].join('\n\n')],
   ['THE SWARM', [

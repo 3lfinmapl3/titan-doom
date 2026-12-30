@@ -1,15 +1,17 @@
 /**
- * The retro arrow that shows a new control: it blinks and steps along in whole
- * pixels, with a short pixel caption, until the player has done the thing.
+ * Shows a new control until the player has done the thing: a retro arrow steps
+ * along where the stick is dragged, a ring pulses round a button, each with a
+ * short pixel caption.
  */
 import Phaser from 'phaser';
 import { PixelTexture } from '../render/pixelTexture';
 import { GLYPH_WIDTH, drawText } from '../story/pixel/font';
 import { PixelGrid } from '../story/pixel/PixelGrid';
 import type { Hint } from '../story/StoryMission';
+import { pulse } from './pulse';
 
-export const ARROW_PIXEL = 6;
-const PIXEL = ARROW_PIXEL;
+const PIXEL = 6;
+const BUTTON = 122;
 const CAPTION_PIXEL = 4;
 const ARROW = 'story-arrow';
 const COLOR = 0xffd23c;
@@ -18,7 +20,7 @@ const INK = 0x1a0f05;
 const STEPS = 5;
 const STEP_SECONDS = 0.13;
 
-const CAPTIONS = { steer: 'DRAG TO FLY', fire: 'HOLD TO FIRE', charge: 'KEEP HOLDING', release: 'LET GO!' } as const;
+const CAPTIONS = { steer: 'DRAG TO FLY', fire: 'HOLD TO FIRE', charge: 'KEEP HOLDING', release: 'LET GO!', tap: 'LET GO, THEN TAP' } as const;
 type Caption = keyof typeof CAPTIONS;
 
 export interface HintTargets {
@@ -28,8 +30,8 @@ export interface HintTargets {
   charged: boolean;
 }
 
-/** The arrow, pointing up. Drawn once for a scene, whoever asks first. */
-export function arrowTexture(scene: Phaser.Scene): string {
+/** The arrow, pointing up. */
+function arrowTexture(scene: Phaser.Scene): string {
   if (scene.textures.exists(ARROW)) return ARROW;
   const g = new PixelGrid(17, 17);
   g.poly([[8, 1], [15, 8.5], [11, 8.5], [11, 15], [5, 15], [5, 8.5], [1, 8.5]], [0xd98a12, COLOR, 0xfff3a8], (u, v) => 0.55 - u * 0.35 - v * 0.2);
@@ -41,11 +43,13 @@ export function arrowTexture(scene: Phaser.Scene): string {
 
 export class StoryHint {
   private readonly arrow: Phaser.GameObjects.Image;
+  private readonly ring: Phaser.GameObjects.Graphics;
   private readonly captions: Record<Caption, Phaser.GameObjects.Image>;
   private clock = 0;
 
   constructor(scene: Phaser.Scene, depth: number) {
     this.arrow = scene.add.image(0, 0, arrowTexture(scene)).setScale(PIXEL).setDepth(depth).setVisible(false);
+    this.ring = scene.add.graphics().setDepth(depth);
     this.captions = Object.fromEntries((Object.keys(CAPTIONS) as Caption[]).map((k) => {
       const words = CAPTIONS[k];
       const c = new PixelGrid(words.length * GLYPH_WIDTH + 3, 11);
@@ -64,7 +68,8 @@ export class StoryHint {
     const on = hint !== null && step < STEPS;
     const caption: Caption | null = hint === 'charge' && at.charged ? 'release' : hint;
     for (const k of Object.keys(this.captions) as Caption[]) this.captions[k].setVisible(k === caption);
-    this.arrow.setVisible(on);
+    this.arrow.setVisible(on && hint === 'steer');
+    this.ring.clear();
     if (!hint || !caption) return;
     const walk = step * PIXEL * 2;
     if (hint === 'steer') {
@@ -73,8 +78,10 @@ export class StoryHint {
       this.arrow.setAngle(left ? -90 : 0).setPosition(at.stick.x - (left ? 20 + walk : 0), at.stick.y - (left ? 0 : 20 + walk));
       this.captions.steer.setPosition(at.stick.x, at.stick.y - 215);
     } else {
-      this.arrow.setAngle(180).setPosition(at.fire.x, at.fire.y - 215 + walk * 0.7);
-      this.captions[caption].setPosition(at.fire.x, at.fire.y - 300);
+      pulse(this.ring, at.fire.x, at.fire.y, BUTTON, this.clock);
+      // A long caption stays on the screen.
+      const image = this.captions[caption];
+      image.setPosition(Math.min(at.fire.x, this.arrow.scene.scale.width - image.displayWidth / 2 - 24), at.fire.y - 300);
     }
   }
 }

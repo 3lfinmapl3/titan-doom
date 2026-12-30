@@ -41,3 +41,8 @@ and sound differ, not the total.
 Drops: 6% per kill (×3 from big aliens), plus Alien Tech by each alien's
 `techChance`. The Threat Director adds a repair drop when the player is in
 trouble. Drops drift to the player inside 180 units and are collected at 70.
+
+## Shooting at pods and mines
+`sim/systems/detonators.ts` marks the nearest pod or mine that the player could blow up without being caught in it, while the
+guns rest. The first shot after a tap flies straight at it, and every other shot goes for the enemies. It is an ordinary
+bullet: whoever gets in its way stops it. Tests: `tests/detonators.test.ts`.

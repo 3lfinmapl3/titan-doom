@@ -6,7 +6,7 @@ in when the fight turns, and survive.
 
 ## Status
 
-v0.21: ACT I of the story so far has two missions, from the escape over the Titan to Barrow's simulation in the scrapyard. Both adapt to the player, and the second can be lost and retried. See `docs/` for the design and module notes.
+v0.23: ACT I of the story so far has three missions: the escape over the Titan, Barrow's simulation in the scrapyard, and "Violet", the first flight with a wingman. All adapt to the player, and the second and third can be lost and retried. See `docs/` for the design and module notes.
 
 ## Running it
 

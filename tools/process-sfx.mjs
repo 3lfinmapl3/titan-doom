@@ -4,7 +4,9 @@
  *
  * WAV: cuts the silence at both ends, fades the edges so nothing clicks or
  * stops dead, brings every clip to its target loudness and writes 16-bit PCM.
- * MP3: copied as they are (levels are set in src/audio/Samples.ts).
+ * MP3: copied as they are (levels are set in src/audio/Samples.ts). The long
+ * recordings of ClaudeAssets/sfx_v2 are cut to the part the game plays, on
+ * frame borders, so nothing is encoded twice. They go to public/assets/v6/sfx.
  *
  * Usage: node tools/process-sfx.mjs [sourceDir]
  */
@@ -42,6 +44,16 @@ const MP3S = {
   door_open_1: 'Hangar_Door_Open.mp3',
   door_open_2: 'Hangar_Door_Open_2.mp3',
   wave_incoming: 'Wave_incoming.mp3',
+};
+/** ClaudeAssets/sfx_v2: file, and the seconds to keep of the long ones. */
+const V6_SOURCE = join(root, '..', 'sfx_v2');
+const V6_DEST = join(root, 'public', 'assets', 'v6', 'sfx');
+const V6 = {
+  cable_tow: ['cable_tow'], crusher_jaws: ['crusher_jaws'], debris_whoosh: ['debris_whoosh'], door_squeak: ['door_squeak'],
+  drill: ['drill', 0, 12], engine_fail: ['engine_fail'], engine_start: ['engine_start', 0, 14], hammer_row: ['hammer1', 0, 8],
+  hammer_2: ['hammer2'], hammer_3: ['hammer3'], helmet_breath: ['helmet_breath', 0, 21], launch_pass: ['launch_pass'], metal_fall: ['metal_fall'],
+  signs_1: ['signs_grind1'], signs_big: ['signs_grind2(for the bigger one)', 0, 7], signs_3: ['signs_grind3'], spark_1: ['spark1', 0, 7], spark_2: ['spark2', 0, 6],
+  groan_1: ['tunnel_groan1'], groan_2: ['tunnel_groan2'], weld: ['weld', 0, 18.3], whoosh_3: ['whoosh2'], whoosh_4: ['whoosh3'],
 };
 /** The soundtrack, from ClaudeAssets/music_v2. Copied as it is; the game does the cutting (src/config/music.ts). */
 const MUSIC_SOURCE = join(root, '..', 'music_v2');
@@ -116,9 +128,35 @@ function convert(name, spec) {
   process.stdout.write(`  ${name}.wav  ${(n / rate).toFixed(2)} s  (cut ${(a / rate).toFixed(2)} s from the start)` + '\n');
 }
 
+const BITRATES = { 1: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], 2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160] };
+
+/** The whole frames of an MP3 between two moments, without tags. */
+function cutMp3(b, from, to) {
+  const keep = [];
+  let p = b.toString('latin1', 0, 3) === 'ID3' ? 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]) : 0;
+  for (let t = 0; p + 4 < b.length && t < to;) {
+    const version = (b[p + 1] >> 3) & 3;
+    const rateIndex = (b[p + 2] >> 2) & 3;
+    const bits = b[p + 2] >> 4;
+    if (b[p] !== 255 || (b[p + 1] & 0xe6) !== 0xe2 || version === 1 || rateIndex === 3 || bits === 0 || bits === 15) {
+      p++;
+      continue;
+    }
+    const first = version === 3;
+    const rate = [44100, 48000, 32000][rateIndex] / (first ? 1 : version === 2 ? 2 : 4);
+    const size = Math.floor(((first ? 144 : 72) * BITRATES[first ? 1 : 2][bits] * 1000) / rate) + ((b[p + 2] >> 1) & 1);
+    if (t >= from) keep.push(b.subarray(p, p + size));
+    t += (first ? 1152 : 576) / rate;
+    p += size;
+  }
+  return Buffer.concat(keep);
+}
+
 mkdirSync(DEST, { recursive: true });
+mkdirSync(V6_DEST, { recursive: true });
 mkdirSync(MUSIC_DEST, { recursive: true });
 for (const [name, spec] of Object.entries(WAVS)) convert(name, spec);
 for (const [name, from] of Object.entries(MP3S)) copyFileSync(join(SOURCE, from), join(DEST, `${name}.mp3`));
+for (const [name, [from, a = 0, z = Infinity]] of Object.entries(V6)) writeFileSync(join(V6_DEST, `${name}.mp3`), cutMp3(readFileSync(join(V6_SOURCE, `${from}.mp3`)), a, z));
 for (const name of MUSIC) copyFileSync(join(MUSIC_SOURCE, `${name}.mp3`), join(MUSIC_DEST, `${name}.mp3`));
 process.stdout.write('Done.' + '\n');

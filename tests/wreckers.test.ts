@@ -89,10 +89,10 @@ describe('Hookjaw', () => {
   });
 });
 
-describe('Magpie', () => {
+describe('Snatcher', () => {
   it('steals what lies about, never repairs, and gives it all back', () => {
     const w = space();
-    const a = add(w, 'magpie', 700);
+    const a = add(w, 'snatcher', 700);
     w.drops.push({ id: w.newId(), kind: 'rapidFire', x: 800, y: 0, life: 60 }, { id: w.newId(), kind: 'repair', x: 720, y: 60, life: 60 });
     w.hazards.add('turret', { x: 900, y: 0 });
     until(w, () => a.cargo.length === 2);

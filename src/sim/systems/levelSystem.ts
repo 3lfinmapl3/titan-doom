@@ -54,7 +54,7 @@ export class LevelSystem implements System {
     const level = world.level;
     const wave = world.wave;
 
-    if (!this.announced) {
+    if (!this.announced && level.phase !== 'complete') {
       this.announced = true;
       world.bus.emit('levelStarted', { level: level.number, waves: level.waves, boss: level.boss ? BOSSES[level.boss.id as BossId].name : null });
     }
@@ -134,6 +134,8 @@ export class LevelSystem implements System {
       world.trainingHold = world.tutorGuided;
     } else {
       defs = buildWave(level.number, budget, world.rng, level.boss ? 'swarm' : 'wreckers').map((id) => scaledDef(ALIENS[id], level.number, rankSteps));
+      const tougher = world.director.hullMultiplier;
+      if (tougher > 1) defs = defs.map((d) => ({ ...d, hull: Math.round(d.hull * tougher) }));
       defs.sort((a, b) => a.id.localeCompare(b.id));
       world.bus.emit('comm', { text: `WAVE ${wave.number} OF ${this.totalWaves(world)} INCOMING`, priority: 'alert' });
     }

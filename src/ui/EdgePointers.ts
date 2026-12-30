@@ -16,6 +16,10 @@ export class EdgePointers {
     this.g = scene.add.graphics().setDepth(depth);
   }
 
+  clear(): void {
+    this.g.clear();
+  }
+
   draw(world: World, view: Phaser.Geom.Rectangle, screenW: number, screenH: number): void {
     const g = this.g;
     g.clear();
@@ -26,7 +30,8 @@ export class EdgePointers {
 
     const targets: { x: number; y: number; color: number; size: number }[] = [];
     for (const a of world.aliens) {
-      if (!a.alive || a.visibility < 0.35 || view.contains(a.x, a.y)) continue;
+      // Whoever isn't after anybody needs no pointer.
+      if (!a.alive || a.def.damage <= 0 || a.visibility < 0.35 || view.contains(a.x, a.y)) continue;
       targets.push({ x: a.x, y: a.y, color: COLORS.hostile, size: a.def.radius > 30 ? 20 : 14 });
     }
     for (const s of world.ships) {

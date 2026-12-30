@@ -19,6 +19,7 @@ import {
 } from '../../config/squad';
 import { COMMS_RANGE } from '../../config/arena';
 import { shipPower } from '../../config/ships';
+import { pilotSkill } from '../../config/pilots';
 import { turnToward } from '../../core/math';
 import type { Ship, ViewRect } from '../types';
 import type { StepContext, System, World } from '../World';
@@ -247,6 +248,7 @@ export class SquadSystem implements System {
       s.travel = null;
       if (s.status === 'inbound') {
         s.status = 'active';
+        s.decoy = pilotSkill(s.def.tier).decoy;
         s.vx = 0;
         s.vy = 0;
         world.bus.emit('shipArrived', { id: s.id });

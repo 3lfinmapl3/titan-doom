@@ -31,7 +31,7 @@ interface Pick {
 const RIPPER: AlienDef = { ...ALIENS.ripper, ...base, hull: 115, damage: 11, speed: 460, chaser: false };
 const HOOKJAW: AlienDef = { ...ALIENS.hookjaw, ...base, hull: 150, damage: 8, speed: 430 };
 const SLINGER: AlienDef = { ...ALIENS.slinger, ...base, hull: 140, damage: 17, speed: 400, keepDistance: 400 };
-const MAGPIE: AlienDef = { ...ALIENS.magpie, ...base, hull: 130, damage: 8, speed: 450 };
+const SNATCHER: AlienDef = { ...ALIENS.snatcher, ...base, hull: 130, damage: 8, speed: 450 };
 const WELDER: AlienDef = { ...ALIENS.welder, ...base, hull: 190, damage: 7, speed: 380, big: false };
 
 /** The big one: as fast as it has to be. The pods are the way to end it. */
@@ -39,13 +39,21 @@ export const crusher = (toughness: number): AlienDef => ({
   ...ALIENS.crusher, ...base, hull: Math.round(lerp(420, 780, toughness)), speed: 215, damage: lerp(10, 22, toughness), radius: 52, attackCooldown: 2.4,
 });
 
+/** The one that wears Sable's ship: big, tough, and slow enough to be caught. */
+export const trophy = (toughness: number): AlienDef => ({
+  ...ALIENS.ripper, ...base, look: 'wrecker-trophy', wild: true, chaser: false, hull: Math.round(lerp(700, 1500, toughness)), damage: lerp(8, 17, toughness), speed: 330, radius: 62, mass: 7, drawScale: 3.1,
+});
+
+/** Nobody built that one. Its hull doesn't matter: only a full stomach stops it. */
+export const bigOne = (toughness: number): AlienDef => ({ ...crusher(toughness), wild: true, hull: 9000, radius: 100, speed: Math.round(lerp(190, 250, toughness)), damage: lerp(26, 42, toughness), attackCooldown: 1.9, mass: 60 });
+
 type Mob = 'swarm' | 'wreckers';
 const ROSTER: Readonly<Record<Mob, readonly Pick[]>> = {
   wreckers: [
     { def: RIPPER, cost: 1, from: 0, toughness: 0 },
     { def: SLINGER, cost: 1.5, from: 0, toughness: 0 },
     { def: HOOKJAW, cost: 1.5, from: 2, toughness: 0 },
-    { def: MAGPIE, cost: 1.5, from: 3, toughness: 0, most: 1 },
+    { def: SNATCHER, cost: 1.5, from: 3, toughness: 0, most: 1 },
     { def: WELDER, cost: 2, from: 3, toughness: 0.3, most: 1 },
   ],
   swarm: [
@@ -77,6 +85,19 @@ export function squadron(n: number, toughness: number, final: boolean, rng: Rng,
     out.push(tuned(pick.def, t));
   }
   return out;
+}
+
+/** Exactly `size` Wreckers, one of every kind the pilot is ready for first: for a battle whose waves have to grow, whatever the pilot can do. */
+export function mob(n: number, size: number, toughness: number, rng: Rng): AlienDef[] {
+  const t = clamp(toughness, 0, 1);
+  const pool = ROSTER.wreckers.filter((p) => n >= p.from && t >= p.toughness);
+  const out = pool.slice(0, size).map((p) => p.def);
+  while (out.length < size) {
+    const free = pool.filter((p) => out.filter((d) => d.id === p.def.id).length < (p.most ?? size));
+    // The light ones make up the numbers.
+    out.push((rng.next() < 0.5 ? free[0]! : rng.pick(free)).def);
+  }
+  return out.map((d) => tuned(d, t));
 }
 
 /** Seconds of rest before the next squadron, and how many of this one may still be alive when it comes. */

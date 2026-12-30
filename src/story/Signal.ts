@@ -27,7 +27,10 @@ export class Signal {
   private clock = 0;
   private calling = false;
 
-  constructor(private readonly world: World) {}
+  /** How bright it is; it grows as somebody comes nearer. */
+  power = 1;
+
+  constructor(private readonly world: World, readonly color: 'gold' | 'violet' = 'gold') {}
 
   /** Blinks three times out there. `calling`: again after a while, until someone comes. */
   blink(bearing: number, calling = false): void {
